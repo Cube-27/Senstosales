@@ -146,7 +146,7 @@ describe("answers from the app's data (INV-122)", () => {
     const file = await app.client.request("assistant.resultExcel", { params: { id: answer!.blocks[0]!.resultId } });
     expect(file.fileName).toBe("Bills.xlsx");
     // A workbook is a zip.
-    expect(file.bytes.slice(0, 2)).toEqual([0x50, 0x4b]);
+    expect(Array.from(file.bytes.slice(0, 2))).toEqual([0x50, 0x4b]);
   });
 
   it("runs several lookups in one step and sends all their answers back together", async () => {
@@ -193,6 +193,37 @@ describe("answers from the app's data (INV-122)", () => {
       ],
       open: { screen: "new_invoice" },
     });
+  });
+
+  it("ends with the words said beside a shown table, without another reply", async () => {
+    const app = assistantApp(
+      tools(use("query", { from: "orders", columns: ["order"] })),
+      tools(
+        { type: "text", text: "In all ₹20,716,752.85." },
+        use("show", { result: "r1", title: "Orders", as: "table" }),
+      ),
+      says("Next."),
+    );
+    await app.saveKeys();
+    const first = await app.ask("orders?");
+    // Digits grouped the Western way are put right.
+    expect(first).toMatchObject({ answer: { text: "In all ₹2,07,16,752.85.", blocks: [{ title: "Orders" }] } });
+    expect(app.asked).toHaveLength(2);
+    const params = { id: first.conversationId };
+    expect(await app.client.request("assistant.next", { params })).toMatchObject({
+      state: "done",
+      answer: first.answer,
+    });
+    expect(app.asked).toHaveLength(2);
+    await app.ask("and?", first.conversationId);
+    expect(app.asked[2]!.messages.at(-1)?.content.map((block) => block.type)).toEqual(["tool_result", "text"]);
+  });
+
+  it("goes on when a table beside the words could not be shown", async () => {
+    const show = use("show", { result: "r9", title: "Orders", as: "table" });
+    const app = assistantApp(tools({ type: "text", text: "Here." }, show), says("No list."));
+    await app.saveKeys();
+    expect(await app.ask("orders?")).toMatchObject({ answer: { text: "No list.", blocks: [] } });
   });
 
   it("tells the model what was wrong with a lookup, and goes on", async () => {
@@ -247,6 +278,21 @@ describe("the datasets", () => {
       },
       { order: "4500002", gemc_number: "GEMC-1", sent: 0, left_to_send_value: 400_00000, billed: 0, challans: 0 },
     ]);
+  });
+
+  it("leave cancelled items out of an order's totals", async () => {
+    await db.batch([
+      rows(db).item({
+        id: id("A3"),
+        poId: PO2,
+        poItemNo: 20,
+        ordQty: 9_000,
+        cancelledAt: "2025-05-02T00:00:00.000Z" as never,
+      }),
+    ]);
+    await recompute(db, PO2);
+    expect((await load("orders"))[1]).toMatchObject({ order: "4500002", items: 1, left_to_send_value: 400_00000 });
+    expect((await load("order_items")).map((r) => r["status"])).toContain("Cancelled");
   });
 
   it("call an item late only when its date has passed and it is not sent in full", async () => {

@@ -2,7 +2,7 @@
 // step per call — one reply from the model and the lookups it asks for — so the screen can say what is happening and a
 // failed step can be tried again. It only reads. Conversations live in memory and end with the app.
 import type { IsoDate } from "@senstosales/domain";
-import type { RouteOutput } from "@senstosales/schemas";
+import { fmtCount, type RouteOutput } from "@senstosales/schemas";
 
 import { ConflictError, NotFoundError, OperationFailedError } from "../../errors.ts";
 import { newId } from "../../ids.ts";
@@ -43,6 +43,8 @@ interface Conversation {
   messages: readonly Message[];
   /** Steps taken for the question being answered. */
   steps: number;
+  /** A question is waiting for its answer. */
+  waiting: boolean;
   /** The step in progress; the next call waits for it. */
   last: Promise<unknown>;
 }
@@ -75,6 +77,10 @@ function withUser(messages: readonly Message[], content: readonly (TextBlock | T
   if (last?.role !== "user") return [...messages, { role: "user", content }];
   return [...messages.slice(0, -1), { role: "user", content: [...last.content, ...content] }];
 }
+
+/** `₹20,716,752.85` -> `₹2,07,16,752.85`: the model at times groups an amount's digits the Western way. */
+const indianAmounts = (text: string): string =>
+  text.replaceAll(/₹\s?(\d[\d,]*\d)/g, (_, digits: string) => `₹${fmtCount(Number(digits.replaceAll(",", "")))}`);
 
 export function assistantService({
   db,
@@ -110,6 +116,7 @@ export function assistantService({
       desk: { today, results: new Map(), answer: emptyAnswer() },
       messages: [],
       steps: 0,
+      waiting: false,
       last: Promise.resolve(),
     };
     conversations.set(conversation.id, conversation);
@@ -148,18 +155,25 @@ export function assistantService({
     if (reply.stop === "cut-off") return turn(conversation, "failed", PROBLEMS.other(""));
     const said = { role: "assistant", content: reply.content } as const;
     const calls = reply.stop === "tools" ? reply.content.filter(isCall) : [];
+    const text = reply.content.filter(isText).map((block) => block.text);
+    const words = indianAmounts(text.join("\n").trim());
+    const done = () => {
+      desk.answer.text = words || "I could not find an answer. Ask in another way.";
+      conversation.waiting = false;
+      return turn(conversation, "done", "");
+    };
     if (calls.length === 0) {
-      const text = reply.content.filter(isText).map((block) => block.text);
-      desk.answer.text = text.join("\n").trim() || "I could not find an answer. Ask in another way.";
       // An empty reply cannot be sent back as part of the conversation.
       if (reply.content.length > 0) conversation.messages = [...messages, said];
-      return turn(conversation, "done", "");
+      return done();
     }
     const results: ToolResult[] = [];
     // One after another, since each names its result after the ones before it.
     for (const call of calls) results.push(await tools.run(call, desk));
     conversation.messages = withUser([...messages, said], results);
     conversation.steps += 1;
+    // Words with only finishing calls are the whole answer: another reply would add a wait and nothing else.
+    if (words !== "" && calls.every(tools.finishes) && results.every((result) => !result.is_error)) return done();
     return turn(conversation, "working", tools.note(calls.at(-1)!));
   }
 
@@ -209,6 +223,7 @@ export function assistantService({
       return inTurn(conversation, () => {
         conversation.messages = withUser(conversation.messages, [{ type: "text", text }]);
         conversation.steps = 0;
+        conversation.waiting = true;
         conversation.desk.answer = emptyAnswer();
         return step(conversation);
       });
@@ -219,8 +234,7 @@ export function assistantService({
       const conversation = conversationOf(id);
       return inTurn(conversation, () => {
         // Nothing is waiting once the model has answered: asked again, the answer is the same.
-        if (conversation.messages.at(-1)?.role !== "user") return Promise.resolve(turn(conversation, "done", ""));
-        return step(conversation);
+        return conversation.waiting ? step(conversation) : Promise.resolve(turn(conversation, "done", ""));
       });
     },
 

@@ -81,6 +81,9 @@ const RECORDS = {
   invoice: { dataset: "invoices", field: "invoice", fy: "financial_year" },
 } as const;
 
+/** The tools that add to the answer and look nothing up. */
+const FINISHING: readonly string[] = ["show", "download", "open"];
+
 /** The most of a record the model reads: an order of a few hundred items fits. */
 const RECORD_CHARS = 60_000;
 
@@ -254,6 +257,8 @@ export function assistantTools({ db, records }: ToolDeps) {
       return { name, description, input_schema: schema };
     }),
     run: runTool,
+    /** Whether `call` only adds to the answer, so nothing it returns is worth another look. */
+    finishes: (call: ToolCall): boolean => FINISHING.includes(call.name),
     /** What the user reads while `call` runs. */
     note(call: ToolCall): string {
       const found = lookup(call.name);

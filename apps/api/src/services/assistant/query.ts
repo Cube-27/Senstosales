@@ -238,7 +238,10 @@ function totalColumn(fields: Fields, { name, fn, field: fieldName, of }: Total) 
       column: column(kind),
       of: (rows: readonly Row[]): Value => {
         const all = numbers(rows, fieldName);
-        return all.length === 0 ? null : Math.round(sumOf(kind, all) / all.length);
+        if (all.length === 0) return null;
+        const mean = sumOf(kind, all) / all.length;
+        // Stored units are whole; an average count, such as days, keeps one decimal.
+        return kind === "count" ? Math.round(mean * 10) / 10 : Math.round(mean);
       },
     };
   }

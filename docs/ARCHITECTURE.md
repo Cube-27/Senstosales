@@ -106,9 +106,11 @@ Hard rules. `CLAUDE.md` §2 copies them; a PR that breaks one is not merged.
 
 - **Users**: one supplier per install, one login (`admin`), staff with limited technical skills (A-17).
 - **External systems**: the BHEL supplier portal (username, password, captcha, e-mailed OTP; PO and SRV pages)
-  and the updater manifest. Nothing else; no CDN fonts or scripts. Everything except sync and updates works offline.
+  and the updater manifest; for the assistant (A-30), Groq (a recording in, its text out) and the Claude API (the
+  question and the rows looked up for it), each only when the user asks something and only with a key saved in
+  Settings. Nothing else; no CDN fonts or scripts. Everything except sync, updates and the assistant works offline.
 - **Trust boundaries**: WebView/browser -> API (loopback, Host check, session cookie); API -> BHEL portal (untrusted
-  HTML, C17); user-supplied files (size caps, parser validation).
+  HTML, C17); Claude -> API (tool inputs are data, checked before a fixed read-only tool runs, INV-121, INV-122); user-supplied files (size caps, parser validation).
 
 ---
 
@@ -144,6 +146,8 @@ callable without HTTP (`createServices(deps)`): the seam for later MCP/Telegram 
 | `Scraper`        | `openSession()` -> `prepareLogin()` (captcha PNG), `submitCaptcha(username, password, captcha)`, `submitOtp(otp)`, `listPoIds()`, `fetchPoHtml(id)`, `fetchSrvHtml(id)`, `close()` | playwright-core + system Edge; detail pages over the authenticated cookie session | Browser Rendering (CDP) + Durable Object                        |
 | `Jobs`           | enqueue, claim, progress, cancel flag, single active job                                                                                                                           | in-process worker over the `job` table                                            | Durable Object                                                  |
 | `Secrets`        | `get/set/clear` for the BHEL portal login                                                                                                                                          | local DB row (A-17)                                                               | Workers secret                                                  |
+| `Speech`         | `transcribe(key, recording)` -> text in Roman letters                                                                                                                              | Groq `whisper-large-v3` over `fetch`                                              | the same                                                        |
+| `Model`          | `reply(key, request)` -> one reply: words and tool calls                                                                                                                           | Claude `claude-opus-5-6` over `fetch`                                             | the same                                                        |
 | `Clock`          | `today()` IST `YYYY-MM-DD`; `now()` ISO instant                                                                                                                                    | system clock                                                                      | Workers clock                                                   |
 | `Logger`         | structured levels                                                                                                                                                                  | pino, rotating files                                                              | Workers logs                                                    |
 | `Platform` (web) | pickers, Save-as, notifications, tray status                                                                                                                                       | `platform/tauri.ts`                                                               | `platform/web.ts` (browser download, `<input webkitdirectory>`) |
@@ -501,7 +505,10 @@ Not carried from legacy: numbering sequences, alerts, master tables, download pr
 - Resources: auth, onboarding, supplier, settings, buyers, po (list, detail, upload, manual create/edit, delete,
   manual dispatched qty), srv (list, detail, upload, delete), dc, invoice (DC-sourced, PO-direct, preview),
   documents (DC/invoice/GC Excel), reports and exports, delivery tracker, flags, audit (read-only), jobs, search,
-  dashboard, health.
+  dashboard, health, assistant (keys, hear, ask, next step, a result as Excel).
+- The assistant answers a question over several calls: each runs one model reply and the lookups it asks for, so the
+  screen can show what is happening and a failed step is tried again without losing the rest. Conversations are kept
+  in memory only and end with the app.
 - Dropped legacy endpoints: procurement/analytics, dashboard insights and forecast, HTTP
   "reconcile all" (now the `recompute-all` job), audit-log delete, health aliases, download-folder preferences.
   (INV-87)
@@ -529,6 +536,8 @@ Simplicity beats security for UX (A-17); every guard below is invisible to the u
   and OTP. The username is not the supplier code. Both can be entered in Settings (Change and Clear) and on the BHEL
   sync screen, where Login saves what was typed first. The API never returns the password (the UI shows "Saved"); it
   is kept out of logs, audit values, exports and error bodies. (INV-81)
+
+- The assistant's Claude and Groq keys are stored and protected the same way (A-30, INV-81).
 
 ### 10.3 Onboarding and supplier identity
 
@@ -598,6 +607,8 @@ All layouts are frozen (A-2): the output matches the legacy output cell for cell
   `/system/ledger`, `/settings`, `/auth/login`. Added: `/onboarding` (A-6). Removed: `/procurement` (A-16).
 - Shell, sidebar, page header, stat cards, detail tabs, list toolbars, linked-document counts and popovers, and the
   supply progress ring (spec §3) keep their legacy elements and behaviour. (INV-73)
+- Every screen has an **Ask** button that opens the assistant (A-30) over the right side of the page; no route of its
+  own.
 - Owner-approved changes (2026-10-15, E2E real-data test): the dashboard's period buttons gain "This FY", the
   default; without a range, the dashboard, the reconciliation tab and Daily Reports show the current FY to today.
 
@@ -775,6 +786,7 @@ spec or format freeze, not by new design"), each with its source.
 | 27  | Edge cases                      | Edge cases deferred past v1 live in `EDGE_CASES.md`. An agent that finds an uncovered case records it there and implements the spec's behaviour; it never invents handling. `OPEN_QUESTIONS.md` has no open v1 rows.                                                                                                                                                                                                                                                                                       |
 | 28  | BHEL portal login               | The portal username is its own value, not the supplier code. The user can enter the username and password on the BHEL sync screen itself as well as in Settings (owner, 2026-12-25).                                                                                                                                                                                                                                                                                                                       |
 | 29  | Design upgrade                  | The fonts, screens and data entry change so that typing a document feels like Excel: in a demo the user did not use the app because "he felt excel was easier". The Excel output is needed "exactly as it is" (owner, 2026-12-25). Supersedes the screen part of A-2.                                                                                                                                                                                                                                      |
+| 30  | Voice assistant                 | An assistant in the app, by voice and typing, "with access to all data": it can "perform not onyl actions inluding save edit delete but analysis too if the user wants to search anything in data or wants any analytics". Built in two parts: first it only looks up and analyses; later it also saves, edits and deletes, each after one confirmation. It uses Claude and Groq; business data leaving the PC and the API cost are "not a concern" for this single-business install (owner, 2026-12-25).  |
 
 ### A2. Closures by spec or legacy behaviour (under A-26)
 
@@ -883,3 +895,4 @@ Every section of the legacy business spec, mapped to this document and `INVARIAN
 | 1.14 | 2026-10-19 | §3: `tools/orchestrator/` and the build-time agent orchestration (its plan, review and pickup skills) are deleted now the product is built; INV-89 reads "agents never merge their own PR". §14.2: Vitest moves from `check` to its own sharded `test` job (owner).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | 1.15 | 2026-12-25 | §1, §4.1, §7.5, §8.2, §10.2, A-28 (C7): the BHEL portal login is a username and password, entered on the sync screen or in Settings; the supplier code is no longer used to log in. SPEC-04, SPEC-07, SPEC-15 and SPEC-19 likewise (owner, D-0670).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | 1.16 | 2026-12-25 | §1, §2 C7, §12.2, A-29 (INV-66, INV-67): the screen freeze is lifted for look, wording and data entry; entry screens work like the Excel sheets they replace. Routes, business rules and the CSV/Excel layouts stay frozen (owner, D-0671, ADR 0005).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| 1.17 | 2026-12-25 | §3, §4.1, §9, §10.2, §12.2, A-30 (INV-81, INV-121 to INV-123): an assistant that answers typed or spoken questions from the app's data, through Claude and Groq. It changes nothing yet (owner, D-0672).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |

@@ -23,7 +23,8 @@ export function shown(kind: Kind, value: Value): string {
   if (typeof value === "string") return value;
   if (kind === "qty") return fmtQty(value as Qty);
   if (kind === "money" || kind === "rate") return fmtMoney(value as Money, precision(kind, value));
-  return kind === "percent" ? `${value}%` : fmtCount(value);
+  if (kind === "percent") return `${value}%`;
+  return Number.isInteger(value) ? fmtCount(value) : String(value);
 }
 
 const NOT_NUMBERS: readonly Kind[] = ["text", "date", "month", "flag"];

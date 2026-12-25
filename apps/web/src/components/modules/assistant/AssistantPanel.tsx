@@ -22,6 +22,7 @@ export function AssistantPanel({ open, onClose }: Readonly<{ open: boolean; onCl
   const conversation = useConversation();
   const status = useQuery(apiQuery("assistant.status"));
   const ready = status.data?.claudeKeySaved === true;
+  const missing = status.data?.claudeKeySaved === false;
 
   const close = (): void => {
     conversation.cancelSpeaking();
@@ -59,7 +60,7 @@ export function AssistantPanel({ open, onClose }: Readonly<{ open: boolean; onCl
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         {conversation.exchanges.length === 0 ? (
-          <Start ready={ready} missing={status.data?.claudeKeySaved === false} onAsk={conversation.ask} />
+          <Start ready={ready} missing={missing} onAsk={conversation.ask} />
         ) : (
           <ol className="space-y-6">
             {conversation.exchanges.map((exchange) => (
@@ -68,7 +69,13 @@ export function AssistantPanel({ open, onClose }: Readonly<{ open: boolean; onCl
           </ol>
         )}
       </div>
-      <Composer conversation={conversation} ready={ready} canSpeak={ready && status.data?.groqKeySaved === true} />
+      <Composer
+        open={open}
+        conversation={conversation}
+        ready={ready}
+        missing={missing}
+        canSpeak={ready && status.data?.groqKeySaved === true}
+      />
     </section>
   );
 }
@@ -159,9 +166,13 @@ function MicLine({ mic, micProblem }: Pick<Conversation, "mic" | "micProblem">) 
   );
 }
 
+/** Puts the cursor in the question each time the panel opens. */
+const takeCursor = (box: HTMLTextAreaElement | null): void => box?.focus();
+
+type ComposerProps = { conversation: Conversation; open: boolean; ready: boolean; missing: boolean; canSpeak: boolean };
+
 /** Where a question is typed or spoken. Enter asks; Shift with Enter starts a new line. */
-function Composer(props: Readonly<{ conversation: Conversation; ready: boolean; canSpeak: boolean }>) {
-  const { conversation, ready, canSpeak } = props;
+function Composer({ conversation, open, ready, missing, canSpeak }: Readonly<ComposerProps>) {
   const { mic } = conversation;
   const [text, setText] = useState("");
   const working = conversation.exchanges.at(-1)?.state === "working";
@@ -186,11 +197,11 @@ function Composer(props: Readonly<{ conversation: Conversation; ready: boolean; 
       }}
     >
       <Textarea
+        ref={open ? takeCursor : null}
         aria-label="Your question"
         placeholder={canSpeak ? "Type here, or press Speak" : "Type your question"}
         value={text}
-        disabled={!ready}
-        autoFocus
+        disabled={missing}
         className="min-h-16 resize-none"
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKeyDown}

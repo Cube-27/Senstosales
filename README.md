@@ -14,6 +14,7 @@ Planned for v1 (see the specs; nothing below is claimed until its tests pass):
 - Create delivery challans (DCs), invoices and guarantee certificates, and download them as Excel.
 - Track ordered, dispatched, received, accepted and rejected quantities per PO item, by financial year.
 - Highlight reconciliation issues (quantity mismatches, over-dispatch, unknown document numbers) without blocking work.
+- Ask questions about the data by typing or speaking, in English or Hindi. This needs your own Claude and Groq API keys and sends the question and the rows it looks up to those services; the rest of the app works without them.
 - Runs locally as a Windows desktop app; designed so it can later be self-hosted on Cloudflare.
 
 ## Documentation

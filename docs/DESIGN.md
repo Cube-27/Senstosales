@@ -58,6 +58,15 @@ Dialogs that change a few fields use `FormField`, labels above.
 - Home lists the work that is waiting, one row per job with its button. Figures come below.
 - Charts are plain bars, labelled with their values. No gauges, rings, funnels or decorative graphics.
 
+## The assistant
+
+- One **Ask** button in the header, on every screen. The panel lies over the right side of the page: nothing moves, and a
+  record opened from an answer can be read beside it.
+- An answer starts with one short sentence that holds the figure. A list or a comparison is a table or plain bars under
+  it, with an Excel button. An order, challan or invoice in a table opens when clicked.
+- While it works it says what it is looking at ("Looking through orders"). When it fails it says why and offers Try again.
+- Speaking starts and ends with a press, and what was heard is shown as the question, so a wrong number is seen.
+
 ## Word list
 
 | Use                          | Not                                                   |
@@ -76,6 +85,7 @@ Dialogs that change a few fields use `FormField`, labels above.
 | Save, Change, Delete         | Submit, commit, update, edit, purge                   |
 | Log in, Log out              | Authenticate, session established, local access       |
 | Backup, Bring back a backup  | Restore point, snapshot, restore                      |
+| Ask, assistant               | AI, agent, bot, chat, prompt                          |
 | Late, days late              | Overdue, slippage                                     |
 
 Sentence case everywhere; the only capitals are the titles printed on the documents. Short sentences. No "please",

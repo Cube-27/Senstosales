@@ -1,7 +1,15 @@
 // What the assistant can search (INV-122): the app's records as plain datasets, each field with a label people know and a
 // note where its meaning is easy to get wrong. Values and lateness come from the domain (C2), as the screens show them.
 import type { Db } from "@senstosales/db";
-import { deliveryDue, type IsoDate, type Money, qtyValue, srvLineShown, sumMoney } from "@senstosales/domain";
+import {
+  daysBetween,
+  deliveryDue,
+  type IsoDate,
+  type Money,
+  qtyValue,
+  srvLineShown,
+  sumMoney,
+} from "@senstosales/domain";
 import { fmtFlagType, istDateOf } from "@senstosales/schemas";
 
 import * as repo from "../../repositories/assistant.ts";
@@ -101,7 +109,7 @@ const orders = dataset(
     received: qty("Received", RECEIPT_NOTE),
     rejected: qty("Rejected", "rejected by BHEL"),
     left_to_send: qty("Left to send"),
-    order_value: money("Order value", "as printed on the order; empty when it prints none"),
+    order_value: money("Order value", "as printed on the order, with GST on GEMC orders; empty when it prints none"),
     net_order_value: money("Net order value", "as printed on the order"),
     left_to_send_value: money("Value left to send", "left to send × rate, without GST"),
     billed: money("Billed", "total of its invoices, with GST"),
@@ -118,7 +126,10 @@ const orders = dataset(
       repo.allInvoices(db),
       repo.allReceiptLines(db),
     ]);
-    const itemsOf = groupBy(items, (item) => item.poId);
+    const itemsOf = groupBy(
+      items.filter((item) => item.status !== "Cancelled"),
+      (item) => item.poId,
+    );
     const invoicesOf = groupBy(invoices, (invoice) => invoice.poId);
     const challansOf = counts(challans, (challan) => challan.poId);
     const receipts = new Map(receiptLines.map((line) => [line.srvId, line]));
@@ -278,6 +289,7 @@ const receiptLines = dataset(
     challan_date: date("Challan date", "as BHEL wrote it"),
     invoice: text("Invoice", "as BHEL wrote it"),
     invoice_date: date("Invoice date", "as BHEL wrote it"),
+    days_after_challan: count("Days after challan", "from the challan date BHEL wrote to the receipt date"),
     finance_date: date("Finance date", "when BHEL passed the receipt to finance"),
     credit_note: text("C-note number"),
     credit_note_date: date("C-note date"),
@@ -310,6 +322,7 @@ const receiptLines = dataset(
           challan_date: row.challanDate,
           invoice: row.invoiceNo,
           invoice_date: row.invoiceDate,
+          days_after_challan: row.challanDate === null ? null : daysBetween(row.challanDate, row.srvDate),
           finance_date: row.financeDate,
           credit_note: row.cnoteNo,
           credit_note_date: row.cnoteDate,

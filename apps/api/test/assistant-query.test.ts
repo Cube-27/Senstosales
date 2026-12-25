@@ -126,6 +126,13 @@ describe("totals", () => {
     ]);
   });
 
+  it("keeps one decimal in an average count, such as days", () => {
+    const days = [3, 4, 4].map((n) => ({ ...ROWS[0]!, values: { days: n } }));
+    const question: Question = { from: "receipts", totals: [{ name: "Days", fn: "average", field: "days" }] };
+    expect(run(question, { days: { label: "Days", kind: "count" } }, ["days"], days).rows[0]?.cells).toEqual([3.7]);
+    expect(shown("count", 3.7)).toBe("3.7");
+  });
+
   it("answers 0 when nothing matches", () => {
     const where: Question["where"] = [{ field: "buyer", op: "is", value: "nobody" }];
     expect(cells({ where, totals: [{ name: "Bills", fn: "count" }] })).toEqual([[0]]);

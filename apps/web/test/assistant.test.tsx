@@ -105,6 +105,16 @@ describe("asking", () => {
     expect(calls.at(-1)?.body).toEqual({ conversationId: null, text: "Which orders are late?" });
   });
 
+  it("puts the cursor in the question each time it opens, and back on Ask when it closes", async () => {
+    await openPanel({});
+    await waitFor(async () => expect(document.activeElement).toBe(await question()));
+    await userEvent.keyboard("half a que{Escape}");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ask" }));
+    await userEvent.keyboard("{Enter}");
+    expect(document.activeElement).toBe(await question());
+    expect(((await question()) as HTMLTextAreaElement).value).toBe("half a que");
+  });
+
   it("closing keeps the conversation, and the question goes on being answered", async () => {
     let release = (): void => {};
     const { panel } = await openPanel({
