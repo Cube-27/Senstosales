@@ -22,6 +22,7 @@ export { FormField, type FormFieldProps } from "./FormField.tsx";
 export { GlobalSearchDialog, type GlobalSearchDialogProps } from "./GlobalSearchDialog.tsx";
 export { InfoField, type InfoFieldProps } from "./InfoField.tsx";
 export { JobProgress, type JobProgressProps } from "./JobProgress.tsx";
+export { LeaveGuard, type LeaveGuardProps } from "./LeaveGuard.tsx";
 export { MaterialCell, materialTitle } from "./MaterialCell.tsx";
 export { ListFilters, type ListFiltersProps, type RangeFilters } from "./ListFilters.tsx";
 export { ListToolbar, type ListToolbarProps } from "./ListToolbar.tsx";

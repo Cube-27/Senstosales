@@ -10,9 +10,9 @@ import { useSheetKey } from "../../../hooks/useSheetKey.ts";
 import { api, apiQuery, useMarkStale } from "../../../lib/api.ts";
 import { mergeDefaults } from "../../../lib/form-defaults.ts";
 import { Save } from "../../../lib/icons.ts";
-import { Button, PageHeader, QueryState, SaveBar, Sheet } from "../../common/index.ts";
+import { Button, LeaveGuard, PageHeader, QueryState, SaveBar, Sheet } from "../../common/index.ts";
 import type { SearchHit } from "../DocPicker.tsx";
-import { dcCreateBody, type DcFormValues, defaultsOf, type Dispatchable } from "./dc-form.ts";
+import { dcCreateBody, type DcFormValues, defaultsOf, type Dispatchable, isTyped } from "./dc-form.ts";
 import { ChallanCells, DispatchGrid, lineValues, RemarkLines } from "./DCSheet.tsx";
 
 /** Something to look at in the save bar: a number that is taken, else items over what is left. */
@@ -79,7 +79,7 @@ function DCSheetForm({ data, onPick }: Readonly<DCSheetFormProps>) {
       onPick(id);
       setFocus("number");
       // In place of the empty sheet, so Back and Cancel leave in one step.
-      void navigate({ to: "/dc/create", search: { po: id }, replace: true });
+      void navigate({ to: "/dc/create", search: { po: id }, replace: true, ignoreBlocker: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : "The order could not be opened. Try again.");
     }
@@ -98,7 +98,7 @@ function DCSheetForm({ data, onPick }: Readonly<DCSheetFormProps>) {
     try {
       const dc = await api.request("dc.create", { body });
       markStale("dc", "po");
-      void navigate({ to: "/dc/$id", params: { id: dc.id } });
+      void navigate({ to: "/dc/$id", params: { id: dc.id }, ignoreBlocker: true });
     } catch (e) {
       // A taken `(number, FY)` is a 409 that names both (INV-22).
       check.refused(e, { number: body.number, date: body.dcDate });
@@ -135,6 +135,10 @@ function DCSheetForm({ data, onPick }: Readonly<DCSheetFormProps>) {
           Save challan
         </Button>
       </SaveBar>
+      <LeaveGuard
+        unsaved={() => isTyped(getValues(), data)}
+        warningText="This challan is not saved. If you leave now, what you typed is lost."
+      />
     </div>
   );
 }

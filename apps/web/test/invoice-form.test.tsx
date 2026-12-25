@@ -310,6 +310,22 @@ describe("/invoice/create (SPEC-18 PR 4)", () => {
     expect(["HSN of item 10", "Packets of item 10"].map(typed)).toEqual(["0000", "2"]);
   });
 
+  it("leaving asks only once something is typed", async () => {
+    api({ "GET /api/invoice": () => ({ items: [], total: 0 }) });
+    const { router } = renderApp(`/invoice/create?dc=${DC_ID}`);
+    await screen.findByLabelText("Invoice No.");
+    const goTo = (name: string) => fireEvent.click(screen.getByRole("link", { name }));
+    goTo("Invoices");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/invoice"));
+    await router.navigate({ to: "/invoice/create", search: { dc: DC_ID } });
+    await fill("INV-17");
+    goTo("Invoices");
+    expect(
+      await screen.findByText("This invoice is not saved. If you leave now, what you typed is lost."),
+    ).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/invoice/create");
+  });
+
   it("says what is missing and goes to its cell", async () => {
     const calls = api();
     renderApp(`/invoice/create?dc=${DC_ID}`);

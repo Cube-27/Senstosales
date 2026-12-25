@@ -324,12 +324,50 @@ describe("/dc/create (SPEC-18 PR 2)", () => {
     expect((screen.getByLabelText("Challan No.") as HTMLInputElement).value).toBe("17");
   });
 
+  const goHome = () => fireEvent.click(screen.getByRole("link", { name: "Home" }));
+
+  it("leaving a half-typed challan asks first: Stay keeps it, Leave goes", async () => {
+    api();
+    const { router } = renderApp(`/dc/create?po=${PO_ID}`);
+    fireEvent.change(await screen.findByLabelText("Lot No."), { target: { value: "5" } });
+    goHome();
+    const dialog = await screen.findByRole("dialog", { name: "Leave without saving?" });
+    expect(
+      within(dialog).getByText("This challan is not saved. If you leave now, what you typed is lost."),
+    ).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Stay here" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(router.state.location.pathname).toBe("/dc/create");
+    expect((screen.getByLabelText("Lot No.") as HTMLInputElement).value).toBe("5");
+    goHome();
+    fireEvent.click(await screen.findByRole("button", { name: "Leave without saving" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  });
+
+  it("asks after typing before the order was picked, too", async () => {
+    api({ "GET /api/search": () => [HIT] });
+    renderApp("/dc/create");
+    await fill("17");
+    await pickOrder();
+    goHome();
+    expect(await screen.findByRole("dialog", { name: "Leave without saving?" })).toBeTruthy();
+  });
+
+  it("leaves without asking when only the order was picked and an empty note added", async () => {
+    api({ "GET /api/search": () => [HIT] });
+    const { router } = renderApp("/dc/create");
+    await pickOrder();
+    fireEvent.click(screen.getByRole("button", { name: "Add another note" }));
+    goHome();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  });
+
   it("another order in the address starts another sheet", async () => {
     api({ "GET /api/search": () => [HIT] });
     const { router } = renderApp("/dc/create");
     await fill("17");
     await pickOrder();
-    await router.navigate({ to: "/dc/create" });
+    await router.navigate({ to: "/dc/create", ignoreBlocker: true });
     await screen.findByText("Type the order number to begin.");
     expect((screen.getByLabelText("Challan No.") as HTMLInputElement).value).toBe("");
   });

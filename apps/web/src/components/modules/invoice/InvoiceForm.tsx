@@ -8,9 +8,10 @@ import { FormProvider, useForm } from "react-hook-form";
 import { useNumberCheck } from "../../../hooks/useNumberCheck.ts";
 import { useSheetKey } from "../../../hooks/useSheetKey.ts";
 import { api, apiQuery, useMarkStale } from "../../../lib/api.ts";
+import { isChanged } from "../../../lib/form-defaults.ts";
 import { Save } from "../../../lib/icons.ts";
 import { todayIst } from "../../../lib/today.ts";
-import { Button, PageHeader, QueryState, SaveBar, Sheet } from "../../common/index.ts";
+import { Button, LeaveGuard, PageHeader, QueryState, SaveBar, Sheet } from "../../common/index.ts";
 import type { SearchHit } from "../DocPicker.tsx";
 import {
   formDefaults,
@@ -75,7 +76,12 @@ function InvoiceFormView({ preview, onPick }: Readonly<InvoiceFormViewProps>) {
       onPick(id);
       form.setFocus("number");
       // In place of the empty sheet, so Back and Cancel leave in one step.
-      void navigate({ to: "/invoice/create", search: type === "dc" ? { dc: id } : { po: id }, replace: true });
+      void navigate({
+        to: "/invoice/create",
+        search: type === "dc" ? { dc: id } : { po: id },
+        replace: true,
+        ignoreBlocker: true,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "It could not be opened. Try again.");
     }
@@ -94,7 +100,7 @@ function InvoiceFormView({ preview, onPick }: Readonly<InvoiceFormViewProps>) {
     try {
       const invoice = await api.request("invoice.create", { body });
       markStale("invoice", "dc", "po");
-      void navigate({ to: "/invoice/$id", params: { id: invoice.id } });
+      void navigate({ to: "/invoice/$id", params: { id: invoice.id }, ignoreBlocker: true });
     } catch (e) {
       // A taken `(number, FY)` is a 409 that names both (INV-22).
       check.refused(e, { number: body.number, date: body.invoiceDate });
@@ -130,6 +136,10 @@ function InvoiceFormView({ preview, onPick }: Readonly<InvoiceFormViewProps>) {
             Save invoice
           </Button>
         </SaveBar>
+        <LeaveGuard
+          unsaved={() => isChanged(form.getValues(), formDefaults(preview, todayIst()))}
+          warningText="This invoice is not saved. If you leave now, what you typed is lost."
+        />
       </div>
     </FormProvider>
   );

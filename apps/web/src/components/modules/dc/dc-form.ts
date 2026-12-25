@@ -3,6 +3,7 @@ import { type IsoDate, type Qty, sumQty } from "@senstosales/domain";
 import type { RouteOutput } from "@senstosales/schemas";
 
 import { packetsError } from "../packets.ts";
+import { isChanged } from "../../../lib/form-defaults.ts";
 import { blankToNull, countOrNull, isCountText } from "../../../lib/text.ts";
 import { todayIst } from "../../../lib/today.ts";
 
@@ -41,6 +42,15 @@ export const defaultsOf = (data: Dispatchable | null): DcFormValues => ({
   packets: (data?.items ?? []).map(() => ""),
   notes: Array.from({ length: NOTE_LINES }, () => ({ text: "" })),
 });
+
+const written = (notes: DcFormValues["notes"]) => notes.filter((note) => note.text.trim() !== "");
+
+/** Whether the user typed anything on the sheet: the order's own values, a blank note or a cleared GC cell are not. */
+export const isTyped = (v: DcFormValues, data: Dispatchable | null): boolean =>
+  isChanged(
+    { ...v, gcNumber: v.gcNumber || null, gcDate: v.gcDate || null, notes: written(v.notes) },
+    { ...defaultsOf(data), notes: [] },
+  );
 
 /**
  * The create body, or what is missing from the sheet and the field to go to. The body is the form over the
