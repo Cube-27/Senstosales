@@ -4,6 +4,7 @@
 import { z } from "zod";
 
 import { zOk, zPaged, zRangeFilters, zUnpaged, zUploadBody, zUploadResults } from "./api/common.ts";
+import * as assistant from "./api/assistant.ts";
 import * as dc from "./api/dc.ts";
 import * as flags from "./api/flags.ts";
 import * as home from "./api/home.ts";
@@ -305,6 +306,25 @@ export const routes = withParams({
     response: jobs.zBhelStep,
   },
   "bhel.close": { method: "DELETE", path: "/api/bhel/session/:sessionId", response: zOk },
+
+  // The assistant (A-30): its keys are write-only (INV-81); a question advances one step per call.
+  "assistant.status": { method: "GET", path: "/api/assistant", response: assistant.zAssistantStatus },
+  "assistant.setKeys": {
+    method: "PUT",
+    path: "/api/assistant/keys",
+    body: assistant.zAssistantKeysBody,
+    response: assistant.zAssistantStatus,
+  },
+  "assistant.clearKeys": { method: "DELETE", path: "/api/assistant/keys", response: assistant.zAssistantStatus },
+  "assistant.hear": {
+    method: "POST",
+    path: "/api/assistant/hear",
+    body: assistant.zHearBody,
+    response: assistant.zHeard,
+  },
+  "assistant.ask": { method: "POST", path: "/api/assistant/ask", body: assistant.zAskBody, response: assistant.zTurn },
+  "assistant.next": { method: "POST", path: "/api/assistant/:id/next", response: assistant.zTurn },
+  "assistant.resultExcel": { method: "GET", path: "/api/assistant/results/:id/excel", response: file },
 
   // Search, dashboard and health (SPEC-10, SPEC-07).
   "search.query": { method: "GET", path: "/api/search", query: home.zSearchQuery, response: z.array(home.zSearchHit) },

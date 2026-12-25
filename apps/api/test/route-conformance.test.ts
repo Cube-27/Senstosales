@@ -24,7 +24,11 @@ const scraper = createFakeScraper({ captchaPng: Uint8Array.of(1), captcha: "C", 
 /** The server's handlers over the node runtime's services, with or without a BHEL scraper (D-0380). */
 function handlers(withScraper: boolean): Handlers {
   const bhel = withScraper ? { bhel: { scraper, sessions: createSessions(fixedClock) } } : {};
+  // No test here asks the assistant.
+  const outside = () => Promise.reject(new Error("no outside calls in this test"));
+  const assistant = { model: { reply: outside }, speech: { transcribe: outside }, logger: memoryLogger() };
   const services = createServices({
+    assistant,
     db,
     clock: fixedClock,
     storage: memoryStorage(),

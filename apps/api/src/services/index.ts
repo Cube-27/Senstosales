@@ -5,6 +5,7 @@ import type { Db } from "@senstosales/db";
 import type { Clock } from "../ports/clock.ts";
 import type { Jobs } from "../ports/jobs.ts";
 import type { Storage } from "../ports/storage.ts";
+import { type AssistantDeps, assistantService } from "./assistant/index.ts";
 import { auditService } from "./audit.ts";
 import { type BhelDeps, bhelWizardService } from "./bhel-sync.ts";
 import { createAuthService } from "./auth.ts";
@@ -38,6 +39,8 @@ export interface ServiceDeps {
   readonly storage: Storage;
   /** BHEL sync; absent where no scraper is available, and then its routes do not answer. */
   readonly bhel?: BhelDeps;
+  /** The assistant's outside services; absent where there are none, and then its routes do not answer. */
+  readonly assistant?: AssistantDeps;
 }
 
 /** What the services of the supplier's data take: one shared supplier id. */
@@ -50,6 +53,11 @@ export function createServices(deps: ServiceDeps) {
   const tracker = deliveryTrackerService(deps);
   const supplier = createSupplierService(withSupplier);
   const secrets = createSecretsService(withSupplier);
+  const po = poService(withSupplier);
+  const srv = srvService(deps);
+  const dc = dcService(withSupplier);
+  const invoice = invoiceService(withSupplier);
+  const records = { order: po.detail, receipt: srv.detail, challan: dc.detail, invoice: invoice.detail };
   return {
     auth: createAuthService(deps),
     onboarding: createOnboardingService(withSupplier),
@@ -60,13 +68,14 @@ export function createServices(deps: ServiceDeps) {
     jobs: jobsService(deps),
     folderImport: folderImportService(deps),
     bhel: deps.bhel && bhelWizardService({ ...deps, ...deps.bhel, secrets }),
-    po: poService(withSupplier),
+    assistant: deps.assistant && assistantService({ ...deps, ...deps.assistant, secrets, records }),
+    po,
     poManualQty: poManualQtyService(deps),
     poIngest: poIngestService(deps),
     srvIngest: srvIngestService(deps),
-    srv: srvService(deps),
-    dc: dcService(withSupplier),
-    invoice: invoiceService(withSupplier),
+    srv,
+    dc,
+    invoice,
     invoicePreview: invoicePreviewService(withSupplier),
     flags: flagsService(deps),
     audit: auditService(deps),

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { AssistantButton } from "./AssistantButton.tsx";
 import { GlobalSearch } from "./GlobalSearch.tsx";
 import { HeaderActions } from "./HeaderActions.tsx";
 import { SidebarNav } from "./SidebarNav.tsx";
@@ -21,6 +22,7 @@ export function AppChrome({ children }: { readonly children: ReactNode }) {
               <GlobalSearch />
             </div>
             <div className="flex items-center gap-2">
+              <AssistantButton />
               <HeaderActions />
               <div id="header-action-portal" />
               <ThemeToggle />
