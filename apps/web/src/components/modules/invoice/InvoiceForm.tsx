@@ -1,15 +1,18 @@
 import type { Qty } from "@senstosales/domain";
 import { fmtCount, fmtMoney } from "@senstosales/schemas";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 
 import { useNumberCheck } from "../../../hooks/useNumberCheck.ts";
+import { useSheetKey } from "../../../hooks/useSheetKey.ts";
 import { api, apiQuery, useMarkStale } from "../../../lib/api.ts";
+import { isChanged } from "../../../lib/form-defaults.ts";
 import { Save } from "../../../lib/icons.ts";
 import { todayIst } from "../../../lib/today.ts";
-import { Button, PageHeader, QueryState, SaveBar, Sheet } from "../../common/index.ts";
+import { Button, LeaveGuard, PageHeader, QueryState, SaveBar, Sheet } from "../../common/index.ts";
+import type { SearchHit } from "../DocPicker.tsx";
 import {
   formDefaults,
   formTotals,
@@ -17,6 +20,7 @@ import {
   invoiceCreateBody,
   lineQty,
   type Preview,
+  withPreview,
 } from "./invoice-form.ts";
 import { InvoiceCells, InvoiceGrid } from "./InvoiceCells.tsx";
 import { AmountInWords } from "./InvoiceSheet.tsx";
@@ -40,10 +44,17 @@ function noteOf(preview: Preview | null, qty: readonly Qty[], taken: boolean): s
   return over.length === 0 ? null : `More than what is left: item ${over.join(", ")}. You can still save.`;
 }
 
+interface InvoiceFormViewProps {
+  readonly preview: Preview | null;
+  /** The picked challan or order is about to be in the address: this sheet stays. */
+  onPick(id: string): void;
+}
+
 /** The sheet over a challan's or an order's preview; `preview` is null until one is linked. */
-function InvoiceFormView({ preview }: { readonly preview: Preview | null }) {
+function InvoiceFormView({ preview, onPick }: Readonly<InvoiceFormViewProps>) {
   const navigate = useNavigate();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const markStale = useMarkStale();
   const form = useForm<InvoiceFormValues>({ defaultValues: formDefaults(preview, todayIst()) });
   const [number, invoiceDate, qty] = form.watch(["number", "invoiceDate", "qty"]);
@@ -53,6 +64,28 @@ function InvoiceFormView({ preview }: { readonly preview: Preview | null }) {
   // Recomputed each render: react-hook-form keeps the same array while its entries change.
   const { lines: taxes, totals } = formTotals(preview, qty);
   const total = fmtMoney(totals.total, { gemc: preview?.po.isGemc ?? false });
+
+  /** Fills the sheet from the picked document, but for what is typed already, and goes on to the invoice number. */
+  async function linkSource({ id, type }: SearchHit) {
+    setError(null);
+    try {
+      const picked = await (type === "dc"
+        ? queryClient.fetchQuery(apiQuery("invoice.previewDc", { params: { dcId: id } }))
+        : queryClient.fetchQuery(apiQuery("invoice.previewPo", { params: { poId: id } })));
+      form.reset(withPreview(form.getValues(), picked, todayIst()), { keepFieldsRef: true });
+      onPick(id);
+      form.setFocus("number");
+      // In place of the empty sheet, so Back and Cancel leave in one step.
+      void navigate({
+        to: "/invoice/create",
+        search: type === "dc" ? { dc: id } : { po: id },
+        replace: true,
+        ignoreBlocker: true,
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "It could not be opened. Try again.");
+    }
+  }
 
   async function save() {
     if (preview === null) return;
@@ -67,7 +100,7 @@ function InvoiceFormView({ preview }: { readonly preview: Preview | null }) {
     try {
       const invoice = await api.request("invoice.create", { body });
       markStale("invoice", "dc", "po");
-      void navigate({ to: "/invoice/$id", params: { id: invoice.id } });
+      void navigate({ to: "/invoice/$id", params: { id: invoice.id }, ignoreBlocker: true });
     } catch (e) {
       // A taken `(number, FY)` is a 409 that names both (INV-22).
       check.refused(e, { number: body.number, date: body.invoiceDate });
@@ -86,7 +119,11 @@ function InvoiceFormView({ preview }: { readonly preview: Preview | null }) {
           onBack={() => router.history.back()}
         />
         <Sheet title="TAX INVOICE" onEdit={() => setError(null)}>
-          <InvoiceCells preview={preview} numberError={check.taken ? "Already used" : undefined} />
+          <InvoiceCells
+            preview={preview}
+            numberError={check.taken ? "Already used" : undefined}
+            onLink={(hit) => void linkSource(hit)}
+          />
           <InvoiceGrid preview={preview} taxes={taxes} totals={totals} />
           <AmountInWords total={totals.total} />
         </Sheet>
@@ -99,19 +136,22 @@ function InvoiceFormView({ preview }: { readonly preview: Preview | null }) {
             Save invoice
           </Button>
         </SaveBar>
+        <LeaveGuard
+          unsaved={() => isChanged(form.getValues(), formDefaults(preview, todayIst()))}
+          warningText="This invoice is not saved. If you leave now, what you typed is lost."
+        />
       </div>
     </FormProvider>
   );
 }
 
-/** `/invoice/create` (SPEC-18 §2): from a DC (lines locked, INV-29) or a PO (any `qty > 0`, INV-31), or link one. */
-export function InvoiceForm({
-  dcId,
-  poId,
-}: {
+interface InvoiceFormProps {
   readonly dcId?: string | undefined;
   readonly poId?: string | undefined;
-}) {
+}
+
+/** The sheet once its challan or order, if it has one, is read. */
+function InvoiceSource({ dcId, poId, onPick }: Readonly<InvoiceFormProps & Pick<InvoiceFormViewProps, "onPick">>) {
   const fromDc = useQuery({
     ...apiQuery("invoice.previewDc", { params: { dcId: dcId ?? "" } }),
     enabled: dcId !== undefined,
@@ -120,8 +160,14 @@ export function InvoiceForm({
     ...apiQuery("invoice.previewPo", { params: { poId: poId ?? "" } }),
     enabled: dcId === undefined && poId !== undefined,
   });
+  const source = dcId ?? poId;
   const preview = dcId !== undefined ? fromDc : fromPo;
-  if (dcId === undefined && poId === undefined) return <InvoiceFormView preview={null} />;
-  if (!preview.data) return <QueryState error={preview.error} />;
-  return <InvoiceFormView preview={preview.data} />;
+  if (source !== undefined && !preview.data) return <QueryState error={preview.error} />;
+  return <InvoiceFormView preview={preview.data ?? null} onPick={onPick} />;
+}
+
+/** `/invoice/create` (SPEC-18 §2): from a DC (lines locked, INV-29) or a PO (any `qty > 0`, INV-31), or link one. */
+export function InvoiceForm({ dcId, poId }: InvoiceFormProps) {
+  const sheet = useSheetKey(dcId ?? poId);
+  return <InvoiceSource key={sheet.key} dcId={dcId} poId={poId} onPick={sheet.keepFor} />;
 }

@@ -95,7 +95,7 @@ describe("reports (SPEC-17 PR 4)", () => {
   it("opens on Items left to send for the current FY to today, and says what it shows", async () => {
     const calls = reportsApi();
     renderApp("/reports");
-    expect(await screen.findByRole("heading", { level: 1, name: "Daily Reports" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Daily reports" })).toBeTruthy();
     expect(
       within(screen.getByRole("group", { name: "Report" }))
         .getAllByRole("button")
@@ -132,7 +132,7 @@ describe("reports (SPEC-17 PR 4)", () => {
     await screen.findByText("Item 1");
     await userEvent.click(screen.getByRole("button", { name: "Ordered and received" }));
     await screen.findByText("4500001");
-    expect(headers()).toEqual(["", "Order", "Item", "Ordered", "Sent", "Accepted", "Rejected", "Left to send"]);
+    expect(headers()).toEqual(["", "Order", "Item", "Ordered", "Sent", "Received", "Rejected", "Left to send"]);
     expect(
       within(bodyRows()[0] as HTMLElement)
         .getAllByRole("cell")

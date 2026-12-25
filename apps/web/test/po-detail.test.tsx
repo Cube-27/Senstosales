@@ -153,15 +153,10 @@ describe("/po/:id (SPEC-16 PR 2)", () => {
     renderApp(`/po/${PO_ID}`);
     await screen.findByRole("region", { name: "Items" });
     expect([itemRow(10).dataset["highlighted"], itemRow(20).dataset["highlighted"]]).toEqual(["true", undefined]);
-    expect(within(itemRow(10)).getByText("Mismatch").getAttribute("title")).toBe(
-      "Sent more than ordered, May be counted twice",
-    );
+    expect(within(itemRow(10)).getByText("Mismatch").getAttribute("title")).toBe("Sent too much, Counted twice?");
     const mismatches = within(screen.getByRole("region", { name: "Mismatches" }));
-    expect(mismatches.getByText("Item 10: Sent more than ordered")).toBeTruthy();
-    expect(mismatches.getByText(/^Sent 12\. Ordered 10\./)).toBeTruthy();
-    expect(
-      mismatches.getByText(/^You typed 4 as sent without a challan\. A challan was made after that\./),
-    ).toBeTruthy();
+    expect(mismatches.getByText(/^Item 10: 12 sent, but only 10 were ordered\. /)).toBeTruthy();
+    expect(mismatches.getByText(/^Item 10: 4 typed as sent, then a challan was made too\. /)).toBeTruthy();
   });
 
   it("saves the manual dispatched quantity and shows the recomputed Sent and Left to send (INV-08)", async () => {
@@ -198,13 +193,13 @@ describe("/po/:id (SPEC-16 PR 2)", () => {
       },
     });
     renderApp(`/po/${PO_ID}`);
-    expect(await screen.findByText("Item 10: Sent more than ordered")).toBeTruthy();
+    expect(await screen.findByText(/^Item 10: 12 sent, but only 10 were ordered\. /)).toBeTruthy();
     expect(screen.getByText(/Found on 02\/02\/2025/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Mark as checked" }));
     expect(await screen.findByText("Checked")).toBeTruthy();
     await waitFor(() => expect(calls.filter((c) => c.path === `/api/po/${PO_ID}`).length).toBeGreaterThan(1));
     expect(screen.getByRole("region", { name: "Mismatches" })).toBeTruthy();
-    expect(screen.getByText("Item 10: Sent more than ordered")).toBeTruthy();
+    expect(screen.getByText(/^Item 10: 12 sent, but only 10 were ordered\. /)).toBeTruthy();
     expect(screen.getByText("Checked")).toBeTruthy();
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ note: null });
   });

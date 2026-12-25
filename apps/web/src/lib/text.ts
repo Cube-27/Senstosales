@@ -5,8 +5,16 @@ export const titleCase = (code: string): string =>
 /** A typed text field as stored: trimmed, and `null` when blank. */
 export const blankToNull = (s: string): string | null => (s.trim() === "" ? null : s.trim());
 
-/** A typed whole count (packets) as stored; blank or anything not a whole number is `null`. */
+const COUNT = /^\d{1,6}$/;
+
+/** Text a count cell (packets) may hold: a whole number, or nothing. */
+export const isCountText = (s: string | undefined): boolean => {
+  const text = blankToNull(s ?? "");
+  return text === null || COUNT.test(text);
+};
+
+/** A typed whole count (packets) as stored; blank is `null`. The sheets refuse other text first (`isCountText`). */
 export function countOrNull(s: string | undefined): number | null {
-  const trimmed = (s ?? "").trim();
-  return /^\d{1,6}$/.test(trimmed) ? Number(trimmed) : null;
+  const text = blankToNull(s ?? "");
+  return text !== null && COUNT.test(text) ? Number(text) : null;
 }

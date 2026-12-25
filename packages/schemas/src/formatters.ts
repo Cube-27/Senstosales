@@ -86,29 +86,18 @@ function hundredths(abs: number, unit: number): string {
   return `${(h - (h % 100)) / 100}.${String(h % 100).padStart(2, "0")}`;
 }
 
-/** Renders a magnitude in money units as whole rupees below a lakh, else lakh or crore to two decimals. */
-function compact(negative: boolean, abs: number, gap: string): string {
-  let body: string;
-  if (abs >= CRORE) body = `${hundredths(abs, CRORE)}${gap}Cr`;
-  else if (abs >= LAKH) body = `${hundredths(abs, LAKH)}${gap}L`;
-  else body = groupIndian(String(roundDiv(abs, ONE_RUPEE)));
-  const sign = negative ? "-" + gap : "";
-  return sign + RUPEE + body;
-}
-
-/** A compact amount, rounded to whole rupees first: `150000` -> `"₹1.50L"`, `99999.5` -> `"₹1.00L"`. */
+/**
+ * A compact amount: whole rupees below a lakh, else lakh or crore to two decimals, rounded to whole rupees first:
+ * `150000` -> `"₹1.50L"`, `99999.5` -> `"₹1.00L"`.
+ */
 export function fmtMoneyCompact(m: Money): string {
   const rupees = roundDiv(m, ONE_RUPEE);
-  return compact(rupees < 0, Math.abs(rupees) * ONE_RUPEE, "");
-}
-
-/**
- * The delivery tracker's compact amount, which legacy rounds on the magnitude and only below a lakh:
- * `-150000` -> `"- ₹1.50 L"`, `99999.5` -> `"₹1,00,000"`.
- */
-export function fmtMoneyCompactSpaced(m: Money): string {
-  const abs = Math.abs(m);
-  return compact(m < 0 && abs >= ONE_RUPEE / 2, abs, " ");
+  const abs = Math.abs(rupees) * ONE_RUPEE;
+  let body: string;
+  if (abs >= CRORE) body = `${hundredths(abs, CRORE)}Cr`;
+  else if (abs >= LAKH) body = `${hundredths(abs, LAKH)}L`;
+  else body = groupIndian(String(Math.abs(rupees)));
+  return (rupees < 0 ? "-" : "") + RUPEE + body;
 }
 
 /** The words for 0..19, by index. */

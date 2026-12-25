@@ -7,6 +7,6 @@ export const Route = createFileRoute("/invoice/create")({
   validateSearch: zInvoiceCreateSearch,
   component: function InvoiceCreateRoute() {
     const { dc, po } = Route.useSearch();
-    return <InvoiceForm key={dc ?? po ?? "none"} dcId={dc} poId={po} />;
+    return <InvoiceForm dcId={dc} poId={po} />;
   },
 });

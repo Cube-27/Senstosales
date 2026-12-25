@@ -2,7 +2,9 @@
 import { type IsoDate, type Qty, sumQty } from "@senstosales/domain";
 import type { RouteOutput } from "@senstosales/schemas";
 
-import { blankToNull, countOrNull } from "../../../lib/text.ts";
+import { packetsError } from "../packets.ts";
+import { isChanged } from "../../../lib/form-defaults.ts";
+import { blankToNull, countOrNull, isCountText } from "../../../lib/text.ts";
 import { todayIst } from "../../../lib/today.ts";
 
 export type Dispatchable = RouteOutput<"dc.dispatchable">;
@@ -41,6 +43,15 @@ export const defaultsOf = (data: Dispatchable | null): DcFormValues => ({
   notes: Array.from({ length: NOTE_LINES }, () => ({ text: "" })),
 });
 
+const written = (notes: DcFormValues["notes"]) => notes.filter((note) => note.text.trim() !== "");
+
+/** Whether the user typed anything on the sheet: the order's own values, a blank note or a cleared GC cell are not. */
+export const isTyped = (v: DcFormValues, data: Dispatchable | null): boolean =>
+  isChanged(
+    { ...v, gcNumber: v.gcNumber || null, gcDate: v.gcDate || null, notes: written(v.notes) },
+    { ...defaultsOf(data), notes: [] },
+  );
+
 /**
  * The create body, or what is missing from the sheet and the field to go to. The body is the form over the
  * dispatchable defaults, with only the lines that have a quantity; quantities have no cap (INV-32, C6).
@@ -50,6 +61,8 @@ export function dcCreateBody(data: Dispatchable, v: DcFormValues) {
   if (number === "") return { error: "Type the challan number.", field: "number" } as const;
   if (v.dcDate === "") return { error: "Type the challan date.", field: "dcDate" } as const;
   if (!v.qty.some((q) => q > 0)) return { error: "Type a quantity for at least one item.", field: "qty.0" } as const;
+  const notCount = v.packets.findIndex((packets) => !isCountText(packets));
+  if (notCount !== -1) return packetsError(data.items[notCount]?.poItemNo, notCount);
   const remarks = v.notes.map((n) => n.text.trim()).filter((n) => n !== "");
   return {
     ...data.defaults,

@@ -70,7 +70,7 @@ describe("history (SPEC-17 PR 2)", () => {
       ),
     ).toEqual([
       ["03/05/2025, 09:30:00 IST", "You made challan 12", "Challans", "Details"],
-      ["01/05/2025, 23:30:00 IST", "You closed a mismatch", "Mismatches", "Details"],
+      ["01/05/2025, 23:30:00 IST", "You checked a mismatch", "Mismatches", "Details"],
     ]);
     expect(lists(calls)[0]?.url.searchParams.get("sort")).toBeNull();
   });
@@ -105,9 +105,9 @@ describe("history (SPEC-17 PR 2)", () => {
   it("opens a row's details with the changed values", async () => {
     ledgerApi();
     renderApp("/system/ledger");
-    await screen.findByText("You closed a mismatch");
-    await userEvent.click(screen.getByText("You closed a mismatch"));
-    const dialog = await screen.findByRole("dialog", { name: "You closed a mismatch" });
+    await screen.findByText("You checked a mismatch");
+    await userEvent.click(screen.getByText("You checked a mismatch"));
+    const dialog = await screen.findByRole("dialog", { name: "You checked a mismatch" });
     expect(within(dialog).getByText("01/05/2025, 23:30:00 IST")).toBeTruthy();
     expect(JSON.parse(within(dialog).getByTestId("payload").textContent ?? "")).toEqual({
       action: "flag.acknowledge",

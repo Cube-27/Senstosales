@@ -231,6 +231,20 @@ describe("/po/create (SPEC-16 PR 3)", () => {
     expect(screen.queryByLabelText("Description of item 20")).toBeNull();
   });
 
+  it("leaving asks only once something is typed, not for rows left empty", async () => {
+    stubApi({ "GET /api/po": () => ({ items: [], total: 0 }) });
+    const { router } = renderApp("/po/create");
+    const goTo = () => fireEvent.click(screen.getByRole("link", { name: "Purchase orders" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add item" }));
+    goTo();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/po"));
+    await router.navigate({ to: "/po/create" });
+    fireEvent.change(await screen.findByLabelText("Description of item 20"), { target: { value: "Synthetic flange" } });
+    goTo();
+    expect(await screen.findByText("This order is not saved. If you leave now, what you typed is lost.")).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/po/create");
+  });
+
   it("edits a stored PO: the form opens filled and saves with the version it read", async () => {
     const calls = stubApi({
       [`GET /api/po/${PO_ID}`]: () => detail({ items: [item()] }),

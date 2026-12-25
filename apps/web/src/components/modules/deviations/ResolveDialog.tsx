@@ -5,14 +5,13 @@ import { ConfirmDialog, FormField, Textarea, useToast } from "../../common/index
 import { type FlagRow, whatIsWrong } from "./issue.ts";
 
 export interface ResolveDialogProps {
-  /** The mismatch to close; the dialog is closed while null. */
+  /** The mismatch to mark as checked; the dialog is closed while null. */
   readonly flag: FlagRow | null;
   onClose(): void;
 }
 
 /**
- * Close (acknowledge) one mismatch with an optional note (SPEC-17 §2, INV-59): it is marked closed and nothing
- * else changes. The list is read again afterwards; a failure keeps the dialog open with the server's message.
+ * Mark one mismatch as checked (acknowledge) with an optional note (SPEC-17 §2, INV-59): nothing else changes. The list is read again afterwards; a failure keeps the dialog open with the server's message.
  */
 export function ResolveDialog({ flag, onClose }: Readonly<ResolveDialogProps>) {
   const invalidate = useInvalidate();
@@ -27,16 +26,16 @@ export function ResolveDialog({ flag, onClose }: Readonly<ResolveDialogProps>) {
     onClose();
   };
 
-  async function closeFlag(target: FlagRow) {
+  async function check(target: FlagRow) {
     setBusy(true);
     setError(null);
     try {
       await api.request("flags.acknowledge", { params: { id: target.id }, body: { note: note.trim() || null } });
-      toast("Mismatch closed", `Order ${target.poNumber}`, "success");
+      toast("Marked as checked", `Order ${target.poNumber}`, "success");
       close();
       await invalidate("flags", "dashboard");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "It could not be closed. Try again.");
+      setError(e instanceof Error ? e.message : "It could not be saved. Try again.");
     } finally {
       setBusy(false);
     }
@@ -46,12 +45,11 @@ export function ResolveDialog({ flag, onClose }: Readonly<ResolveDialogProps>) {
     <ConfirmDialog
       open={flag !== null}
       onClose={close}
-      onConfirm={() => flag && void closeFlag(flag)}
-      title="Close this mismatch?"
+      onConfirm={() => flag && void check(flag)}
+      title="Mark this mismatch as checked?"
       {...(flag && { subtitle: whatIsWrong(flag) })}
       variant="info"
-      confirmLabel="Close mismatch"
-      cancelLabel="Keep it open"
+      confirmLabel="Mark as checked"
       loading={busy}
       message={
         <FormField label="Note (optional)" error={error ?? undefined} className="text-left">

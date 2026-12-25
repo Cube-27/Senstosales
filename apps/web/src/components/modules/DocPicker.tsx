@@ -8,7 +8,7 @@ import { Autocomplete, type AutocompleteProps } from "../common/index.ts";
 export type SearchHit = RouteOutput<"search.query">[number];
 
 /** The cell around it names the field and its state (`SheetField`). */
-type FieldProps = Pick<AutocompleteProps, "id" | "aria-describedby" | "aria-invalid">;
+type FieldProps = Pick<AutocompleteProps, "id" | "autoFocus" | "aria-describedby" | "aria-invalid">;
 
 interface DocPickerProps extends FieldProps {
   /** The document types offered: POs for a DC, DCs and POs for an invoice. */

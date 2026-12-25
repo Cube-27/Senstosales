@@ -31,18 +31,18 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     label: "Work",
     items: [
       { name: "Home", to: "/", icon: Dashboard },
-      { name: "Purchase Orders", to: "/po", icon: PurchaseOrder },
-      { name: "Delivery Challans", to: "/dc", icon: DeliveryChallan },
+      { name: "Purchase orders", to: "/po", icon: PurchaseOrder },
+      { name: "Delivery challans", to: "/dc", icon: DeliveryChallan },
       { name: "Invoices", to: "/invoice", icon: Invoice },
-      { name: "Store Receipts (SRV)", to: "/srv", icon: StoreReceipt },
+      { name: "Store receipts (SRV)", to: "/srv", icon: StoreReceipt },
     ],
   },
   {
     label: "Reports",
     items: [
-      { name: "Delivery Tracker", to: "/delivery-tracker", icon: DeliveryTracker },
+      { name: "Delivery tracker", to: "/delivery-tracker", icon: DeliveryTracker },
       { name: "Mismatches", to: "/deviations", icon: AlertTriangle },
-      { name: "Daily Reports", to: "/reports", icon: Reports },
+      { name: "Daily reports", to: "/reports", icon: Reports },
     ],
   },
   {

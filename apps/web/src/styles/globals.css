@@ -687,6 +687,11 @@
     outline: none;
   }
 
+  /* The tint is lighter than a surface in dark mode, where the placeholder colour falls under 4.5:1. */
+  .sheet-input :is(input, textarea)::placeholder {
+    color: var(--text-secondary);
+  }
+
   .sheet-input:has([aria-invalid="true"]) {
     box-shadow: inset 0 0 0 2px var(--error);
   }

@@ -1,4 +1,4 @@
-import { fmtCount, fmtDate, fmtMoneyCompactSpaced, type RouteOutput } from "@senstosales/schemas";
+import { fmtCount, fmtDate, fmtMoneyCompact, type RouteOutput } from "@senstosales/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
@@ -12,7 +12,6 @@ import {
   Button,
   type Column,
   DataTable,
-  DATE_WIDTH,
   DownloadButton,
   ListToolbar,
   materialTitle,
@@ -45,7 +44,10 @@ const dueTitle = (l: Lot): string =>
     ? `Due ${fmtDate(l.delyDate)}`
     : `Due ${fmtDate(l.delyDate)}. Entry allowed from ${fmtDate(l.entryAllowDate)}`;
 
-/** Every number and date shows whole at 1366; the item's name takes what is left and may be cut. */
+/**
+ * The pixel columns take 904px, which leaves the item 176px of the 1080px at 1366 wide: numbers and dates show whole,
+ * and the item's name may be cut.
+ */
 const COLUMNS: Column<Lot>[] = [
   {
     key: "poNumber",
@@ -63,14 +65,14 @@ const COLUMNS: Column<Lot>[] = [
     key: "item",
     header: "Item",
     width: "auto",
-    minWidth: 240,
+    minWidth: 176,
     title: (l) => materialTitle(`Lot ${l.lotNo}`, l.materialCode, l.description),
     render: (l) => materialTitle(`Lot ${l.lotNo}`, l.materialCode, l.description),
   },
   {
     key: "delyDate",
     header: "Due date",
-    width: DATE_WIDTH,
+    width: "108px",
     sortable: true,
     title: dueTitle,
     render: (l) => fmtDate(l.delyDate),
@@ -78,11 +80,12 @@ const COLUMNS: Column<Lot>[] = [
   { key: "daysToDue", header: "Late?", width: "140px", render: (l) => <Timing lot={l} /> },
   qtyColumn<Lot>("ordQty", "Ordered", (l) => l.ordQty, { sortable: true, width: "100px" }),
   qtyColumn<Lot>("dspQty", "Sent", (l) => l.dspQty, { sortable: true, width: "100px" }),
-  qtyColumn<Lot>("balanceQty", "Left to send", (l) => l.balanceQty, { width: "108px" }),
+  qtyColumn<Lot>("rcdQty", "Received", (l) => l.rcdQty, { sortable: true, width: "100px" }),
+  qtyColumn<Lot>("balanceQty", "Left to send", (l) => l.balanceQty, { width: "100px" }),
   {
     key: "action",
     header: "",
-    width: "144px",
+    width: "140px",
     align: "right",
     render: (l) =>
       l.balanceQty > 0 && (
@@ -116,7 +119,7 @@ function TrackerStats({ search, onToggle }: Readonly<{ search: TrackerSearch; on
           isActive={search.status === status}
         />
       ))}
-      <StatCard title="Value left to send" value={stats ? fmtMoneyCompactSpaced(stats.pendingValue) : "—"} />
+      <StatCard title="Value left to send" value={stats ? fmtMoneyCompact(stats.pendingValue) : "—"} />
     </StatCardRow>
   );
 }
@@ -153,7 +156,7 @@ export function DeliveryTracker() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Delivery Tracker"
+        title="Delivery tracker"
         subtitle="What is still to be sent, and what is late? Quantities are for the whole item, not one lot."
         action={
           <DownloadButton busy={download.busy} onClick={() => void exportFile()}>

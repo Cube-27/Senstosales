@@ -4,7 +4,9 @@
 import { invoiceLineTax, invoiceTotals, type IsoDate, type LineTax, type Qty, sumQty } from "@senstosales/domain";
 import type { RouteOutput } from "@senstosales/schemas";
 
-import { blankToNull, countOrNull } from "../../../lib/text.ts";
+import { mergeDefaults, sameValue } from "../../../lib/form-defaults.ts";
+import { packetsError } from "../packets.ts";
+import { blankToNull, countOrNull, isCountText } from "../../../lib/text.ts";
 
 export type Preview = RouteOutput<"invoice.previewPo">;
 type PreviewLine = Preview["lines"][number];
@@ -71,6 +73,20 @@ export function formDefaults(preview: Preview | null, today: IsoDate | ""): Invo
   };
 }
 
+const BUYER = ["buyerName", "buyerAddress", "buyerGstin", "buyerState", "buyerStateCode"] as const;
+
+/**
+ * The sheet's values once a challan or an order is picked: its header and lines, but for what is typed already. A buyer
+ * chosen or changed before stays whole, so one buyer's name never gets another's address.
+ */
+export function withPreview(typed: InvoiceFormValues, preview: Preview, today: IsoDate | ""): InvoiceFormValues {
+  const before = formDefaults(null, today);
+  const merged = mergeDefaults(typed, before, formDefaults(preview, today));
+  if (BUYER.every((key) => sameValue(typed[key], before[key]))) return merged;
+  const { buyerName, buyerAddress, buyerGstin, buyerState, buyerStateCode } = typed;
+  return { ...merged, buyerName, buyerAddress, buyerGstin, buyerState, buyerStateCode };
+}
+
 /** Each line's invoiced quantity: the DC's when DC-sourced (locked, INV-29), else the typed one. */
 export const lineQty = (line: PreviewLine, typed: Qty | undefined): Qty => line.qty ?? typed ?? sumQty([]);
 
@@ -100,6 +116,8 @@ export function invoiceCreateBody(preview: Preview, v: InvoiceFormValues) {
   if (number === "") return { error: "Type the invoice number.", field: "number" } as const;
   if (v.buyerName.trim() === "") return { error: "Choose the buyer.", field: "buyerName" } as const;
   if (v.invoiceDate === "") return { error: "Type the invoice date.", field: "invoiceDate" } as const;
+  const notCount = v.packets.findIndex((packets) => !isCountText(packets));
+  if (notCount !== -1) return packetsError(preview.lines[notCount]?.poItemNo, notCount);
   const fields = {
     ...preview.header,
     number,

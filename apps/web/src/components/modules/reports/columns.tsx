@@ -89,8 +89,8 @@ export const RECONCILIATION_COLUMNS: Column<ReconciliationRow>[] = [
   materialColumn<ReconciliationRow>(true),
   qtyColumn<ReconciliationRow>("ordQty", "Ordered", (r) => r.ordQty, { sortable: true, width: QTY_WIDTH }),
   qtyColumn<ReconciliationRow>("dspQty", "Sent", (r) => r.dspQty, { sortable: true, width: QTY_WIDTH }),
-  // Accepted is the received quantity (INV-09).
-  qtyColumn<ReconciliationRow>("rcdQty", "Accepted", (r) => r.rcdQty, { sortable: true, width: QTY_WIDTH }),
+  // An order item has no accepted quantity of its own (INV-09); the workbook keeps its own heading.
+  qtyColumn<ReconciliationRow>("rcdQty", "Received", (r) => r.rcdQty, { sortable: true, width: QTY_WIDTH }),
   {
     key: "rejQty",
     header: "Rejected",
