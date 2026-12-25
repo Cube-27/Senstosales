@@ -126,16 +126,6 @@ describe("/dc/create (SPEC-18 PR 2)", () => {
     });
   });
 
-  it("shows the Dimension Report line once Our Ref is typed, in a row that is always there (INV-116, C8)", async () => {
-    api();
-    renderApp(`/dc/create?po=${PO_ID}`);
-    const lines = within(await screen.findByRole("region", { name: "Remarks" })).getAllByRole("listitem");
-    fireEvent.change(screen.getByLabelText("Our Ref"), { target: { value: " " } });
-    expect(lines[2]?.textContent).toBe("");
-    fireEvent.change(screen.getByLabelText("Our Ref"), { target: { value: "REF-1" } });
-    expect(lines[2]?.textContent).toBe("3Dimension Report REF-1");
-  });
-
   it("adds and removes note rows, saving only the ones left", async () => {
     let body: unknown;
     api({

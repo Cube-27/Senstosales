@@ -37,7 +37,7 @@ export { isShortClosed, itemStatus, poStatus } from "./status.ts";
 export type { DocKey, Fy } from "./fy.ts";
 export { docKey, fyOf, fyStartOf, parseFy } from "./fy.ts";
 export { defaultGc } from "./gc.ts";
-export { challanRemarks, citedInvoice, joinNotes, noteRemark } from "./challan.ts";
+export { citedInvoice } from "./challan.ts";
 export { matchSrvItem, resolveDocLink } from "./links.ts";
 export type { LineTax, LineTaxInput } from "./tax.ts";
 export { invoiceLineTax, invoiceTotals } from "./tax.ts";

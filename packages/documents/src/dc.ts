@@ -2,7 +2,7 @@
 // of items (A-2, INV-69), laid out as the owner's DCs print (owner, 2026-10-15). Eight item rows fit the template;
 // more are inserted before its last, blank, item row.
 import type { IsoDate, Money } from "@senstosales/domain";
-import { challanRemarks, citedInvoice, qtyValue, sumMoney } from "@senstosales/domain";
+import { citedInvoice, qtyValue, sumMoney } from "@senstosales/domain";
 import { fmtDate, fmtPlain } from "@senstosales/schemas";
 import type ExcelJS from "exceljs";
 
@@ -52,6 +52,7 @@ const BLANK_ROW = 29;
 const ITEM_SLOTS = BLANK_ROW - FIRST_ITEM_ROW;
 const REMARKS_ROW = 31;
 /** The template's remark rows for the user's notes, numbered 4 to 6, above the lot line. */
+const NOTE_SLOTS = 3;
 /** Legacy grows an item row by 18 points for each 95 characters of description. */
 const LINE_HEIGHT = 18;
 
@@ -81,6 +82,16 @@ function writeHeader(ws: ExcelJS.Worksheet, { dc, po }: DcDocument, invoice: Cit
   for (const [address, value] of cells) put(ws, address, value);
 }
 
+/** The user's notes for remarks 4 to 6, notes past the sixth joined onto it; none leaves the rows blank. */
+function noteLines(remarks: string | null): string[] {
+  const notes = (remarks ?? "")
+    .split(/\n\s*\n/)
+    .map((note) => note.trim())
+    .filter((note) => note !== "");
+  if (notes.length <= NOTE_SLOTS) return notes;
+  return [...notes.slice(0, NOTE_SLOTS - 1), notes.slice(NOTE_SLOTS - 1).join("  ")];
+}
+
 /**
  * The numbered remarks: the invoice, the GC line (INV-36), the Dimension Report when there is a reference and the
  * user's notes; then legacy's lot line and the consignment value. Returns the last row, the template's signature block
@@ -88,17 +99,26 @@ function writeHeader(ws: ExcelJS.Worksheet, { dc, po }: DcDocument, invoice: Cit
  */
 function writeFooter(ws: ExcelJS.Worksheet, { dc, items }: DcDocument, invoice: Cited, at: number): number {
   const total = sumMoney(items.map((item) => qtyValue(item.dspQty, item.rate)));
+  const ourRef = (dc.ourRef ?? "").trim();
   const lotNo = (dc.lotNo ?? "").trim();
-  const remarks = challanRemarks(dc).flatMap(({ no, text }): Array<[number, string, Value]> => [
-    [no - 1, "B", no],
-    [no - 1, "C", text],
+  const dimension: Array<[number, string, Value]> =
+    ourRef === ""
+      ? []
+      : [
+          [2, "B", 3],
+          [2, "C", `Dimension Report ${ourRef}`],
+        ];
+  const notes = noteLines(dc.remarks).flatMap((note, i): Array<[number, string, Value]> => [
+    [3 + i, "B", 4 + i],
+    [3 + i, "C", note],
   ]);
   const cells: Array<[number, string, Value]> = [
     [0, "B", 1],
     [0, "C", `GST Bill No. ${invoice.number} Dt.${invoice.date}`],
     [1, "B", 2],
     [1, "C", `Guarantee Certificate No. ${dc.gcNumber}   Dt. ${fmtDate(dc.gcDate)}`],
-    ...remarks,
+    ...dimension,
+    ...notes,
     // Legacy's lot line: the label alone when no lot is typed.
     [6, "C", lotNo === "" ? "Lot No." : `Lot No. ${lotNo}`],
     // 2 dp with no trailing zeros (`123900`, `2157.84`), a GEMC PO's net value too, as the owner's DCs print it.

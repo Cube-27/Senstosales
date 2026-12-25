@@ -1,5 +1,5 @@
 // The new challan's form state and the body it saves.
-import { type IsoDate, joinNotes, type Qty, sumQty } from "@senstosales/domain";
+import { type IsoDate, type Qty, sumQty } from "@senstosales/domain";
 import type { RouteOutput } from "@senstosales/schemas";
 
 import { packetsError } from "../packets.ts";
@@ -63,6 +63,7 @@ export function dcCreateBody(data: Dispatchable, v: DcFormValues) {
   if (!v.qty.some((q) => q > 0)) return { error: "Type a quantity for at least one item.", field: "qty.0" } as const;
   const notCount = v.packets.findIndex((packets) => !isCountText(packets));
   if (notCount !== -1) return packetsError(data.items[notCount]?.poItemNo, notCount);
+  const remarks = v.notes.map((n) => n.text.trim()).filter((n) => n !== "");
   return {
     ...data.defaults,
     poId: data.po.id,
@@ -74,7 +75,7 @@ export function dcCreateBody(data: Dispatchable, v: DcFormValues) {
     consigneeName: blankToNull(v.consigneeName),
     ourRef: blankToNull(v.ourRef),
     lotNo: blankToNull(v.lotNo),
-    remarks: joinNotes(v.notes.map((note) => note.text)),
+    remarks: remarks.length === 0 ? null : remarks.join("\n\n"),
     items: data.items.flatMap((item, i) => {
       const dspQty = v.qty[i] ?? sumQty([]);
       return dspQty > 0 ? [{ poItemId: item.id, dspQty, packets: countOrNull(v.packets[i]) }] : [];

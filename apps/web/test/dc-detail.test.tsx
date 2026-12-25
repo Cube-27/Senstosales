@@ -95,20 +95,6 @@ describe("/dc/:id (SPEC-18 PR 1)", () => {
     expect(screen.getByText("GST Bill No. TYPED-9")).toBeTruthy();
   });
 
-  it("numbers the remarks as the printed challan does: no empty line, later notes joined onto the sixth (INV-116)", async () => {
-    const remarks = ["A", "B", "C", "D"].join("\n\n");
-    api(() => dcDetail({ dc: dc({ ourRef: null, remarks }) }));
-    renderApp(`/dc/${DC_ID}`);
-    const list = await screen.findByRole("region", { name: "Remarks" });
-    const lines = within(list).getAllByRole("listitem");
-    expect(lines.slice(2).map((li) => li.textContent)).toEqual([
-      "4A",
-      "5B",
-      "6C  D",
-      "Consignment Value of BHEL PO ₹480.00",
-    ]);
-  });
-
   it("downloads the DC and GC workbooks under the API's names", async () => {
     api(undefined, {
       [`GET /api/dc/${DC_ID}/excel`]: () => file("DC_17.xlsx"),

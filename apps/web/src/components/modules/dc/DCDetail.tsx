@@ -1,4 +1,4 @@
-import { challanRemarks, citedInvoice, dcListTotals, qtyValue, sumQty } from "@senstosales/domain";
+import { citedInvoice, dcListTotals, qtyValue, sumQty } from "@senstosales/domain";
 import type { RouteOutput } from "@senstosales/schemas";
 import { fmtCount, fmtDate, fmtMoney, fmtQty, fmtRate } from "@senstosales/schemas";
 import { useQuery } from "@tanstack/react-query";
@@ -65,6 +65,13 @@ function citedText({ dc, invoice }: Readonly<Pick<Detail, "dc" | "invoice">>): s
   return date === null ? number : `${number}   Dt. ${fmtDate(date)}`;
 }
 
+/** The user's notes as the create form wrote them: one per blank-line-separated block. */
+const remarkNotes = (remarks: string | null): string[] =>
+  (remarks ?? "")
+    .trim()
+    .split("\n\n")
+    .filter((note) => note.trim() !== "");
+
 function SavedCells({ dc, po, invoice }: Readonly<Pick<Detail, "dc" | "po" | "invoice">>) {
   return (
     <>
@@ -120,9 +127,10 @@ function SavedRemarks({ dc, invoice, value }: Pick<Detail, "dc" | "invoice"> & {
       <ul>
         <Remark no={1}>{`GST Bill No. ${bill}`}</Remark>
         <Remark no={2}>{`Guarantee Certificate No. ${dc.gcNumber}   Dt. ${fmtDate(dc.gcDate)}`}</Remark>
-        {challanRemarks(dc).map(({ no, text }) => (
-          <Remark key={no} no={no}>
-            {text}
+        <Remark no={3}>{`Dimension Report ${dc.ourRef ?? ""}`.trim()}</Remark>
+        {remarkNotes(dc.remarks).map((note, i) => (
+          <Remark key={`${i}-${note}`} no={4 + i}>
+            {note}
           </Remark>
         ))}
         <Remark no={null}>{`Consignment Value of BHEL PO ${value}`}</Remark>
