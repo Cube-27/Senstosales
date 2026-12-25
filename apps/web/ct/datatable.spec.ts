@@ -38,7 +38,8 @@ const parts = (page: Page) => {
   return {
     header: table.locator("thead"),
     body: table.locator("tbody"),
-    pager: page.getByRole("navigation", { name: "Pagination" }),
+    // By element: with ten rows or fewer it is hidden, which has no role, but keeps its place.
+    pager: page.locator("nav[aria-label=Pagination]"),
     firstColumn: table.getByRole("columnheader").first(),
     lastColumn: table.getByRole("columnheader").last(),
   };
