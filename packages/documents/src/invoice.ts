@@ -3,11 +3,11 @@
 import type { GstPct, IsoDate, LineTax, Money, Qty } from "@senstosales/domain";
 import { invoiceTotals, linePackets, moneyToString, pctToString, sumMoney, sumQty } from "@senstosales/domain";
 import { fmtAmountWords, fmtDate, fmtDateDashed, qtyNumber } from "@senstosales/schemas";
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 
 import { documentFileName, insertRows, put, restyle, type Value } from "./layout.ts";
 import { fillSupplier, type DocumentSupplier } from "./supplier.ts";
-import { templateBytes } from "./templates.ts";
+import { openTemplate } from "./templates.ts";
 
 export interface InvoiceDocument {
   supplier: DocumentSupplier;
@@ -177,10 +177,7 @@ function setPage(ws: ExcelJS.Worksheet, lastRow: number, onePage: boolean): void
 
 /** The invoice as an xlsx file. Items print in PO item order. */
 export async function buildInvoiceWorkbook(doc: InvoiceDocument): Promise<Uint8Array> {
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(templateBytes("invoice").buffer);
-  const ws = wb.getWorksheet("Sheet1");
-  if (!ws) throw new Error("The invoice template has no Sheet1");
+  const { wb, ws } = await openTemplate("invoice");
   const items = doc.items.toSorted((a, b) => a.poItemNo - b.poItemNo);
 
   fillSupplier(ws, doc.supplier);

@@ -7,6 +7,7 @@ import type { Result } from "@senstosales/domain";
 import { describe, expect, it } from "vite-plus/test";
 
 import { templateBytes, type TemplateName } from "../src/templates.ts";
+import { outOfOrder } from "./sheet-order.ts";
 import { xlsxSnapshot, type CellSnapshot, type SheetSnapshot } from "./xlsx-snapshot.ts";
 
 type Style = CellSnapshot["style"];
@@ -100,8 +101,10 @@ export function describeGoldens<Doc>({
     describe.each(names)("%s", async (name) => {
       const golden = readJson<Golden>(`./golden/${name}.json`);
       const doc = readInput<Doc>(input(name));
-      const [sheet, ...rest] = await xlsxSnapshot(await build(doc));
+      const bytes = await build(doc);
+      const [sheet, ...rest] = await xlsxSnapshot(bytes);
 
+      it("keeps the order Excel needs to open it", () => expect(outOfOrder(bytes)).toEqual([]));
       it("has the golden's values", () => expect(values(sheet!)).toEqual(golden.values));
       it("has the golden's merges", () => expect(sheet!.merges).toEqual(golden.merges));
       it("has the golden's row heights and hidden rows", () => expect(sheet!.rows).toEqual(golden.rows));

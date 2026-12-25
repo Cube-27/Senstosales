@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { Row, Sheet } from "../../src/index.ts";
 import { xlsxChunks } from "../../src/index.ts";
+import { outOfOrder } from "../sheet-order.ts";
 import type { Key } from "./rows.ts";
 import { collect, COLUMNS, of, settle, source } from "./rows.ts";
 
@@ -34,6 +35,14 @@ describe("xlsxChunks", () => {
     expect(sheet.getCell("A2").numFmt).toBeUndefined();
     expect(sheet.getCell("C1").numFmt).toBeUndefined();
     expect(sheet.pageSetup.orientation).toBe("landscape");
+  });
+
+  it("keeps the order Excel needs to open it, fitted to the page with a footer", async () => {
+    const pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, horizontalCentered: true } as const;
+    const rows = of({ number: "DOC-1", note: null, qty: 1 });
+    const sheet = { ...SHEET, pageSetup, oddFooter: "&CPage &P of &N" };
+    const bytes = Buffer.concat(await collect(xlsxChunks(sheet, rows)));
+    expect(outOfOrder(bytes)).toEqual([]);
   });
 
   // INV-94: text is a string cell, never a formula, and keeps its text unprefixed.
