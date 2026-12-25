@@ -64,7 +64,7 @@ export function StatCard({
   const colours = COLOURS[color];
   const clickable = to !== undefined || onClick !== undefined;
   const card = cn(
-    "block min-h-[84px] bg-surface px-4 py-3 text-left transition-colors duration-150",
+    "flex min-h-[84px] flex-col justify-center bg-surface px-4 py-3 text-left transition-colors duration-150",
     clickable && !isActive && "hover:bg-surface-sunken",
     isActive && colours.active,
   );

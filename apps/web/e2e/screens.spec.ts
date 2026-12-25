@@ -6,7 +6,7 @@ import { signIn } from "./session.ts";
 const SCREENS = [
   { name: "login", path: "/auth/login", heading: "Local Access", signedIn: false },
   { name: "settings", path: "/settings", heading: "Settings & Master Data", signedIn: true },
-  { name: "dashboard", path: "/", heading: "Dashboard", signedIn: true },
+  { name: "home", path: "/", heading: "Home", signedIn: true },
 ] as const;
 
 for (const theme of ["light", "dark"] as const) {

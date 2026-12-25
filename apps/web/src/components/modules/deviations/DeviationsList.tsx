@@ -60,7 +60,7 @@ function columns(onClose: (flag: FlagRow) => void): Column<FlagRow>[] {
     {
       key: "poNumber",
       header: "Order",
-      width: "112px",
+      width: "128px",
       title: (f) => f.poNumber,
       render: (f) => (
         <Link to="/po/$id" params={{ id: f.poId }} className="role-reference-link">
