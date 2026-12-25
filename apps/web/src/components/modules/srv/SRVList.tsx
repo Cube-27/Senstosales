@@ -4,18 +4,19 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
-import { useListSearch } from "../../../hooks/useListSearch.ts";
+import { isFiltered, useListSearch } from "../../../hooks/useListSearch.ts";
 import { useSearchText } from "../../../hooks/useSearchText.ts";
-import { api, apiQuery, useInvalidate } from "../../../lib/api.ts";
-import { AlertCircle, CheckCircle, Delete, Loading, Package, Upload } from "../../../lib/icons.ts";
+import { apiQuery, useInvalidate } from "../../../lib/api.ts";
+import { Loading, Upload } from "../../../lib/icons.ts";
 import { rangeQuery } from "../../../lib/search.ts";
 import { pickHtmlPages, uploadHtml } from "../../../lib/upload.ts";
 import {
   Badge,
   Button,
+  ButtonGroup,
   type Column,
-  ConfirmDialog,
   DataTable,
+  DATE_WIDTH,
   FileUploadModal,
   ListFilters,
   ListToolbar,
@@ -23,29 +24,26 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-  StatCard,
-  DATE_WIDTH,
   qtyColumn,
-  StatCardRow,
   startUpload,
-  type UploadRun,
-  useToast,
   tableQuery,
+  type UploadRun,
 } from "../../common/index.ts";
 import { poSort, type SrvSearch, srvSort } from "./search.ts";
 
 type SrvRow = RouteOutput<"srv.list">["items"][number];
 type PoRow = RouteOutput<"srv.byPo">["items"][number];
 type Totals = Pick<SrvRow, "ordQty" | "rcdQty" | "acceptedQty" | "rejQty" | "value">;
+type QtyKey = "ordQty" | "rcdQty" | "acceptedQty" | "rejQty";
 
-/** The PO an SRV names: a link when the PO is in the system, else "PO not found" (INV-40). */
+/** The order a receipt names: a link when the order is in the app, else "Order not found" (INV-40). */
 export function PoRef({ poId, poNumber }: { readonly poId: string | null; readonly poNumber: string }) {
   if (poId === null) {
     return (
-      <span className="inline-flex items-center gap-1.5" title={`PO ${poNumber} is not in the system`}>
+      <span className="inline-flex items-center gap-1.5" title={`Order ${poNumber} is not in the app yet`}>
         <span className="role-table-cell">{poNumber}</span>
         <Badge color="warning" size="sm">
-          PO not found
+          Order not found
         </Badge>
       </span>
     );
@@ -57,25 +55,26 @@ export function PoRef({ poId, poNumber }: { readonly poId: string | null; readon
   );
 }
 
-/** Ordered, Received, Accepted (shown as received, INV-09), Rejected and Value, as the legacy SRV lists end. */
-const totalsColumns = <R extends Totals>(): Column<R>[] => [
-  ...(
-    [
-      ["ordQty", "Ordered"],
-      ["rcdQty", "Received"],
-      ["acceptedQty", "Accepted"],
-      ["rejQty", "Rejected"],
-    ] as const
-  ).map(([key, header]) => qtyColumn<R>(key, header, (row) => row[key], { sortable: true })),
-  {
-    key: "value",
-    header: "Value",
-    width: "120px",
-    align: "right",
-    sortable: true,
-    render: (row) => fmtMoney(row.value, { gemc: false }),
-  },
-];
+const poColumn = <R extends Pick<SrvRow, "poId" | "poNumber">>(): Column<R> => ({
+  key: "poNumber",
+  header: "Order no.",
+  width: "232px",
+  sortable: true,
+  title: (r) => r.poNumber,
+  render: (r) => <PoRef poId={r.poId} poNumber={r.poNumber} />,
+});
+
+const qty = <R extends Totals>(key: QtyKey, header: string) =>
+  qtyColumn<R>(key, header, (row) => row[key], { sortable: true, width: "116px" });
+
+const valueColumn = <R extends Totals>(): Column<R> => ({
+  key: "value",
+  header: "Value",
+  width: "136px",
+  align: "right",
+  sortable: true,
+  render: (row) => fmtMoney(row.value, { gemc: false }),
+});
 
 const srvLink = (row: Pick<SrvRow, "id" | "srvNumber">) => (
   <Link to="/srv/$id" params={{ id: row.id }} className="role-reference-link">
@@ -83,7 +82,40 @@ const srvLink = (row: Pick<SrvRow, "id" | "srvNumber">) => (
   </Link>
 );
 
-/** A PO's SRVs (the by-PO view's expanded rows) in a popover over the row, so opening it moves nothing (C8). */
+const HEADS = ["Receipt no.", "Date", "Ordered", "Received", "Accepted", "Rejected", "Value"];
+
+/** One order's receipts, under the same headings as the list. */
+function SrvRows({ rows }: { readonly rows: readonly SrvRow[] }) {
+  return (
+    <table className="w-full table-fixed border-collapse">
+      <thead className="sticky top-0 bg-sheet-head">
+        <tr className="h-9">
+          {HEADS.map((head, i) => (
+            <th key={head} scope="col" className={`px-3 role-table-header ${i < 2 ? "text-left" : "text-right"}`}>
+              {head}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((srv) => (
+          <tr key={srv.id} className="h-9 border-b border-border/40">
+            <td className="px-3">{srvLink(srv)}</td>
+            <td className="px-3 role-table-cell">{fmtDate(srv.srvDate)}</td>
+            {(["ordQty", "rcdQty", "acceptedQty", "rejQty"] as const).map((key) => (
+              <td key={key} className="px-3 text-right role-table-cell">
+                {fmtQty(srv[key])}
+              </td>
+            ))}
+            <td className="px-3 text-right role-table-cell">{fmtMoney(srv.value, { gemc: false })}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** An order's receipts in a popover over the row, so opening it moves nothing (C8). */
 function PoSrvs({ row, search }: { readonly row: PoRow; readonly search: SrvSearch }) {
   const [open, setOpen] = useState(false);
   const query = {
@@ -94,193 +126,87 @@ function PoSrvs({ row, search }: { readonly row: PoRow; readonly search: SrvSear
     dir: "desc" as const,
   };
   const srvs = useQuery({ ...apiQuery("srv.list", { query }), enabled: open });
-  const shown = srvs.data?.items ?? [];
+  let body = <SrvRows rows={srvs.data?.items ?? []} />;
+  if (srvs.isPending) {
+    body = (
+      <div role="status" className="flex h-full items-center justify-center gap-2 role-helper-text">
+        <Loading className="size-4 animate-spin" aria-hidden />
+        Loading...
+      </div>
+    );
+  } else if (srvs.isError) {
+    body = (
+      <p role="alert" className="p-4 role-helper-text text-error">
+        {srvs.error.message}
+      </p>
+    );
+  }
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-6 px-2" aria-label={`SRVs for PO ${row.poNumber}`}>
-          {fmtCount(row.srvCount)}
+        <Button variant="outline" size="sm" className="h-7" aria-label={`Show receipts for order ${row.poNumber}`}>
+          Show {fmtCount(row.srvCount)}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[40rem] p-0">
-        <div className="flex items-center justify-between border-b border-border px-4 py-2">
-          <span className="role-section-title">SRVs for PO {row.poNumber}</span>
-          <span className="role-helper-text">{fmtCount(srvs.data?.total ?? row.srvCount)} row(s)</span>
+      <PopoverContent align="end" className="w-[52rem] p-0">
+        <div className="border-b border-border px-3 py-2">
+          <span className="role-section-title">Receipts for order {row.poNumber}</span>
         </div>
-        <div className="h-64 overflow-y-auto">
-          {srvs.isPending ? (
-            <div role="status" className="flex h-full items-center justify-center gap-2 role-helper-text">
-              <Loading className="size-4 animate-spin" aria-hidden />
-              Loading SRVs for PO {row.poNumber}...
-            </div>
-          ) : srvs.isError ? (
-            <p role="alert" className="p-4 role-helper-text text-error">
-              {srvs.error.message}
-            </p>
-          ) : (
-            <table className="w-full table-fixed border-collapse">
-              <tbody>
-                {shown.map((srv) => (
-                  <tr key={srv.id} className="h-9 border-b border-border/40">
-                    <td className="w-32 truncate px-3">{srvLink(srv)}</td>
-                    <td className="w-24 px-3 role-table-cell">{fmtDate(srv.srvDate)}</td>
-                    {(["ordQty", "rcdQty", "acceptedQty", "rejQty"] as const).map((key) => (
-                      <td key={key} className="px-3 text-right role-table-cell tabular-nums">
-                        {fmtQty(srv[key])}
-                      </td>
-                    ))}
-                    <td className="w-28 px-3 text-right role-table-cell">{fmtMoney(srv.value, { gemc: false })}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+        <div className="h-64 overflow-y-auto">{body}</div>
       </PopoverContent>
     </Popover>
   );
 }
 
-function srvColumns(onDelete: (row: SrvRow) => void): Column<SrvRow>[] {
-  return [
-    { key: "srvNumber", header: "SRV #", width: "120px", sortable: true, title: (r) => r.srvNumber, render: srvLink },
-    { key: "srvDate", header: "Date", width: DATE_WIDTH, sortable: true, render: (r) => fmtDate(r.srvDate) },
-    {
-      key: "poNumber",
-      header: "Purchase Order",
-      width: "200px",
-      sortable: true,
-      title: (r) => r.poNumber,
-      render: (r) => <PoRef poId={r.poId} poNumber={r.poNumber} />,
-    },
-    ...totalsColumns<SrvRow>(),
-    {
-      key: "actions",
-      header: "Actions",
-      width: "72px",
-      align: "right",
-      render: (r) => (
-        <Button
-          variant="outline"
-          size="icon"
-          title={`Delete SRV ${r.srvNumber}`}
-          aria-label={`Delete SRV ${r.srvNumber}`}
-          onClick={() => onDelete(r)}
-        >
-          <Delete className="text-error" aria-hidden />
-        </Button>
-      ),
-    },
-  ];
-}
+/** 962px of the 1080px a list has at 1366 wide, so every number and date is whole. */
+const SRV_COLUMNS: readonly Column<SrvRow>[] = [
+  {
+    key: "srvNumber",
+    header: "Receipt no.",
+    width: "130px",
+    sortable: true,
+    title: (r) => r.srvNumber,
+    render: srvLink,
+  },
+  { key: "srvDate", header: "Date", width: DATE_WIDTH, sortable: true, render: (r) => fmtDate(r.srvDate) },
+  poColumn(),
+  qty("rcdQty", "Received"),
+  qty("acceptedQty", "Accepted"),
+  qty("rejQty", "Rejected"),
+  valueColumn(),
+];
 
-function poColumns(search: SrvSearch): Column<PoRow>[] {
-  return [
-    {
-      key: "poNumber",
-      header: "PO #",
-      width: "200px",
-      sortable: true,
-      title: (r) => r.poNumber,
-      render: (r) => <PoRef poId={r.poId} poNumber={r.poNumber} />,
-    },
-    {
-      key: "latestSrvDate",
-      header: "Date",
-      width: DATE_WIDTH,
-      sortable: true,
-      render: (r) => fmtDate(r.latestSrvDate),
-    },
-    ...totalsColumns<PoRow>(),
-    {
-      key: "srvCount",
-      header: "SRVs",
-      width: "72px",
-      align: "right",
-      sortable: true,
-      render: (r) => <PoSrvs row={r} search={search} />,
-    },
-  ];
-}
+/** 1064px of the 1080px. */
+const poColumns = (search: SrvSearch): Column<PoRow>[] => [
+  poColumn(),
+  {
+    key: "latestSrvDate",
+    header: "Last receipt",
+    width: DATE_WIDTH,
+    sortable: true,
+    render: (r) => fmtDate(r.latestSrvDate),
+  },
+  qty("ordQty", "Ordered"),
+  qty("rcdQty", "Received"),
+  qty("acceptedQty", "Accepted"),
+  qty("rejQty", "Rejected"),
+  valueColumn(),
+  {
+    key: "srvCount",
+    header: "Receipts",
+    width: "116px",
+    align: "right",
+    sortable: true,
+    render: (r) => <PoSrvs row={r} search={search} />,
+  },
+];
 
-/** The legacy KPI cards of both views. */
-function SrvStats({ byPo, ranges }: { readonly byPo: boolean; readonly ranges: ReturnType<typeof rangeQuery> }) {
-  const s = useQuery(apiQuery("srv.stats", { query: ranges })).data;
-  return (
-    <StatCardRow>
-      <StatCard
-        title={byPo ? "Total POs" : "Total SRVs"}
-        value={s ? fmtCount(byPo ? s.poCount : s.srvCount) : "—"}
-        icon={<Package className="size-4" />}
-      />
-      <StatCard title="Total Received" value={s ? fmtQty(s.rcdQty) : "—"} icon={<Package className="size-4" />} />
-      <StatCard
-        title="Total Accepted"
-        value={s ? fmtQty(s.acceptedQty) : "—"}
-        icon={<CheckCircle className="size-4" />}
-        color="success"
-      />
-      <StatCard
-        title="Total Rejected"
-        value={s ? fmtQty(s.rejQty) : "—"}
-        icon={<AlertCircle className="size-4" />}
-        color="error"
-      />
-    </StatCardRow>
-  );
-}
+const VIEWS = [
+  { id: "srv", label: "All receipts" },
+  { id: "po", label: "By order" },
+] as const;
 
-/** Confirms and deletes one SRV; the dialog stays open with the server's message when the delete fails. */
-function DeleteSrvDialog({
-  row,
-  onClose,
-  onDeleted,
-}: {
-  readonly row: SrvRow | null;
-  readonly onClose: () => void;
-  readonly onDeleted: () => Promise<unknown>;
-}) {
-  const { toast } = useToast();
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function confirm(srv: SrvRow) {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.request("srv.delete", { params: { id: srv.id } });
-      toast("SRV deleted", `SRV ${srv.srvNumber} has been deleted successfully.`, "success");
-      onClose();
-      await onDeleted();
-    } catch (e) {
-      const message = e instanceof Error ? e.message : "Failed to delete SRV";
-      setError(message);
-      toast("Delete failed", message, "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <ConfirmDialog
-      open={row !== null}
-      onClose={() => {
-        if (busy) return;
-        setError(null);
-        onClose();
-      }}
-      onConfirm={() => row && void confirm(row)}
-      title="Delete Store Receipt Voucher?"
-      warningText={row ? `Are you sure you want to delete SRV ${row.srvNumber}? This action cannot be undone.` : ""}
-      message={error ? <p className="role-helper-text text-error">{error}</p> : undefined}
-      confirmLabel="Delete SRV"
-      variant="danger"
-      loading={busy}
-    />
-  );
-}
-
-/** `/srv` (SPEC-16 §2): the legacy SRV list and its by-PO view, with upload and delete (never blocked, INV-35). */
+/** `/srv` (SPEC-16 §2): the store receipts, one by one or by order, and upload. Delete is on a receipt's page. */
 export function SRVList() {
   const list = useListSearch<SrvSearch>();
   const { search, setFilters } = list;
@@ -299,70 +225,59 @@ export function SRVList() {
   });
   const searchBox = useSearchText(search.q, (q) => setFilters({ q }));
   const [upload, setUpload] = useState<UploadRun | null>(null);
-  const [deleting, setDeleting] = useState<SrvRow | null>(null);
-  const refresh = () => invalidate("srv", "po");
-  const srvCols = useMemo(() => srvColumns(setDeleting), []);
   const byPoCols = useMemo(() => poColumns(search), [search]);
 
   const showView = (view: "po" | undefined) =>
     void navigate({ to: "/srv", search: (prev) => ({ ...prev, view, sort: undefined, page: 1 }), replace: true });
 
-  const active = byPo ? poRows : srvRows;
-  const table = { ...list.table, ...tableQuery(active) };
+  const pick = async () => {
+    const picked = await pickHtmlPages();
+    if (picked?.length) setUpload(startUpload(picked, (file) => uploadHtml("srv.upload", file)));
+  };
+
+  const table = {
+    ...list.table,
+    ...tableQuery(byPo ? poRows : srvRows),
+    embedded: true,
+    emptyText: isFiltered(ranges)
+      ? "No store receipt matches. Clear the search or the filters."
+      : "No store receipts yet. Press Upload above to add them.",
+  };
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Store Receipt Vouchers" subtitle="Track material receipts and inspections" />
-      <SrvStats byPo={byPo} ranges={ranges} />
-      <div className="overflow-hidden rounded-md border border-border bg-surface">
-        <ListToolbar search={{ ...searchBox, placeholder: byPo ? "Search POs, SRVs..." : "Search SRVs, POs..." }}>
-          <div role="group" aria-label="View" className="flex items-center gap-1 rounded-lg bg-surface-sunken/50 p-1">
-            {(
-              [
-                [undefined, "SRV View"],
-                ["po", "PO View"],
-              ] as const
-            ).map(([view, label]) => (
-              <Button
-                key={label}
-                size="sm"
-                variant={search.view === view ? "default" : "ghost"}
-                aria-pressed={search.view === view}
-                className="h-7"
-                onClick={() => search.view !== view && showView(view)}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
-          <ListFilters dateLabel="SRV Date" value={search} onChange={setFilters} />
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              void pickHtmlPages().then((picked) => {
-                if (picked?.length) setUpload(startUpload(picked, (file) => uploadHtml("srv.upload", file)));
-              })
-            }
-          >
+      <PageHeader
+        title="Store receipts (SRV)"
+        action={
+          <Button size="sm" onClick={() => void pick()}>
             <Upload aria-hidden />
             Upload
           </Button>
+        }
+      />
+      <div className="overflow-hidden rounded-md border border-border bg-surface">
+        <ListToolbar search={{ ...searchBox, placeholder: "Search by receipt or order" }}>
+          <ButtonGroup
+            label="View"
+            options={VIEWS}
+            value={byPo ? "po" : "srv"}
+            onChange={(id) => (id === "po") !== byPo && showView(id === "po" ? "po" : undefined)}
+          />
+          <ListFilters dateLabel="Receipt date" value={search} onChange={setFilters} />
         </ListToolbar>
         {byPo ? (
-          <DataTable columns={byPoCols} rows={poRows.data?.items} emptyText="No grouped PO records found." {...table} />
+          <DataTable columns={byPoCols} rows={poRows.data?.items} {...table} />
         ) : (
-          <DataTable columns={srvCols} rows={srvRows.data?.items} emptyText="No SRV records found." {...table} />
+          <DataTable columns={SRV_COLUMNS} rows={srvRows.data?.items} {...table} />
         )}
       </div>
       <FileUploadModal
         run={upload}
-        title="Import SRV Data"
+        title="Add store receipts"
         onClose={() => {
           setUpload(null);
-          void refresh();
+          void invalidate("srv", "po");
         }}
       />
-      <DeleteSrvDialog row={deleting} onClose={() => setDeleting(null)} onDeleted={refresh} />
     </div>
   );
 }

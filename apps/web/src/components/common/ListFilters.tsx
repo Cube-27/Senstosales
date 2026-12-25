@@ -49,7 +49,7 @@ export function ListFilters({ dateLabel, value, onChange }: Readonly<ListFilters
       <PopoverContent align="end" className="w-auto p-3">
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
-            <span className="w-20 role-field-label">{dateLabel}:</span>
+            <span className="w-28 role-field-label">{dateLabel}:</span>
             <DatePicker
               value={value.from ?? ""}
               onChange={(from) => onChange({ from: orNone(from) })}
@@ -69,12 +69,12 @@ export function ListFilters({ dateLabel, value, onChange }: Readonly<ListFilters
             />
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-20 role-field-label">Value:</span>
+            <span className="w-28 role-field-label">Value:</span>
             <Input
               inputMode="decimal"
               value={value.valueMin ?? ""}
               onChange={(e) => onChange({ valueMin: orNone(e.target.value) })}
-              placeholder="Min"
+              placeholder="From"
               aria-label="Value min"
               className="w-36 text-right"
             />
@@ -85,7 +85,7 @@ export function ListFilters({ dateLabel, value, onChange }: Readonly<ListFilters
               inputMode="decimal"
               value={value.valueMax ?? ""}
               onChange={(e) => onChange({ valueMax: orNone(e.target.value) })}
-              placeholder="Max"
+              placeholder="To"
               aria-label="Value max"
               className="w-36 text-right"
             />

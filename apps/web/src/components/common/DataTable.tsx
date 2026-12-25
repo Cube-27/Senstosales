@@ -37,6 +37,13 @@ export interface DataTableProps<Row> {
   readonly state: "loading" | "ready" | "error";
   readonly error?: string | undefined;
   readonly emptyText: string;
+  /**
+   * A document's own lines, all known (`total` is final): the body is only as tall as they need, up to ten rows, so
+   * what follows the table is not pushed off the screen. Paging still moves nothing (C8). Lists leave it out.
+   */
+  readonly fitRows?: boolean;
+  /** Inside a panel that has its own border: the table draws none. */
+  readonly embedded?: boolean;
   onPage(page: number): void;
   onPageSize(size: number): void;
   onSort(key: string): void;
@@ -150,8 +157,7 @@ function Header({ column, sort, onSort }: Readonly<HeaderProps>) {
         <button
           type="button"
           onClick={() => onSort(column.key)}
-          // A button does not inherit the uppercase of the header on its own.
-          className="relative inline-block max-w-full align-middle [text-transform:inherit] hover:text-foreground"
+          className="relative inline-block max-w-full align-middle hover:text-foreground"
         >
           <span className="block truncate">{column.header}</span>
           {/* Beside the text, in the cell's padding when the text fills the column, so the arrow never takes the
@@ -192,7 +198,7 @@ function SelectAll<Row>({ selection, rows }: { readonly selection: Selection<Row
         checked={all || (count > 0 && "indeterminate")}
         disabled={keys.length === 0}
         onCheckedChange={toggle}
-        className="size-4 align-middle"
+        className="size-4 bg-surface align-middle"
       />
     </th>
   );
@@ -215,7 +221,7 @@ function SelectRow<Row>({
         aria-label={`Select row ${n}`}
         checked={selection.selected.has(key)}
         onCheckedChange={() => selection.onChange(toggled(selection.selected, key))}
-        className="size-4 align-middle"
+        className="size-4 bg-surface align-middle"
       />
     </td>
   );
@@ -224,9 +230,10 @@ function SelectRow<Row>({
 /** Loading, empty or error: one cell filling the reserved body, so the footprint never changes (INV-71). */
 type BodyStateProps = Pick<DataTableProps<never>, "state" | "error" | "emptyText"> & {
   readonly colSpan: number;
+  readonly visibleRows: number;
 };
 
-function BodyState({ state, error, emptyText, colSpan }: Readonly<BodyStateProps>) {
+function BodyState({ state, error, emptyText, colSpan, visibleRows }: Readonly<BodyStateProps>) {
   let content = <span className="role-empty-text">{emptyText}</span>;
   if (state === "loading") {
     content = (
@@ -245,7 +252,7 @@ function BodyState({ state, error, emptyText, colSpan }: Readonly<BodyStateProps
   return (
     // Every body row has the same 1px bottom border, so the collapsed table is the same height in every state.
     <tr className="border-b border-transparent">
-      <td colSpan={colSpan} className="text-center align-middle" style={{ height: VISIBLE_ROWS * ROW_HEIGHT }}>
+      <td colSpan={colSpan} className="text-center align-middle" style={{ height: visibleRows * ROW_HEIGHT }}>
         {content}
       </td>
     </tr>
@@ -275,11 +282,17 @@ export function DataTable<Row extends RowData>(props: Readonly<DataTableProps<Ro
   // Rows already on screen stay while the next page loads (keepPreviousData); with none, the body says it loads.
   const showRows = state !== "error" && bodyRows.length > 0;
   const colSpan = columns.length + (selection ? 1 : 0);
+  const visibleRows = props.fitRows ? Math.min(VISIBLE_ROWS, Math.max(1, props.total)) : VISIBLE_ROWS;
   const rowClick =
     onRowClick ?? (selection && ((row: Row) => selection.onChange(toggled(selection.selected, selection.rowKey(row)))));
 
   return (
-    <div className="flex w-full flex-col overflow-hidden rounded-md border border-border bg-surface shadow-card">
+    <div
+      className={cn(
+        "flex w-full flex-col overflow-hidden bg-surface",
+        !props.embedded && "rounded-md border border-border",
+      )}
+    >
       <div className="overflow-x-auto">
         {/* The gutter is always reserved, so a scrollbar appearing never narrows the columns. */}
         <section
@@ -288,7 +301,7 @@ export function DataTable<Row extends RowData>(props: Readonly<DataTableProps<Ro
           tabIndex={0}
           // As wide as the table plus the gutter, and at least the container, so only the outer box scrolls sideways.
           className="w-fit min-w-full overflow-y-auto [scrollbar-gutter:stable]"
-          style={{ height: HEADER_HEIGHT + VISIBLE_ROWS * ROW_HEIGHT }}
+          style={{ height: HEADER_HEIGHT + visibleRows * ROW_HEIGHT }}
         >
           <table
             className="w-full table-fixed border-collapse text-left"
@@ -301,7 +314,7 @@ export function DataTable<Row extends RowData>(props: Readonly<DataTableProps<Ro
                 <col key={column.key} style={{ width: column.width }} />
               ))}
             </colgroup>
-            <thead className="sticky top-0 z-10 bg-surface-sunken">
+            <thead className="sticky top-0 z-10 bg-sheet-head">
               <tr className="border-b border-border">
                 {/* Only the rows on screen: an error hides the cached ones. */}
                 {selection && <SelectAll selection={selection} rows={showRows ? data : []} />}
@@ -353,7 +366,7 @@ export function DataTable<Row extends RowData>(props: Readonly<DataTableProps<Ro
                       })}
                     </tr>
                   ))}
-                  {Array.from({ length: Math.max(0, VISIBLE_ROWS - bodyRows.length) }, (_, i) => (
+                  {Array.from({ length: Math.max(0, visibleRows - bodyRows.length) }, (_, i) => (
                     <tr
                       key={`filler-${i}`}
                       aria-hidden
@@ -365,7 +378,13 @@ export function DataTable<Row extends RowData>(props: Readonly<DataTableProps<Ro
                   ))}
                 </>
               ) : (
-                <BodyState state={state} error={props.error} emptyText={props.emptyText} colSpan={colSpan} />
+                <BodyState
+                  state={state}
+                  error={props.error}
+                  emptyText={props.emptyText}
+                  colSpan={colSpan}
+                  visibleRows={visibleRows}
+                />
               )}
             </tbody>
           </table>

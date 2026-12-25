@@ -1,4 +1,4 @@
-// The legacy segmented control: one button per option, the chosen one filled. Used for the dashboard period, the
+// The legacy segmented control: one button per option, the chosen one tinted, as in the sidebar. Used for the dashboard period, the
 // settings sections and other one-of-n switches. Every option keeps its size whichever is chosen (C8).
 import { cn } from "../../lib/cn.ts";
 import { Button } from "../ui/button.tsx";
@@ -43,9 +43,9 @@ export function ButtonGroup<T extends string>({
             disabled={option.disabled}
             onClick={() => onChange(option.id)}
             className={cn(
-              "rounded-sm px-3 role-ui-label",
+              "h-full rounded-sm px-3 role-ui-label",
               chosen
-                ? "bg-primary text-primary-contrast hover:bg-primary-hover"
+                ? "bg-primary/10 text-foreground ring-1 ring-primary/20 hover:bg-primary/10"
                 : "text-muted hover:bg-surface-sunken/60 hover:text-foreground",
             )}
           >

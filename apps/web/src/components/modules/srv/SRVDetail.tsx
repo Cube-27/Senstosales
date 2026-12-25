@@ -1,14 +1,13 @@
 import { srvLineShown, srvTotals } from "@senstosales/domain";
 import type { RouteOutput } from "@senstosales/schemas";
-import { fmtCount, fmtDate, fmtFlagType, fmtMoney, fmtQty, fmtRate } from "@senstosales/schemas";
+import { fmtDate, fmtMoney, fmtQty, fmtRate } from "@senstosales/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 
 import { useClientPage } from "../../../hooks/useClientPage.ts";
 import { apiQuery } from "../../../lib/api.ts";
 import {
-  Badge,
   type Column,
   DataTable,
   InfoField,
@@ -18,6 +17,8 @@ import {
   qtyColumn,
   QueryState,
 } from "../../common/index.ts";
+import { DeleteDocument, ItemsHeading, MismatchTag } from "../document-parts.tsx";
+import { mismatchName } from "../mismatch-text.ts";
 import { PoRef } from "./SRVList.tsx";
 
 type Detail = RouteOutput<"srv.detail">;
@@ -28,18 +29,70 @@ type Row = SrvItem & { readonly shown: ReturnType<typeof srvLineShown>; readonly
 
 const NO_FLAGS: readonly Flag[] = [];
 
+const ITEM: Column<Row> = { key: "poItem", header: "Item", width: "64px", render: (r) => r.poItemNo };
+const LOT: Column<Row> = { key: "lot", header: "Lot", width: "56px", render: (r) => r.lotNo || "—" };
+
+const qty = (key: string, header: string, value: Parameters<typeof qtyColumn<Row>>[2]) =>
+  qtyColumn<Row>(key, header, value, { width: "104px" });
+
+/** The pixel columns take 802px, which leaves the material 278px of the 1080px at 1366 wide. */
+function columns(flagsOf: (id: string) => readonly Flag[]): Column<Row>[] {
+  return [
+    ITEM,
+    LOT,
+    {
+      key: "material",
+      header: "Material",
+      width: "auto",
+      minWidth: 200,
+      title: (r) => materialTitle(r.materialCode, r.poItem?.description),
+      render: (r) => <MaterialCell code={r.materialCode} description={r.poItem?.description} />,
+    },
+    // The SRV's own UNIT as printed; a row stored without one shows the PO item's.
+    { key: "unit", header: "Unit", width: "64px", render: (r) => r.unit ?? r.poItem?.unit ?? "—" },
+    qty("ordQty", "Ordered", (r) => r.ordQty),
+    {
+      key: "dspQty",
+      header: "Sent",
+      width: "104px",
+      align: "right",
+      title: () => "Sent so far for this order item",
+      render: (r) => (r.poItem ? fmtQty(r.poItem.dspQty) : "—"),
+    },
+    // RECVD QTY as the SRV printed it: an empty cell stays empty, though received counts the accepted for it.
+    qty("rcdQty", "Received", (r) => r.rawRcdQty),
+    qty("acceptedQty", "Accepted", (r) => r.shown.acceptedQty),
+    qty("rejQty", "Rejected", (r) => r.shown.rejQty),
+    {
+      key: "flags",
+      header: "Check",
+      width: "98px",
+      render: (r) => {
+        const flags = flagsOf(r.id);
+        return <MismatchTag count={flags.length} title={flags.map(mismatchName).join(", ")} />;
+      },
+    },
+  ];
+}
+
+const lineColumns = (gemc: boolean): Column<Row>[] => [
+  ITEM,
+  LOT,
+  { key: "srvItemNo", header: "Receipt line", width: "110px", render: (r) => r.srvItemNo },
+  { key: "rev", header: "Revision", width: "100px", render: (r) => r.revNo ?? "—" },
+  {
+    key: "rate",
+    header: "Rate on order",
+    width: "140px",
+    align: "right",
+    title: (r) => (r.poItem ? fmtRate(r.poItem.rate, { gemc }) : ""),
+    render: (r) => (r.poItem ? fmtRate(r.poItem.rate, { gemc }) : "—"),
+  },
+];
+
 /** A challan or invoice number as the SRV printed it, a link when it resolved to our document (INV-38). */
-function DocNumber({
-  number,
-  to,
-  id,
-}: {
-  readonly number: string | null;
-  readonly to: "/dc/$id" | "/invoice/$id";
-  readonly id: string | null;
-}) {
-  if (number === null) return "—";
-  if (id === null) return number;
+function docNumber(number: string | null, to: "/dc/$id" | "/invoice/$id", id: string | null): ReactNode {
+  if (number === null || id === null) return number;
   return (
     <Link to={to} params={{ id }} className="role-field-value-link">
       {number}
@@ -47,126 +100,27 @@ function DocNumber({
   );
 }
 
-const shownQty = (key: keyof Row["shown"], header: string) =>
-  qtyColumn<Row>(key, header, (r) => r.shown[key], { width: "88px" });
-
-function columns(flagsOf: (id: string) => readonly Flag[], gemc: boolean): Column<Row>[] {
-  return [
-    {
-      key: "poItem",
-      header: "PO Item",
-      width: "76px",
-      render: (r) => (r.lotNo ? `#${r.poItemNo}.${r.lotNo}` : `#${r.poItemNo}`),
-    },
-    { key: "srvItemNo", header: "SRV Item", width: "84px", render: (r) => String(r.srvItemNo) },
-    { key: "rev", header: "Rev", width: "52px", render: (r) => r.revNo ?? "—" },
-    {
-      key: "material",
-      header: "Material",
-      width: "auto",
-      title: (r) => materialTitle(r.materialCode, r.poItem?.description),
-      render: (r) => <MaterialCell code={r.materialCode} description={r.poItem?.description} />,
-    },
-    {
-      key: "rate",
-      header: "Unit Rate",
-      // A GEMC rate up to 99,999.12345; a longer one is in the title.
-      width: "120px",
-      align: "right",
-      title: (r) => (r.poItem ? fmtRate(r.poItem.rate, { gemc }) : ""),
-      render: (r) => (r.poItem ? fmtRate(r.poItem.rate, { gemc }) : "—"),
-    },
-    // The SRV's own UNIT as printed; a row stored without one shows the PO item's.
-    { key: "unit", header: "Unit", width: "56px", render: (r) => r.unit ?? r.poItem?.unit ?? "—" },
-    qtyColumn<Row>("ordQty", "Ordered", (r) => r.ordQty, { width: "88px" }),
-    {
-      key: "dspQty",
-      header: "Dispatched",
-      width: "104px",
-      align: "right",
-      title: () => "Dispatched against the PO item",
-      render: (r) => <span className="tabular-nums">{r.poItem ? fmtQty(r.poItem.dspQty) : "—"}</span>,
-    },
-    // RECVD QTY as the SRV printed it: an empty cell stays empty, though received counts the accepted for it.
-    qtyColumn<Row>("rcdQty", "Received", (r) => r.rawRcdQty, { width: "88px" }),
-    shownQty("acceptedQty", "Accepted"),
-    shownQty("rejQty", "Rejected"),
-    {
-      key: "flags",
-      header: "Flags",
-      width: "68px",
-      render: (r) => {
-        const flags = flagsOf(r.id);
-        return (
-          <Badge
-            color="warning"
-            size="sm"
-            className={flags.length === 0 ? "invisible" : undefined}
-            title={flags.map((f) => fmtFlagType(f.type)).join(", ")}
-          >
-            {fmtCount(flags.length)}
-          </Badge>
-        );
-      },
-    },
+/** The receipt's own fields; the per-line ones are the first item's, as legacy showed them. Empty ones are left out. */
+function ReceiptDetails({ srv, first }: { readonly srv: Detail["srv"]; readonly first: SrvItem | undefined }) {
+  const date = (d: SrvItem["challanDate"] | undefined) => (d ? fmtDate(d) : null);
+  const fields: readonly (readonly [string, ReactNode])[] = [
+    ["Receipt no.", srv.srvNumber],
+    ["Receipt date", fmtDate(srv.srvDate)],
+    ["Division", first?.division],
+    ["Challan no.", first && docNumber(first.challanNo, "/dc/$id", first.resolvedDcId)],
+    ["Challan date", date(first?.challanDate)],
+    ["Invoice no.", first && docNumber(first.invoiceNo, "/invoice/$id", first.resolvedInvoiceId)],
+    ["Invoice date", date(first?.invoiceDate)],
+    ["CNote no.", first?.cnoteNo],
+    ["CNote date", date(first?.cnoteDate)],
+    ["Finance date", date(first?.financeDate)],
+    ["PMIR no.", first?.pmirNo],
   ];
-}
-
-/** The first item's fields the receipt details show. */
-type FirstRow = Pick<
-  SrvItem,
-  | "division"
-  | "invoiceNo"
-  | "invoiceDate"
-  | "resolvedInvoiceId"
-  | "challanNo"
-  | "challanDate"
-  | "resolvedDcId"
-  | "cnoteNo"
-  | "cnoteDate"
-  | "financeDate"
-  | "pmirNo"
->;
-
-/** An SRV always has an item; this only keeps the grid's footprint if one ever has none. */
-const NO_ROW: FirstRow = {
-  division: null,
-  invoiceNo: null,
-  invoiceDate: null,
-  resolvedInvoiceId: null,
-  challanNo: null,
-  challanDate: null,
-  resolvedDcId: null,
-  cnoteNo: null,
-  cnoteDate: null,
-  financeDate: null,
-  pmirNo: null,
-};
-
-/** The legacy "Receipt Details" grid; the per-row fields are the first item's, as legacy showed them. */
-function ReceiptDetails({ srv, first }: { readonly srv: Detail["srv"]; readonly first: FirstRow }) {
   return (
-    <section aria-label="Receipt Details" className="rounded-md border border-border bg-surface p-4">
-      <h2 className="mb-3 role-section-title">Receipt Details</h2>
-      <div className="grid grid-cols-2 gap-x-8 gap-y-4 md:grid-cols-4 lg:grid-cols-6">
-        <InfoField label="SRV Number" value={srv.srvNumber} />
-        <InfoField label="SRV Date" value={fmtDate(srv.srvDate)} />
-        <InfoField label="PO Reference" value={<PoRef poId={srv.poId} poNumber={srv.poNumber} />} />
-        <InfoField label="Division" value={first.division} />
-        <InfoField
-          label="Invoice No"
-          value={<DocNumber number={first.invoiceNo} to="/invoice/$id" id={first.resolvedInvoiceId} />}
-        />
-        <InfoField label="Invoice Date" value={fmtDate(first.invoiceDate)} />
-        <InfoField
-          label="Challan No"
-          value={<DocNumber number={first.challanNo} to="/dc/$id" id={first.resolvedDcId} />}
-        />
-        <InfoField label="Challan Date" value={fmtDate(first.challanDate)} />
-        <InfoField label="CNote No" value={first.cnoteNo} />
-        <InfoField label="CNote Date" value={fmtDate(first.cnoteDate)} />
-        <InfoField label="Finance Date" value={fmtDate(first.financeDate)} />
-        <InfoField label="PMIR No" value={first.pmirNo} />
+    <section aria-label="Receipt details" className="flex flex-col gap-2">
+      <h2 className="role-section-title">Receipt details</h2>
+      <div className="grid grid-cols-3 gap-x-6 gap-y-4 rounded-md border border-border bg-surface p-4 lg:grid-cols-4">
+        {fields.map(([label, value]) => value && <InfoField key={label} label={label} value={value} />)}
       </div>
     </section>
   );
@@ -191,49 +145,62 @@ function SRVView({ detail, po }: { readonly detail: Detail; readonly po: RouteOu
     };
   }, [items, flags, po]);
   const gemc = po?.po.isGemc ?? false;
-  const cols = useMemo(() => columns(flagsOf, gemc), [flagsOf, gemc]);
+  const cols = useMemo(() => columns(flagsOf), [flagsOf]);
+  const lineCols = useMemo(() => lineColumns(gemc), [gemc]);
   const paged = useClientPage(rows);
+  const pagedLines = useClientPage(rows);
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <PageHeader
-        title={srv.srvNumber}
+        title={`Store receipt ${srv.srvNumber}`}
         backTo="/srv"
         subtitle={
-          <span className="flex items-center gap-2">
-            <span className="flex items-center gap-1">
-              PO: <PoRef poId={srv.poId} poNumber={srv.poNumber} />
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span>{fmtDate(srv.srvDate)}</span>
+            <span className="inline-flex items-center gap-1">
+              Order <PoRef poId={srv.poId} poNumber={srv.poNumber} />
             </span>
-            <span className="opacity-40">•</span>
-            <span>{items.length} items</span>
-            <span className="opacity-40">•</span>
-            <span>{po ? fmtMoney(totals.value, { gemc: false }) : "—"}</span>
+            <span>
+              {items.length} item{items.length === 1 ? "" : "s"}
+            </span>
+            <span>Value {po ? fmtMoney(totals.value, { gemc: false }) : "—"}</span>
           </span>
         }
       />
-      <ReceiptDetails srv={srv} first={items[0] ?? NO_ROW} />
-      <section aria-label="Line items" className="flex flex-col gap-2">
-        <div className="flex items-center gap-6 px-1">
-          <span className="role-section-title">Line Items</span>
-          {(
-            [
-              ["Ordered", totals.ordQty],
-              ["Received", totals.rcdQty],
-              ["Accepted", totals.acceptedQty],
-              ["Rejected", totals.rejQty],
-            ] as const
-          ).map(([label, q]) => (
-            <span key={label} className="role-metadata">
-              {label} <span className="role-field-value tabular-nums">{fmtQty(q)}</span>
-            </span>
-          ))}
-        </div>
-        <DataTable columns={cols} emptyText="No items" rowHighlight={(r) => flagsOf(r.id).length > 0} {...paged} />
+      <section aria-label="Items" className="flex flex-col gap-2">
+        <ItemsHeading
+          title="Items"
+          totals={[
+            ["Ordered", totals.ordQty],
+            ["Received", totals.rcdQty],
+            ["Accepted", totals.acceptedQty],
+            ["Rejected", totals.rejQty],
+          ]}
+        />
+        <DataTable
+          fitRows
+          columns={cols}
+          emptyText="No items"
+          rowHighlight={(r) => flagsOf(r.id).length > 0}
+          {...paged}
+        />
       </section>
+      <ReceiptDetails srv={srv} first={items[0]} />
+      <section aria-label="Lines and rates" className="flex flex-col gap-2">
+        <h2 className="role-section-title">Lines and rates</h2>
+        <DataTable fitRows columns={lineCols} emptyText="No items" {...pagedLines} />
+      </section>
+      <DeleteDocument
+        kind="store receipt"
+        id={srv.id}
+        number={srv.srvNumber}
+        warning="The store receipt and all its items will be deleted. You cannot undo this."
+      />
     </div>
   );
 }
 
-/** `/srv/:id` (SPEC-16 §2): the SRV, its items with the PO item's material and rate, and its flagged items. */
+/** `/srv/:id` (SPEC-16 §2): the SRV's items with the PO item's material, its details, and its flagged items. */
 export function SRVDetail({ id }: { readonly id: string }) {
   const detail = useQuery(apiQuery("srv.detail", { params: { id } }));
   const poId = detail.data?.srv.poId ?? null;

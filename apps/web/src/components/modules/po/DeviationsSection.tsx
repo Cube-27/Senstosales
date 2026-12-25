@@ -1,31 +1,13 @@
 import type { RouteOutput } from "@senstosales/schemas";
-import { fmtFlagType, fmtInstantDate } from "@senstosales/schemas";
+import { fmtInstantDate } from "@senstosales/schemas";
 import { useState } from "react";
 
 import { api, useInvalidate } from "../../../lib/api.ts";
-import { AlertCircle, CheckCircle } from "../../../lib/icons.ts";
-import { titleCase } from "../../../lib/text.ts";
-import { Badge, Button, useToast } from "../../common/index.ts";
+import { Check, CheckCircle } from "../../../lib/icons.ts";
+import { Button, useToast } from "../../common/index.ts";
+import { mismatchName, mismatchText } from "../mismatch-text.ts";
 
-type Detail = RouteOutput<"po.detail">;
-type Flag = Detail["flags"][number];
-
-/** What the flag says, in the legacy section's words. */
-function summary(flag: Flag, itemNo: string | undefined): string {
-  const { field, expected, actual } = flag.details;
-  if (flag.type === "QTY_MISMATCH" && field === "ord_qty") {
-    const what = itemNo ? `PO item ${itemNo} ordered qty mismatch` : "Ordered qty mismatch";
-    return `${what}: ${actual} vs ${expected ?? "-"} expected`;
-  }
-  return `${titleCase(field)} mismatch`;
-}
-
-const SCOPE: Record<Flag["scopeType"], string> = {
-  srv_item: "SRV item",
-  po_item: "PO item",
-  dc_item: "Delivery challan item",
-  invoice_item: "Invoice item",
-};
+type Flag = RouteOutput<"po.detail">["flags"][number];
 
 export interface DeviationsSectionProps {
   readonly flags: readonly Flag[];
@@ -34,76 +16,59 @@ export interface DeviationsSectionProps {
 }
 
 /**
- * The PO page's open flags (spec §8, A-7) with MARK RESOLVED (acknowledge, INV-59). Every flag shown on this visit
- * keeps its row: the refetched page no longer lists a resolved flag, but it stays here, marked resolved, until the
- * page is opened again, so resolving moves nothing (C8). Flags opened meanwhile are added at the end.
+ * The order's open flags (spec §8, A-7), each marked as checked here (acknowledge, INV-59). Every flag shown on this
+ * visit keeps its row: the refetched page no longer lists a checked flag, but it stays here until the page is opened
+ * again, so checking one moves nothing (C8). Flags opened meanwhile are added at the end.
  */
 export function DeviationsSection({ flags, itemNo }: DeviationsSectionProps) {
   const invalidate = useInvalidate();
   const { toast } = useToast();
-  const [resolved, setResolved] = useState<ReadonlySet<string>>(new Set());
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const [shown, setShown] = useState(flags);
   const added = flags.filter((f) => !shown.some((s) => s.id === f.id));
   if (added.length > 0) setShown([...shown, ...added]);
   if (shown.length === 0) return null;
 
-  async function resolve(flag: Flag) {
+  async function check(flag: Flag) {
     try {
       await api.request("flags.acknowledge", { params: { id: flag.id }, body: { note: null } });
-      setResolved((done) => new Set(done).add(flag.id));
+      setChecked((done) => new Set(done).add(flag.id));
       await invalidate("flags", "po");
     } catch (error) {
-      toast("Could not resolve", error instanceof Error ? error.message : "Try again.", "error");
+      toast("Not saved", error instanceof Error ? error.message : "Try again.", "error");
     }
   }
 
   return (
-    <section aria-label="Discrepancies" className="rounded-lg border border-warning/20 bg-warning/5 p-6">
-      <div className="mb-4 flex items-center gap-3">
-        <div className="flex size-10 items-center justify-center rounded-md bg-warning/10">
-          <AlertCircle className="size-5 text-warning" aria-hidden />
-        </div>
-        <div>
-          <h3 className="role-heading-sm">Discrepancies Detected</h3>
-          <p className="role-helper-text">
-            The following issues were identified during data ingestion and require review.
-          </p>
-        </div>
+    <section aria-label="Mismatches" className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-baseline gap-x-4">
+        <h2 className="role-section-title">Mismatches</h2>
+        <p className="role-helper-text">Check each one, then press Mark as checked.</p>
       </div>
-      <ul className="space-y-3">
+      <ul className="divide-y divide-border rounded-md border border-warning/40 bg-surface">
         {shown.map((flag) => {
           const item = flag.scopeType === "po_item" ? itemNo(flag.scopeId) : undefined;
-          const { field, expected, actual } = flag.details;
           return (
-            <li
-              key={flag.id}
-              className="flex items-center justify-between gap-4 rounded-md border border-border bg-surface p-4"
-            >
-              <div className="flex min-w-0 items-start gap-4">
-                <Badge color={flag.type === "QTY_MISMATCH" ? "error" : "warning"} size="sm" className="mt-1">
-                  {fmtFlagType(flag.type)}
-                </Badge>
-                <div className="min-w-0">
-                  <p className="mb-1 role-field-value">{summary(flag, item)}</p>
-                  <p className="role-helper-text">
-                    Document: {item ? `PO item ${item}` : SCOPE[flag.scopeType]} · Detected:{" "}
-                    {fmtInstantDate(flag.openedAt)}
-                  </p>
-                  <p className="mt-2 rounded-md border border-border-subtle bg-surface-sunken/50 p-2 role-helper-text">
-                    Context: {titleCase(field)}: {actual} | Expected: {expected ?? "-"}
-                  </p>
-                </div>
+            <li key={flag.id} className="flex items-center justify-between gap-4 px-4 py-3">
+              <div className="min-w-0">
+                <p className="role-field-value">
+                  {item && `Item ${item}: `}
+                  {mismatchName(flag)}
+                </p>
+                <p className="role-helper-text">
+                  {mismatchText(flag)} Found on {fmtInstantDate(flag.openedAt)}.
+                </p>
               </div>
-              <div className="w-36 shrink-0 text-right">
-                {resolved.has(flag.id) ? (
+              <div className="flex h-9 w-44 shrink-0 items-center justify-end">
+                {checked.has(flag.id) ? (
                   <span className="inline-flex items-center gap-1 role-helper-text text-success">
                     <CheckCircle className="size-4" aria-hidden />
-                    Resolved
+                    Checked
                   </span>
                 ) : (
-                  <Button size="sm" variant="secondary" onClick={() => void resolve(flag)}>
-                    <CheckCircle aria-hidden />
-                    MARK RESOLVED
+                  <Button size="sm" variant="outline" onClick={() => void check(flag)}>
+                    <Check aria-hidden />
+                    Mark as checked
                   </Button>
                 )}
               </div>
