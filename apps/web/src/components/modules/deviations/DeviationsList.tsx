@@ -33,13 +33,16 @@ function DocumentCell({ flag }: { readonly flag: FlagRow }) {
   );
 }
 
-/** Every number and date shows whole at 1366; the sentence takes what is left, with its full text in the title. */
+/**
+ * The pixel columns take 688px, which leaves the sentence 392px of the 1080px at 1366 wide, with its full text in the
+ * title: numbers and dates show whole.
+ */
 function columns(onCheck: (flag: FlagRow) => void): Column<FlagRow>[] {
   return [
     {
       key: "type",
       header: "Mismatch",
-      width: "144px",
+      width: "156px",
       title: (f) => mismatchName(f.type),
       render: (f) => <Badge color="warning">{mismatchName(f.type)}</Badge>,
     },
@@ -47,7 +50,7 @@ function columns(onCheck: (flag: FlagRow) => void): Column<FlagRow>[] {
       key: "issue",
       header: "What is wrong, and what to do",
       width: "auto",
-      minWidth: 400,
+      minWidth: 392,
       title: (f) => `${whatIsWrong(f)} ${whatToDo(f)}`,
       render: (f) => (
         <>
@@ -68,7 +71,7 @@ function columns(onCheck: (flag: FlagRow) => void): Column<FlagRow>[] {
         </Link>
       ),
     },
-    { key: "document", header: "Document", width: "152px", render: (f) => <DocumentCell flag={f} /> },
+    { key: "document", header: "Document", width: "144px", render: (f) => <DocumentCell flag={f} /> },
     {
       key: "openedAt",
       header: "Found on",
@@ -79,7 +82,7 @@ function columns(onCheck: (flag: FlagRow) => void): Column<FlagRow>[] {
     {
       key: "check",
       header: "",
-      width: "148px",
+      width: "164px",
       align: "right",
       render: (f) =>
         f.status === "open" ? (
