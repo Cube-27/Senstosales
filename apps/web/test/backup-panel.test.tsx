@@ -29,7 +29,7 @@ function settingsApi(extra: FakeApi = {}): FakeApi {
     "GET /api/supplier": SUPPLIER,
     "GET /api/settings": { cgstPct: "9", sgstPct: "9", preferences: {} },
     "GET /api/buyers": [],
-    "GET /api/settings/bhel-password": { saved: false },
+    "GET /api/settings/bhel-login": { username: null, passwordSaved: false },
     "GET /api/backups": BACKUPS,
     ...extra,
   };

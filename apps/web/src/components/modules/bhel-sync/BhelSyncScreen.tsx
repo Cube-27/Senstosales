@@ -9,10 +9,10 @@ import { api } from "../../../lib/api.ts";
 import { ArrowRightLeft, CheckCircle } from "../../../lib/icons.ts";
 import { isActive, type Job, jobQuery } from "../../../lib/jobs.ts";
 import { ButtonGroup, PageHeader, useToast } from "../../common/index.ts";
-import { bhelPasswordQuery, supplierQuery } from "../settings/useSettings.ts";
+import { AuthCard } from "./AuthCard.tsx";
 import { LoginDialog } from "./LoginDialog.tsx";
 import { DEFAULT_CONFIG, type Kind, type PipelineConfig, type ScrapeBody, scrapeBody } from "./scrape.ts";
-import { AuthCard, ControlCard, PipelineCard } from "./SyncCards.tsx";
+import { ControlCard, PipelineCard } from "./SyncCards.tsx";
 import { type Login, useBhelLogin } from "./useBhelLogin.ts";
 
 const KINDS = [
@@ -59,8 +59,6 @@ export function BhelSyncScreen() {
   const [run, setRun] = useState<Run | null>(null);
   const wizard = useBhelLogin();
   const { login } = wizard;
-  const supplier = useQuery(supplierQuery);
-  const password = useQuery(bhelPasswordQuery);
   const job = useQuery({ ...jobQuery(run?.jobId ?? ""), enabled: run !== null }).data?.job;
   const state = syncState({ login, run, job, kind, config: configs[kind] });
   const { running, authenticated, request } = state;
@@ -84,8 +82,6 @@ export function BhelSyncScreen() {
       <ButtonGroup label="Ingestion type" options={KINDS} value={kind} onChange={setKind} />
       <div className="grid gap-3 xl:grid-cols-[minmax(0,0.9fr)_minmax(24rem,1.1fr)]">
         <AuthCard
-          supplierCode={supplier.data?.bhelSupplierCode}
-          passwordSaved={password.data?.saved}
           authenticated={authenticated}
           connecting={login.step === "connecting"}
           running={running || start.isPending}

@@ -19,7 +19,8 @@ export const POPUPS: ReadonlyArray<{ readonly checkbox?: string; readonly ok: st
 ];
 
 export const LOGIN_FORM = {
-  supplierCode: "input[name='supp_code']",
+  /** The username field; the portal's own name for it is `supp_code`. */
+  username: "input[name='supp_code']",
   password: "input[name='b2b_passwd']",
   captcha: "input[name='c']",
   submit: "input[name='search']",

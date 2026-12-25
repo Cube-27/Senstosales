@@ -12,7 +12,7 @@ import { PORTAL_ORIGIN } from "../../src/platform/playwright/selectors.ts";
 import { codeOf } from "../code-of.ts";
 import { LOGIN_HTML, OTP_HTML, OTP_INVALID_HTML, PO_LIST_HTML } from "./fixtures.ts";
 
-const LOGIN = { supplierCode: "SUP001", password: "synthetic-pass", captcha: "4821" };
+const LOGIN = { username: "portal-user", password: "synthetic-pass", captcha: "4821" };
 const OTP = "123456";
 // A 1x1 PNG for the captcha digit images.
 const PIXEL = Buffer.from(
@@ -42,7 +42,7 @@ function portal(options: PortalOptions, offPortal: string[]) {
         return route.fulfill({ contentType: "image/png", body: PIXEL });
       case "/mm/login_check.asp": {
         const ok =
-          form.get("supp_code") === LOGIN.supplierCode &&
+          form.get("supp_code") === LOGIN.username &&
           form.get("b2b_passwd") === LOGIN.password &&
           form.get("c") === LOGIN.captcha;
         if (!ok) return html(LOGIN_HTML);
@@ -120,7 +120,7 @@ async function harness(options: PortalOptions = {}): Promise<Harness> {
 }
 
 const submitLogin = (session: ScraperSession, captcha = LOGIN.captcha) =>
-  session.submitCaptcha(LOGIN.supplierCode, LOGIN.password, captcha);
+  session.submitCaptcha(LOGIN.username, LOGIN.password, captcha);
 
 describe("Playwright adapter in headless Edge", { timeout: 60_000 }, () => {
   it("the test browser cannot reach the network: an unrouted request fails at the dead proxy", async () => {

@@ -192,8 +192,11 @@ describe("BHEL wizard steps (SPEC-19 §4.2)", () => {
 });
 
 describe("the BHEL password is never returned (INV-81)", () => {
-  it("answers with saved status only", () => {
-    const res = routes["settings.setBhelPassword"].response;
-    expect(res.parse({ saved: true, password: "secret" })).toEqual({ saved: true });
+  it("answers with the username and the saved status only", () => {
+    const res = routes["settings.setBhelLogin"].response;
+    expect(res.parse({ username: "portal-user", passwordSaved: true, password: "secret" })).toEqual({
+      username: "portal-user",
+      passwordSaved: true,
+    });
   });
 });

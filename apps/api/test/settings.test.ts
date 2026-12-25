@@ -1,4 +1,4 @@
-// SPEC-07 PR 5: the supplier profile, settings, buyers (INV-86) and the BHEL password (INV-81). Every write is one
+// SPEC-07 PR 5: the supplier profile, settings, buyers (INV-86) and the BHEL login (INV-81). Every write is one
 // batch with one audit row; the BHEL password never leaves the API.
 import { secret, settings } from "@senstosales/db";
 import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -146,34 +146,46 @@ describe("buyers (INV-86)", () => {
   });
 });
 
-describe("BHEL password (INV-81)", () => {
+describe("BHEL login (INV-81)", () => {
+  const PATH = "/api/settings/bhel-login";
+  const USERNAME = "portal-user";
   const PASSWORD = "Example-Portal-Pass-7f3a";
+  const NONE = { username: null, passwordSaved: false };
 
-  it("is saved, read back only by the services, then cleared", async () => {
+  it("saves the username and password, keeps the password when only the username changes, then clears both", async () => {
     const { send, db, services } = await onboardedApp();
-    expect(await (await send("/api/settings/bhel-password")).json()).toEqual({ saved: false });
+    expect(await (await send(PATH)).json()).toEqual(NONE);
 
-    const set = await send("/api/settings/bhel-password", json("PUT", { password: PASSWORD }));
-    expect(await set.json()).toEqual({ saved: true });
-    expect(await (await send("/api/settings/bhel-password")).json()).toEqual({ saved: true });
+    const set = await send(PATH, json("PUT", { username: ` ${USERNAME} `, password: PASSWORD }));
+    expect(await set.json()).toEqual({ username: USERNAME, passwordSaved: true });
+    expect(await (await send(PATH)).json()).toEqual({ username: USERNAME, passwordSaved: true });
     expect(await services.secrets.get("bhel-password")).toBe(PASSWORD);
 
-    await send("/api/settings/bhel-password", json("PUT", { password: `${PASSWORD}-2` }));
-    expect(await db.query(db.build.select({ value: secret.value }).from(secret))).toEqual([{ value: `${PASSWORD}-2` }]);
+    const renamed = await send(PATH, json("PUT", { username: "portal-user-2" }));
+    expect(await renamed.json()).toEqual({ username: "portal-user-2", passwordSaved: true });
+    expect(await services.secrets.get("bhel-password")).toBe(PASSWORD);
 
-    const cleared = await send("/api/settings/bhel-password", json("DELETE", {}));
-    expect(await cleared.json()).toEqual({ saved: false });
-    expect(await services.secrets.get("bhel-password")).toBeNull();
+    await send(PATH, json("PUT", { username: USERNAME, password: `${PASSWORD}-2` }));
+    const rows = await db.query(
+      db.build.select({ name: secret.name, value: secret.value }).from(secret).orderBy(secret.name),
+    );
+    expect(rows).toEqual([
+      { name: "bhel-password", value: `${PASSWORD}-2` },
+      { name: "bhel-username", value: USERNAME },
+    ]);
+
+    expect(await (await send(PATH, json("DELETE", {}))).json()).toEqual(NONE);
+    expect(await db.query(db.build.select().from(secret))).toEqual([]);
   });
 
-  it("never appears in a response, a log line or an audit row", async () => {
+  it("the password never appears in a response, a log line or an audit row", async () => {
     const { send, bodies, logger, audit } = await onboardedApp();
-    await send("/api/settings/bhel-password", json("PUT", { password: PASSWORD }));
-    await send("/api/settings/bhel-password");
+    await send(PATH, json("PUT", { username: USERNAME, password: PASSWORD }));
+    await send(PATH);
     await send("/api/settings");
     await send("/api/supplier");
-    await send("/api/settings/bhel-password", json("PUT", { password: PASSWORD, extra: 1 }));
-    await send("/api/settings/bhel-password", json("DELETE", {}));
+    await send(PATH, json("PUT", { username: USERNAME, password: PASSWORD, extra: 1 }));
+    await send(PATH, json("DELETE", {}));
 
     const rows = await audit();
     expect(rows.slice(1).map((r) => [r.action, r.entityType, r.before, r.after])).toEqual([
@@ -185,18 +197,20 @@ describe("BHEL password (INV-81)", () => {
     expect(seen).not.toContain(PASSWORD);
   });
 
-  it("rejects an empty password", async () => {
-    const { send } = await onboardedApp();
-    const res = await send("/api/settings/bhel-password", json("PUT", { password: "" }));
-    expect(res.status).toBe(400);
-  });
+  it.each([{ username: USERNAME, password: "" }, { username: " ", password: PASSWORD }, { password: PASSWORD }])(
+    "rejects a blank or missing field: %j",
+    async (body) => {
+      const { send } = await onboardedApp();
+      expect((await send(PATH, json("PUT", body))).status).toBe(400);
+    },
+  );
 });
 
 describe("session", () => {
   it("every settings route needs a session", async () => {
     const { services } = await onboardedApp();
     const { send } = testApp(apiRoutes(services), () => Promise.resolve(false));
-    for (const path of ["/api/supplier", "/api/settings", "/api/settings/bhel-password", "/api/buyers"]) {
+    for (const path of ["/api/supplier", "/api/settings", "/api/settings/bhel-login", "/api/buyers"]) {
       expect((await send(path)).status).toBe(401);
     }
   });

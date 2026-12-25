@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { type FakeApi, renderApp, reply, signedIn, stubApi } from "./app.tsx";
-import { job, SUPPLIER } from "./wire-fixtures.ts";
+import { job } from "./wire-fixtures.ts";
 
 afterEach(() => {
   cleanup();
@@ -25,8 +25,7 @@ const DONE = {
 function syncApi(extra: FakeApi = {}): FakeApi {
   return {
     ...signedIn(true),
-    "GET /api/supplier": { ...SUPPLIER, bhelSupplierCode: "TEST-001" },
-    "GET /api/settings/bhel-password": { saved: true },
+    "GET /api/settings/bhel-login": { username: "portal-user", passwordSaved: true },
     "POST /api/bhel/session": { sessionId: SESSION, captchaPng: "iVBORw==" },
     ...extra,
   };
@@ -47,14 +46,56 @@ async function logIn() {
 }
 
 describe("BHEL sync screen (SPEC-19 PR 5)", () => {
-  it("shows the supplier code and the password only as saved, with a link to Settings", async () => {
-    stubApi(syncApi());
+  it("shows the saved username and the password only as saved; logging in with them saves nothing", async () => {
+    const calls = stubApi(syncApi());
     renderApp("/po/ingest-bhel");
     expect(await screen.findByRole("heading", { name: "B2B Supply Chain Ingestion" })).toBeTruthy();
-    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("Supplier Code").value).toBe("TEST-001"));
-    expect(await screen.findByText("Saved")).toBeTruthy();
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("Username").value).toBe("portal-user"));
+    expect(screen.getByLabelText<HTMLInputElement>("Password").value).toBe("");
+    expect(screen.getByLabelText<HTMLInputElement>("Password").placeholder).toBe("Saved");
     expect(screen.getByRole("link", { name: "Change in Settings" }).getAttribute("href")).toBe("/settings");
     expect(screen.getByRole("button", { name: "Start" }).hasAttribute("disabled")).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Login to BHEL" }));
+    await waitFor(async () => expect(await title()).toBe("Enter CAPTCHA"));
+    expect(calls.some((c) => c.route === "PUT /api/settings/bhel-login")).toBe(false);
+  });
+
+  it("a username and password typed here are saved, then the login starts", async () => {
+    const calls = stubApi(
+      syncApi({
+        "GET /api/settings/bhel-login": { username: null, passwordSaved: false },
+        "PUT /api/settings/bhel-login": { username: "portal-user", passwordSaved: true },
+      }),
+    );
+    renderApp("/po/ingest-bhel");
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("Password").placeholder).toBe("Not saved"));
+    await userEvent.click(screen.getByRole("button", { name: "Login to BHEL" }));
+    expect(await screen.findByText("Enter the BHEL username.")).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("Username"), " portal-user ");
+    await userEvent.click(screen.getByRole("button", { name: "Login to BHEL" }));
+    expect(await screen.findByText("Enter the BHEL password.")).toBeTruthy();
+    expect(calls.some((c) => c.route === "POST /api/bhel/session")).toBe(false);
+
+    await userEvent.type(screen.getByLabelText("Password"), "portal-secret{Enter}");
+    await waitFor(async () => expect(await title()).toBe("Enter CAPTCHA"));
+    const sent = calls.filter((c) => c.route.startsWith("PUT") || c.route === "POST /api/bhel/session");
+    expect(sent.map((c) => c.route)).toEqual(["PUT /api/settings/bhel-login", "POST /api/bhel/session"]);
+    expect(sent[0]?.body).toEqual({ username: "portal-user", password: "portal-secret" });
+    // The typed password does not stay on the page (INV-81).
+    expect(screen.getByLabelText<HTMLInputElement>("Password").value).toBe("");
+  });
+
+  it("a refused save says why, keeps what was typed and starts no login", async () => {
+    const calls = stubApi(
+      syncApi({ "PUT /api/settings/bhel-login": reply(500, { code: "internal", message: "Something went wrong." }) }),
+    );
+    renderApp("/po/ingest-bhel");
+    await userEvent.type(await screen.findByLabelText("Password"), "portal-secret");
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("Username").value).toBe("portal-user"));
+    await userEvent.click(screen.getByRole("button", { name: "Login to BHEL" }));
+    expect(await screen.findByText("Something went wrong.")).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>("Password").value).toBe("portal-secret");
+    expect(calls.some((c) => c.route === "POST /api/bhel/session")).toBe(false);
   });
 
   it("asks again in place after a wrong captcha, then takes the OTP and starts the scrape with the session", async () => {
