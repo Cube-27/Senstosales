@@ -16,13 +16,15 @@ type TableRow = TableBlock["rows"][number];
 
 const CELL = "border-b border-border-subtle px-2 py-2 align-top role-table-cell";
 
-function Cells({ row: { cells, opens }, columns }: Readonly<{ row: TableRow; columns: TableBlock["columns"] }>) {
+type CellsProps = { row: TableRow; columns: TableBlock["columns"]; onOpen: () => void };
+
+function Cells({ row: { cells, opens }, columns, onOpen }: Readonly<CellsProps>) {
   // The first cell with text names the record, so it is the link.
   const linked = opens === null ? -1 : cells.findIndex((cell) => cell !== "");
   return cells.map((cell, at) => (
     <td key={at} className={cn(CELL, columns[at]?.numeric && "whitespace-nowrap text-right tabular-nums")}>
       {at === linked && opens !== null ? (
-        <Link {...recordLink(opens)} className="role-reference-link">
+        <Link {...recordLink(opens)} onClick={onOpen} className="role-reference-link">
           {cell}
         </Link>
       ) : (
@@ -32,7 +34,7 @@ function Cells({ row: { cells, opens }, columns }: Readonly<{ row: TableRow; col
   ));
 }
 
-function ResultTable({ title, columns, rows }: TableBlock) {
+function ResultTable({ title, columns, rows, onOpen }: Readonly<TableBlock & { onOpen: () => void }>) {
   return (
     <div className="max-h-96 overflow-auto rounded-md border border-border">
       <table aria-label={title} className="w-full border-collapse">
@@ -48,7 +50,7 @@ function ResultTable({ title, columns, rows }: TableBlock) {
         <tbody>
           {rows.map((row, at) => (
             <tr key={at}>
-              <Cells row={row} columns={columns} />
+              <Cells row={row} columns={columns} onOpen={onOpen} />
             </tr>
           ))}
         </tbody>
@@ -77,9 +79,15 @@ function Bars({ title, bars }: BarsBlock) {
 
 const shownOf = (block: Block): number => (block.kind === "table" ? block.rows.length : block.bars.length);
 
+interface ViewProps {
+  downloading: boolean;
+  onDownload: (file: OfferedFile) => void;
+  /** Runs when a record in a table is clicked. */
+  onOpen: () => void;
+}
+
 /** One figure block: its title with an Excel button, the figures, and how many are left out. */
-function BlockView(props: Readonly<{ block: Block; downloading: boolean; onDownload: (file: OfferedFile) => void }>) {
-  const { block, downloading, onDownload } = props;
+function BlockView({ block, downloading, onDownload, onOpen }: Readonly<ViewProps & { block: Block }>) {
   const { title, total } = block;
   const shown = shownOf(block);
   return (
@@ -94,7 +102,7 @@ function BlockView(props: Readonly<{ block: Block; downloading: boolean; onDownl
           Excel
         </ExcelButton>
       </div>
-      {block.kind === "table" ? <ResultTable {...block} /> : <Bars {...block} />}
+      {block.kind === "table" ? <ResultTable {...block} onOpen={onOpen} /> : <Bars {...block} />}
       {shown < total && (
         <p className="role-helper-text">
           First {fmtCount(shown)} of {fmtCount(total)}. The Excel file has all of them.
@@ -104,20 +112,18 @@ function BlockView(props: Readonly<{ block: Block; downloading: boolean; onDownl
   );
 }
 
-export function AnswerView(
-  props: Readonly<{ answer: Answer; downloading: boolean; onDownload: (file: OfferedFile) => void }>,
-) {
-  const { answer, downloading, onDownload } = props;
+export function AnswerView({ answer, ...view }: Readonly<ViewProps & { answer: Answer }>) {
+  const { downloading, onDownload } = view;
   return (
     <div className="space-y-3">
       <p className="whitespace-pre-line break-words role-body-text">{answer.text}</p>
       {answer.blocks.map((block, at) => (
-        <BlockView key={at} block={block} downloading={downloading} onDownload={onDownload} />
+        <BlockView key={at} block={block} {...view} />
       ))}
       {answer.files.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {answer.files.map((file, at) => (
-            <ExcelButton key={at} disabled={downloading} onClick={() => onDownload(file)}>
+          {answer.files.map((file) => (
+            <ExcelButton key={file.label} disabled={downloading} onClick={() => onDownload(file)}>
               <FileDown aria-hidden />
               {file.label}
             </ExcelButton>

@@ -207,7 +207,7 @@ function sumOf(kind: Kind, values: readonly number[]): number {
   return values.reduce((total, value) => total + value, 0);
 }
 
-const SUMMED: readonly Kind[] = ["count", "qty", "money"];
+const SUMMED: ReadonlySet<Kind> = new Set(["count", "qty", "money"]);
 const numbers = (rows: readonly Row[], name: string) =>
   rows.map((row) => row.values[name]).filter((value) => typeof value === "number");
 
@@ -233,7 +233,7 @@ function totalColumn(fields: Fields, { name, fn, field: fieldName, of }: Total) 
     };
   }
   if (fn === "average") {
-    if (!SUMMED.includes(kind) && kind !== "rate") throw new BadQuestion(`${fieldName} cannot be averaged.`);
+    if (!SUMMED.has(kind) && kind !== "rate") throw new BadQuestion(`${fieldName} cannot be averaged.`);
     return {
       column: column(kind),
       of: (rows: readonly Row[]): Value => {
@@ -245,7 +245,7 @@ function totalColumn(fields: Fields, { name, fn, field: fieldName, of }: Total) 
       },
     };
   }
-  if (!SUMMED.includes(kind)) throw new BadQuestion(`${fieldName} cannot be added up.`);
+  if (!SUMMED.has(kind)) throw new BadQuestion(`${fieldName} cannot be added up.`);
   if (fn === "sum") {
     return { column: column(kind), of: (rows: readonly Row[]): Value => sumOf(kind, numbers(rows, fieldName)) };
   }

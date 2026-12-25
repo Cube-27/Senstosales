@@ -27,8 +27,8 @@ export function shown(kind: Kind, value: Value): string {
   return Number.isInteger(value) ? fmtCount(value) : String(value);
 }
 
-const NOT_NUMBERS: readonly Kind[] = ["text", "date", "month", "flag"];
-const isNumeric = (kind: Kind) => !NOT_NUMBERS.includes(kind);
+const NOT_NUMBERS: ReadonlySet<Kind> = new Set(["text", "date", "month", "flag"]);
+const isNumeric = (kind: Kind) => !NOT_NUMBERS.has(kind);
 
 export interface Result {
   readonly id: string;

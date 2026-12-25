@@ -3,9 +3,9 @@
 import { useLocation } from "@tanstack/react-router";
 import { lazy, Suspense, useRef, useState } from "react";
 
-import { cn } from "../../lib/cn.ts";
 import { Assistant } from "../../lib/icons.ts";
 import { LOGIN } from "../../lib/session.ts";
+import { Button } from "../ui/button.tsx";
 
 const AssistantPanel = lazy(() =>
   import("../modules/assistant/AssistantPanel.tsx").then((m) => ({ default: m.AssistantPanel })),
@@ -23,22 +23,19 @@ function OpenAndPanel() {
   const button = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button
+      <Button
         ref={button}
         type="button"
+        size="sm"
         aria-expanded={open}
         onClick={() => {
           setOpen(!open);
           setOpened(true);
         }}
-        className={cn(
-          "flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-sm bg-primary px-3 text-primary-contrast role-body-text-sm transition-colors hover:bg-primary-hover",
-          open && "bg-primary-active",
-        )}
       >
-        <Assistant className="size-4" aria-hidden />
+        <Assistant aria-hidden />
         Ask
-      </button>
+      </Button>
       {opened && (
         <Suspense fallback={null}>
           <AssistantPanel

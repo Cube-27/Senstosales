@@ -61,7 +61,8 @@ Dialogs that change a few fields use `FormField`, labels above.
 ## The assistant
 
 - One **Ask** button in the header, on every screen. The panel lies over the right side of the page: nothing moves, and a
-  record opened from an answer can be read beside it.
+  record opened from an answer can be read beside it. **Full screen** gives wide tables the whole page beside the sidebar; opening a record
+  goes back to the side.
 - An answer starts with one short sentence that holds the figure. A list or a comparison is a table or plain bars under
   it, with an Excel button. An order, challan or invoice in a table opens when clicked.
 - While it works it says what it is looking at ("Looking through orders"). When it fails it says why and offers Try again.

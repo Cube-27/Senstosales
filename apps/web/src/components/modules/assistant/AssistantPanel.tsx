@@ -1,12 +1,13 @@
 // The assistant's panel (A-30): ask by typing or speaking, and read the answers. It floats over the right side of the page
-// without blocking it, so a record opened from an answer can be read beside it and nothing under it moves (C8).
+// without blocking it, so a record opened from an answer can be read beside it and nothing under it moves (C8). Full screen
+// gives wide tables the whole page beside the sidebar; opening a record goes back to the side, or the record would be hidden.
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { type KeyboardEvent, useState } from "react";
 
 import { apiQuery } from "../../../lib/api.ts";
 import { cn } from "../../../lib/cn.ts";
-import { Loading, Mic, Plus, Reset, Send, Stop, X } from "../../../lib/icons.ts";
+import { FullScreen, Loading, Mic, Plus, Reset, Send, SideView, Stop, X } from "../../../lib/icons.ts";
 import { Button, Textarea } from "../../common/index.ts";
 import { AnswerView } from "./AnswerView.tsx";
 import { type Conversation, type Exchange, useConversation } from "./useConversation.ts";
@@ -18,7 +19,14 @@ const EXAMPLES = [
   "Kis item ka sabse zyada maal baki hai?",
 ];
 
+/** Full screen keeps the questions, answers and box in one centred column, so lines stay easy to read. */
+const COLUMN = "mx-auto w-full max-w-5xl";
+
 export function AssistantPanel({ open, onClose }: Readonly<{ open: boolean; onClose: () => void }>) {
+  const visit = useLocation({ select: ({ state }) => state.__TSR_key });
+  /** The visit full screen was chosen on: opening a page ends it. */
+  const [fullOn, setFullOn] = useState<string | null>(null);
+  const full = fullOn !== null && fullOn === visit;
   const conversation = useConversation();
   const status = useQuery(apiQuery("assistant.status"));
   const ready = status.data?.claudeKeySaved === true;
@@ -32,17 +40,19 @@ export function AssistantPanel({ open, onClose }: Readonly<{ open: boolean; onCl
     <section
       aria-label="Ask about your work"
       hidden={!open}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") close();
-      }}
       className={cn(
-        "fixed top-[var(--header-height)] right-0 bottom-0 z-40 w-[480px] max-w-full flex-col border-l border-border bg-surface text-left shadow-xl",
+        "fixed top-[var(--header-height)] right-0 bottom-0 z-40 flex-col bg-surface text-left",
+        full ? "left-[var(--sidebar-width)]" : "w-[480px] max-w-full border-l border-border shadow-xl",
         open && "flex",
       )}
     >
       <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-2">
-        <h2 className="role-section-title">Ask about your work</h2>
+        <h2 className="role-section-title">Assistant</h2>
         <div className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" onClick={() => setFullOn(full ? null : (visit ?? null))}>
+            {full ? <SideView aria-hidden /> : <FullScreen aria-hidden />}
+            {full ? "Side view" : "Full screen"}
+          </Button>
           <Button
             variant="ghost"
             size="sm"
@@ -59,17 +69,26 @@ export function AssistantPanel({ open, onClose }: Readonly<{ open: boolean; onCl
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        {conversation.exchanges.length === 0 ? (
-          <Start ready={ready} missing={missing} onAsk={conversation.ask} />
-        ) : (
-          <ol className="space-y-6">
-            {conversation.exchanges.map((exchange) => (
-              <ExchangeView key={exchange.id} exchange={exchange} conversation={conversation} />
-            ))}
-          </ol>
-        )}
+        <div className={cn(full && COLUMN)}>
+          {conversation.exchanges.length === 0 ? (
+            <Start ready={ready} missing={missing} onAsk={conversation.ask} />
+          ) : (
+            <ol className="space-y-6">
+              {conversation.exchanges.map((exchange) => (
+                <ExchangeView
+                  key={exchange.id}
+                  exchange={exchange}
+                  conversation={conversation}
+                  onOpen={() => setFullOn(null)}
+                />
+              ))}
+            </ol>
+          )}
+        </div>
       </div>
       <Composer
+        full={full}
+        onEscape={full ? () => setFullOn(null) : close}
         open={open}
         conversation={conversation}
         ready={ready}
@@ -119,24 +138,31 @@ function Start(props: Readonly<{ ready: boolean; missing: boolean; onAsk: (quest
 /** Brings a new question to the top of the panel once, as it appears. */
 const bringUp = (item: HTMLLIElement | null): void => item?.scrollIntoView?.({ block: "start" });
 
-function ExchangeView({ exchange, conversation }: Readonly<{ exchange: Exchange; conversation: Conversation }>) {
+type ExchangeProps = { exchange: Exchange; conversation: Conversation; onOpen: () => void };
+
+function ExchangeView({ exchange, conversation, onOpen }: Readonly<ExchangeProps>) {
   const { question, state, note, answer } = exchange;
   return (
     <li ref={bringUp} className="scroll-mt-4 space-y-3">
       <p className="ml-8 w-fit max-w-full justify-self-end break-words rounded-md bg-primary-subtle px-3 py-2 role-body-text">
         {question}
       </p>
-      <div role="status" className="space-y-3">
+      <div aria-live="polite" className="space-y-3">
         {state === "working" && (
-          <p className="flex items-center gap-2 text-muted role-body-text-sm">
+          <p className="flex items-center gap-2 role-helper-text">
             <Loading className="size-4 shrink-0 animate-spin" aria-hidden />
             {note}
           </p>
         )}
-        {state === "stopped" && <p className="text-muted role-body-text-sm">{note}</p>}
+        {state === "stopped" && <p className="role-helper-text">{note}</p>}
         {state === "failed" && <p className="text-error role-body-text-sm">{note}</p>}
         {answer !== null && (
-          <AnswerView answer={answer} downloading={conversation.downloading} onDownload={conversation.download} />
+          <AnswerView
+            answer={answer}
+            downloading={conversation.downloading}
+            onDownload={conversation.download}
+            onOpen={onOpen}
+          />
         )}
       </div>
       {state === "failed" && exchange === conversation.exchanges.at(-1) && (
@@ -152,27 +178,42 @@ function ExchangeView({ exchange, conversation }: Readonly<{ exchange: Exchange;
 const MIC_WORDS = {
   off: "Speak",
   starting: "Speak",
-  listening: "Done speaking",
+  listening: "Done",
   reading: "Speak",
 } as const satisfies Record<Conversation["mic"], string>;
 
-/** The line over the buttons: what the microphone is doing or why it did not work. Its place is always kept (C8). */
-function MicLine({ mic, micProblem }: Pick<Conversation, "mic" | "micProblem">) {
+/** What the microphone is doing or why it did not work, over the end of the answers so the box stays where it is (C8). */
+function MicLine({ mic, micProblem }: Readonly<Pick<Conversation, "mic" | "micProblem">>) {
   const words = { off: micProblem, starting: "Turning the microphone on...", reading: "Reading what you said..." };
+  const line = mic === "listening" ? "Listening. Press Done when you finish." : words[mic];
   return (
-    <p role="status" className={cn("min-h-5 role-body-text-sm", mic === "off" ? "text-error" : "text-muted")}>
-      {mic === "listening" ? "Listening. Press Done speaking when you finish." : words[mic]}
-    </p>
+    <output
+      className={cn(
+        "absolute inset-x-0 bottom-full block bg-surface",
+        line !== "" && "border-t border-border px-4 py-2",
+        mic === "off" ? "text-error role-body-text-sm" : "role-helper-text",
+      )}
+    >
+      {line}
+    </output>
   );
 }
 
 /** Puts the cursor in the question each time the panel opens. */
 const takeCursor = (box: HTMLTextAreaElement | null): void => box?.focus();
 
-type ComposerProps = { conversation: Conversation; open: boolean; ready: boolean; missing: boolean; canSpeak: boolean };
+type ComposerProps = {
+  conversation: Conversation;
+  full: boolean;
+  onEscape: () => void;
+  open: boolean;
+  ready: boolean;
+  missing: boolean;
+  canSpeak: boolean;
+};
 
 /** Where a question is typed or spoken. Enter asks; Shift with Enter starts a new line. */
-function Composer({ conversation, open, ready, missing, canSpeak }: Readonly<ComposerProps>) {
+function Composer({ conversation, full, onEscape, open, ready, missing, canSpeak }: Readonly<ComposerProps>) {
   const { mic } = conversation;
   const [text, setText] = useState("");
   const working = conversation.exchanges.at(-1)?.state === "working";
@@ -184,53 +225,56 @@ function Composer({ conversation, open, ready, missing, canSpeak }: Readonly<Com
     conversation.ask(question);
   };
   const onKeyDown = (e: KeyboardEvent): void => {
+    if (e.key === "Escape") onEscape();
     if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
     e.preventDefault();
     send();
   };
   return (
     <form
-      className="shrink-0 space-y-2 border-t border-border p-4"
+      className="relative shrink-0 border-t border-border p-4"
       onSubmit={(e) => {
         e.preventDefault();
         send();
       }}
     >
-      <Textarea
-        ref={open ? takeCursor : null}
-        aria-label="Your question"
-        placeholder={canSpeak ? "Type here, or press Speak" : "Type your question"}
-        value={text}
-        disabled={missing}
-        className="min-h-16 resize-none"
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={onKeyDown}
-      />
       <MicLine mic={mic} micProblem={conversation.micProblem} />
-      <div className="flex items-center justify-between gap-3">
-        <Button
-          variant={mic === "listening" ? "destructive" : "outline"}
-          className="w-44"
-          type="button"
-          disabled={!canSpeak}
-          loading={mic === "starting" || mic === "reading"}
-          onClick={mic === "listening" ? conversation.endSpeaking : conversation.speak}
-        >
-          {mic === "listening" && <Stop aria-hidden />}
-          {mic === "off" && <Mic aria-hidden />}
-          {MIC_WORDS[mic]}
-        </Button>
-        {working ? (
-          <Button type="button" variant="outline" className="w-24" onClick={conversation.stop}>
-            <Stop aria-hidden />
-            Stop
+      <div className={cn("space-y-4", full && COLUMN)}>
+        <Textarea
+          ref={open ? takeCursor : null}
+          aria-label="Your question"
+          placeholder={canSpeak ? "Type here, or press Speak" : "Type your question"}
+          value={text}
+          disabled={missing}
+          className="block min-h-16 resize-none"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={onKeyDown}
+        />
+        <div className="flex items-center justify-between gap-3">
+          <Button
+            variant={mic === "listening" ? "destructive" : "outline"}
+            className="w-24"
+            type="button"
+            disabled={!canSpeak}
+            loading={mic === "starting" || mic === "reading"}
+            onClick={mic === "listening" ? conversation.endSpeaking : conversation.speak}
+          >
+            {mic === "listening" && <Stop aria-hidden />}
+            {mic === "off" && <Mic aria-hidden />}
+            {MIC_WORDS[mic]}
           </Button>
-        ) : (
-          <Button type="submit" className="w-24" disabled={!ready || text.trim() === ""}>
-            <Send aria-hidden />
-            Ask
-          </Button>
-        )}
+          {working ? (
+            <Button type="button" variant="outline" className="w-24" onClick={conversation.stop}>
+              <Stop aria-hidden />
+              Stop
+            </Button>
+          ) : (
+            <Button type="submit" className="w-24" disabled={!ready || text.trim() === ""}>
+              <Send aria-hidden />
+              Ask
+            </Button>
+          )}
+        </div>
       </div>
     </form>
   );

@@ -94,6 +94,42 @@ describe("asking", () => {
     ]);
   });
 
+  it("fills the page in full screen, and goes back to the side when a record is opened", async () => {
+    const { panel, router } = await openPanel({ "POST /api/assistant/ask": () => done({ blocks: [TABLE] }) });
+    await type("late?{Enter}");
+    const link = await within(panel).findByRole("link", { name: "4500001" });
+    await userEvent.click(within(panel).getByRole("button", { name: "Full screen" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "Side view" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "Full screen" }));
+    await userEvent.click(link);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/po/${ORDER}`));
+    expect(await within(panel).findByRole("button", { name: "Full screen" })).toBeTruthy();
+    // Also when the record is the page already under the panel.
+    await userEvent.click(within(panel).getByRole("button", { name: "Full screen" }));
+    await userEvent.click(link);
+    expect(await within(panel).findByRole("button", { name: "Full screen" })).toBeTruthy();
+  });
+
+  it("goes back to the side when a page is chosen in the sidebar", async () => {
+    const { panel, router } = await openPanel({});
+    await userEvent.click(await within(panel).findByRole("button", { name: "Full screen" }));
+    await userEvent.click(screen.getByRole("link", { name: "History" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/system/ledger"));
+    expect(await within(panel).findByRole("button", { name: "Full screen" })).toBeTruthy();
+    expect(panel.hidden).toBe(false);
+  });
+
+  it("Escape leaves full screen first, then closes", async () => {
+    const { panel } = await openPanel({});
+    await userEvent.click(await within(panel).findByRole("button", { name: "Full screen" }));
+    await userEvent.click(await question());
+    await userEvent.keyboard("{Escape}");
+    expect(within(panel).getByRole("button", { name: "Full screen" })).toBeTruthy();
+    expect(panel.hidden).toBe(false);
+    await userEvent.keyboard("{Escape}");
+    expect(panel.hidden).toBe(true);
+  });
+
   it("New forgets the conversation", async () => {
     const { calls, panel } = await openPanel({ "POST /api/assistant/ask": () => done() });
     await type("one{Enter}");
@@ -273,8 +309,8 @@ describe("speaking", () => {
       "POST /api/assistant/ask": () => done(),
     });
     await press(panel, "Speak");
-    expect(await within(panel).findByText("Listening. Press Done speaking when you finish.")).toBeTruthy();
-    await press(panel, "Done speaking");
+    expect(await within(panel).findByText("Listening. Press Done when you finish.")).toBeTruthy();
+    await press(panel, "Done");
     expect(await within(panel).findByText("Kitna maal baki hai?")).toBeTruthy();
     expect(await within(panel).findByText("Two orders are late.")).toBeTruthy();
     expect(track.stop).toHaveBeenCalled();
@@ -286,7 +322,7 @@ describe("speaking", () => {
     stubMicrophone();
     const { calls, panel } = await openPanel({ "POST /api/assistant/hear": { text: "" } });
     await press(panel, "Speak");
-    await press(panel, "Done speaking");
+    await press(panel, "Done");
     expect(await within(panel).findByText(/Nothing was heard/)).toBeTruthy();
     expect(calls.some((c) => c.route === "POST /api/assistant/ask")).toBe(false);
   });
@@ -302,7 +338,7 @@ describe("speaking", () => {
     const { track } = stubMicrophone();
     const { calls, panel } = await openPanel({});
     await press(panel, "Speak");
-    await within(panel).findByRole("button", { name: "Done speaking" });
+    await within(panel).findByRole("button", { name: "Done" });
     await press(panel, "Close");
     expect(track.stop).toHaveBeenCalled();
     expect(calls.some((c) => c.route.startsWith("POST /api/assistant"))).toBe(false);

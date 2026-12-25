@@ -82,7 +82,13 @@ const RECORDS = {
 } as const;
 
 /** The tools that add to the answer and look nothing up. */
-const FINISHING: readonly string[] = ["show", "download", "open"];
+const FINISHING: ReadonlySet<string> = new Set(["show", "download", "open"]);
+
+function resultOf(desk: Desk, name: string | undefined): Result {
+  const result = desk.results.get(name ?? "");
+  if (result === undefined) throw new BadQuestion(`No result "${name ?? ""}". Run \`query\` first.`);
+  return result;
+}
 
 /** The most of a record the model reads: an order of a few hundred items fits. */
 const RECORD_CHARS = 60_000;
@@ -121,15 +127,8 @@ export function assistantTools({ db, records }: ToolDeps) {
       );
     }
     const close = [...new Set(rows.map(numberOf).filter((n) => n.includes(wanted) || wanted.includes(n)))].slice(0, 8);
-    throw new BadQuestion(
-      `No ${kind} has the number ${number}.${close.length > 0 ? ` Close ones: ${close.join(", ")}.` : ""}`,
-    );
-  }
-
-  function resultOf(desk: Desk, name: string | undefined): Result {
-    const result = desk.results.get(name ?? "");
-    if (result === undefined) throw new BadQuestion(`No result "${name ?? ""}". Run \`query\` first.`);
-    return result;
+    const nearby = close.length > 0 ? ` Close ones: ${close.join(", ")}.` : "";
+    throw new BadQuestion(`No ${kind} has the number ${number}.${nearby}`);
   }
 
   async function detail({ kind, id }: Opens): Promise<string> {
@@ -258,7 +257,7 @@ export function assistantTools({ db, records }: ToolDeps) {
     }),
     run: runTool,
     /** Whether `call` only adds to the answer, so nothing it returns is worth another look. */
-    finishes: (call: ToolCall): boolean => FINISHING.includes(call.name),
+    finishes: (call: ToolCall): boolean => FINISHING.has(call.name),
     /** What the user reads while `call` runs. */
     note(call: ToolCall): string {
       const found = lookup(call.name);

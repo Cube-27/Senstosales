@@ -193,7 +193,7 @@ const orderItems = dataset(
     return rows.map((row) => {
       const due = lotsOf(row.poItemId)
         .flatMap((lot) => lot.delyDate ?? [])
-        .sort();
+        .sort((a, b) => a.localeCompare(b));
       return {
         opens: { kind: "order", id: row.poId },
         orderId: row.poId,
@@ -590,7 +590,7 @@ const KIND_WORDS: Readonly<Record<Field["kind"], string>> = {
 export const GLOSSARY = Object.entries(DATASETS)
   .map(([name, { about, fields }]) => {
     const lines = Object.entries(fields).map(
-      ([key, { label, kind, note }]) => `- ${key} (${KIND_WORDS[kind]}): ${label}${note ? ` — ${note}` : ""}`,
+      ([key, { label, kind, note }]) => `- ${key} (${KIND_WORDS[kind]}): ${[label, note].filter(Boolean).join(" — ")}`,
     );
     return [`## ${name}`, about, ...lines].join("\n");
   })

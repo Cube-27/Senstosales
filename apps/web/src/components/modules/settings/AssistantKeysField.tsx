@@ -111,7 +111,7 @@ export function AssistantKeysField() {
         )}
       </div>
       <p role="alert" className="mt-2 min-h-5 text-error role-body-text-sm">
-        {problem ? serverErrors(problem).message : notRead ? NOT_READ : null}
+        {problem ? serverErrors(problem).message : notRead && NOT_READ}
       </p>
     </form>
   );

@@ -26,7 +26,7 @@ const MISSING = "No microphone was found. Connect one and try again.";
 function toBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.addEventListener("load", () => resolve(String(reader.result).replace(/^[^,]*,/, "")));
+    reader.addEventListener("load", () => resolve((reader.result as string).replace(/^[^,]*,/, "")));
     reader.addEventListener("error", () => reject(new Error("The recording could not be read. Try again.")));
     reader.readAsDataURL(blob);
   });
