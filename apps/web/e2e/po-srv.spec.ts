@@ -83,6 +83,8 @@ test("a quantity sent without a challan changes Sent and Left to send and is the
   await page.getByRole("link", { name: "4100000102", exact: true }).click();
   const row = itemRow(page);
   const cells = async () => (await row.getByRole("cell").allInnerTexts()).map((t) => t.trim());
+  // Reading an unloaded page gives no cells, and everything after would be compared with nothing.
+  await expect(row).toBeVisible();
   const before = await cells();
   await row.getByRole("button", { name: "Change sent quantity of item 10" }).click();
   await page.getByLabel("Sent without a challan").fill("1");
