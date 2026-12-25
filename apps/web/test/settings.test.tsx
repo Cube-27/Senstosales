@@ -3,7 +3,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { type FakeApi, renderApp, signedIn, stubApi } from "./app.tsx";
+import { type FakeApi, renderApp, reply, signedIn, stubApi } from "./app.tsx";
 import { SUPPLIER } from "./wire-fixtures.ts";
 
 afterEach(() => {
@@ -27,7 +27,7 @@ function settingsApi(extra: FakeApi = {}, isDefaultPassword = false): FakeApi {
     "GET /api/settings": { cgstPct: "9", sgstPct: "9", preferences: {} },
     "PUT /api/settings": (body: unknown) => body,
     "GET /api/buyers": [BUYER],
-    "GET /api/settings/bhel-password": { saved: true },
+    "GET /api/settings/bhel-login": { username: "portal-user", passwordSaved: true },
     "GET /api/backups": [],
     ...extra,
   };
@@ -191,29 +191,82 @@ describe("system access (SPEC-15 PR 1 and 3, INV-80, INV-81)", () => {
     ]);
   });
 
-  it("the BHEL password shows only as saved; Change sends it once and it never stays in the page", async () => {
-    let saved = false;
+  it("Change saves the BHEL username and password; the password shows only as saved and never stays in the page", async () => {
+    let login = { username: null as string | null, passwordSaved: false };
     const calls = stubApi(
       settingsApi({
-        "GET /api/settings/bhel-password": () => ({ saved }),
-        "PUT /api/settings/bhel-password": () => ({ saved: (saved = true) }),
-        "DELETE /api/settings/bhel-password": () => ({ saved: (saved = false) }),
+        "GET /api/settings/bhel-login": () => login,
+        "PUT /api/settings/bhel-login": (body: unknown) =>
+          (login = { username: (body as { username: string }).username, passwordSaved: true }),
+        "DELETE /api/settings/bhel-login": () => (login = { username: null, passwordSaved: false }),
+      }),
+    );
+    const save = async () => {
+      const form = screen.getByLabelText("BHEL Username").closest("form") as HTMLElement;
+      await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+    };
+    renderApp("/settings");
+    await userEvent.click(await screen.findByRole("button", { name: "System Defaults" }));
+    expect(await screen.findByText("Not saved")).toBeTruthy();
+    expect(screen.getByText("Not set")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Change" }));
+    await save();
+    expect(await screen.findByText("Enter the BHEL username.")).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("BHEL Username"), "portal-user");
+    await save();
+    expect(await screen.findByText("Enter the BHEL password.")).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("BHEL Password"), "portal-secret");
+    await save();
+    expect(await screen.findByText("Saved")).toBeTruthy();
+    expect(screen.getByText("portal-user")).toBeTruthy();
+    expect(document.body.innerHTML).not.toContain("portal-secret");
+
+    // A blank password keeps the saved one.
+    await userEvent.click(screen.getByRole("button", { name: "Change" }));
+    expect(screen.getByLabelText<HTMLInputElement>("BHEL Password").value).toBe("");
+    await userEvent.type(screen.getByLabelText("BHEL Username"), "-2");
+    await save();
+    expect(await screen.findByText("portal-user-2")).toBeTruthy();
+    expect(calls.filter((c) => c.route === "PUT /api/settings/bhel-login").map((c) => c.body)).toEqual([
+      { username: "portal-user", password: "portal-secret" },
+      { username: "portal-user-2" },
+    ]);
+    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(await screen.findByText("Not saved")).toBeTruthy();
+    expect(screen.getByText("Not set")).toBeTruthy();
+  });
+});
+
+describe("the stored BHEL login in Settings", () => {
+  it("Change waits while Clear runs, so a new form is never closed by it", async () => {
+    let cleared: (value: unknown) => void = () => undefined;
+    stubApi(settingsApi({ "DELETE /api/settings/bhel-login": () => new Promise((resolve) => (cleared = resolve)) }));
+    renderApp("/settings");
+    await userEvent.click(await screen.findByRole("button", { name: "System Defaults" }));
+    expect(await screen.findByText("portal-user")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
+    const change = screen.getByRole("button", { name: "Change" });
+    await waitFor(() => expect(change.hasAttribute("disabled")).toBe(true));
+    cleared({ username: null, passwordSaved: false });
+    expect(await screen.findByText("Not set")).toBeTruthy();
+    expect(change.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("a failed read says so and can be tried again", async () => {
+    let reads = 0;
+    stubApi(
+      settingsApi({
+        "GET /api/settings/bhel-login": () =>
+          ++reads === 1
+            ? reply(500, { code: "internal", message: "Something went wrong." })
+            : { username: "portal-user", passwordSaved: true },
       }),
     );
     renderApp("/settings");
     await userEvent.click(await screen.findByRole("button", { name: "System Defaults" }));
-    expect(await screen.findByText("Not saved")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Change" }));
-    const input = screen.getByLabelText("BHEL Portal Password");
-    await userEvent.type(input, "portal-secret");
-    await userEvent.click(within(input.closest("form") as HTMLElement).getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Saved")).toBeTruthy();
-    expect(document.body.innerHTML).not.toContain("portal-secret");
-    expect(calls.find((c) => c.route === "PUT /api/settings/bhel-password")?.body).toEqual({
-      password: "portal-secret",
-    });
-    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
-    expect(await screen.findByText("Not saved")).toBeTruthy();
+    expect(await screen.findByText("The saved BHEL login could not be read.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("portal-user")).toBeTruthy();
   });
 });
 

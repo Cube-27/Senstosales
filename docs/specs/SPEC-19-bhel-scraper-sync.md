@@ -16,22 +16,22 @@ and the OTP (A-17).
 
 Core:
 
-- Port (§4.1): `openSession()` → `prepareLogin()` (captcha PNG), `submitCaptcha(code, password, captcha)`,
+- Port (§4.1): `openSession()` → `prepareLogin()` (captcha PNG), `submitCaptcha(username, password, captcha)`,
   `submitOtp(otp)`, `listPoIds()`, `fetchPoHtml(id)`, `fetchSrvHtml(id)`, `close()`. In-memory fake for tests.
 - Sessions in a map keyed by job id; closed on job end, app exit or 15 minutes idle (INV-100).
 - Adapter: `playwright-core`, `channel: 'msedge'`, headless, a fixed user agent and no other flags; no
   `--disable-web-security` (INV-86). Edge missing or blocked → typed `EdgeUnavailable` with the plain message that
   BHEL sync needs Microsoft Edge; folder import still works (EC-09).
-- Login flow per §7.5: open the portal origin (a constant), dismiss pop-ups, capture the captcha, submit supplier
-  code + stored password + captcha, detect the OTP step, submit the user's OTP, confirm by the supplier PO page.
+- Login flow per §7.5: open the portal origin (a constant), dismiss pop-ups, capture the captcha, submit the
+  stored username and password + captcha, detect the OTP step, submit the user's OTP, confirm by the supplier PO page.
 - Listing and fetching over the cookie session; PO ids validated `^\d{1,10}$` (INV-97); responses handled as
   strings.
 - Selectors in one module (`selectors.ts`) with tests on synthetic portal-shaped HTML fixtures.
 - Jobs: `po.scrape`, `srv.scrape`: ids → fetch → `Storage` → ingest per document (SPEC-08 services), cancel between
   documents, per-document failure events, progress.
 - Wizard API: start session (returns captcha image), submit captcha, submit OTP, then start the scrape job.
-- UI on `/po/ingest-bhel` (legacy BHEL ingest tab): captcha → OTP → job progress (shared `JobProgress`), stored
-  password status with a link to Settings, plain messages; tray status through the platform adapter.
+- UI on `/po/ingest-bhel` (legacy BHEL ingest tab): username and password entry (a saved password shows only as "Saved")
+  with a link to Settings, captcha → OTP → job progress (shared `JobProgress`), plain messages; tray status through the platform adapter.
 
 Out of scope:
 
@@ -39,7 +39,7 @@ Out of scope:
 
 ## 3. Dependencies
 
-- SPEC-08 (jobs, ingestion), SPEC-07 (secrets, supplier code), SPEC-14 and SPEC-16 (`JobProgress`, platform).
+- SPEC-08 (jobs, ingestion), SPEC-07 (secrets), SPEC-14 and SPEC-16 (`JobProgress`, platform).
 - SPEC-01 PR 2 (flow and selector findings).
 - Human task H3 (portal credentials and OTP mailbox, owner's machine only).
 

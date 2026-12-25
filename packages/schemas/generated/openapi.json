@@ -694,9 +694,9 @@
         }
       }
     },
-    "/api/settings/bhel-password": {
+    "/api/settings/bhel-login": {
       "get": {
-        "operationId": "settings.bhelPassword",
+        "operationId": "settings.bhelLogin",
         "responses": {
           "200": {
             "description": "OK",
@@ -705,12 +705,19 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "saved": {
+                    "username": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "passwordSaved": {
                       "type": "boolean"
                     }
                   },
                   "required": [
-                    "saved"
+                    "username",
+                    "passwordSaved"
                   ]
                 }
               }
@@ -729,7 +736,7 @@
         }
       },
       "put": {
-        "operationId": "settings.setBhelPassword",
+        "operationId": "settings.setBhelLogin",
         "requestBody": {
           "required": true,
           "content": {
@@ -737,13 +744,17 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "username": {
+                    "type": "string",
+                    "minLength": 1
+                  },
                   "password": {
                     "type": "string",
                     "minLength": 1
                   }
                 },
                 "required": [
-                  "password"
+                  "username"
                 ]
               }
             }
@@ -757,12 +768,19 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "saved": {
+                    "username": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "passwordSaved": {
                       "type": "boolean"
                     }
                   },
                   "required": [
-                    "saved"
+                    "username",
+                    "passwordSaved"
                   ]
                 }
               }
@@ -781,7 +799,7 @@
         }
       },
       "delete": {
-        "operationId": "settings.clearBhelPassword",
+        "operationId": "settings.clearBhelLogin",
         "responses": {
           "200": {
             "description": "OK",
@@ -790,12 +808,19 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "saved": {
+                    "username": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "passwordSaved": {
                       "type": "boolean"
                     }
                   },
                   "required": [
-                    "saved"
+                    "username",
+                    "passwordSaved"
                   ]
                 }
               }

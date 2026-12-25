@@ -88,22 +88,22 @@ export const routes = withParams({
     response: zSupplier,
   },
 
-  // Supplier, settings, BHEL password (write-only, INV-81) and buyers (SPEC-07).
+  // Supplier, settings, BHEL login (its password write-only, INV-81) and buyers (SPEC-07).
   "supplier.get": { method: "GET", path: "/api/supplier", response: zSupplier },
   "supplier.update": { method: "PUT", path: "/api/supplier", body: sys.zSupplierBody, response: zSupplier },
   "settings.get": { method: "GET", path: "/api/settings", response: sys.zSettings },
   "settings.update": { method: "PUT", path: "/api/settings", body: sys.zSettings, response: sys.zSettings },
-  "settings.bhelPassword": { method: "GET", path: "/api/settings/bhel-password", response: sys.zBhelPasswordStatus },
-  "settings.setBhelPassword": {
+  "settings.bhelLogin": { method: "GET", path: "/api/settings/bhel-login", response: sys.zBhelLogin },
+  "settings.setBhelLogin": {
     method: "PUT",
-    path: "/api/settings/bhel-password",
-    body: sys.zBhelPasswordBody,
-    response: sys.zBhelPasswordStatus,
+    path: "/api/settings/bhel-login",
+    body: sys.zBhelLoginBody,
+    response: sys.zBhelLogin,
   },
-  "settings.clearBhelPassword": {
+  "settings.clearBhelLogin": {
     method: "DELETE",
-    path: "/api/settings/bhel-password",
-    response: sys.zBhelPasswordStatus,
+    path: "/api/settings/bhel-login",
+    response: sys.zBhelLogin,
   },
   // Backups and restore (SPEC-21); Backup now is `jobs.start` with the `backup` type.
   "backups.list": { method: "GET", path: "/api/backups", response: z.array(sys.zBackup) },

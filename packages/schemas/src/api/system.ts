@@ -30,9 +30,11 @@ export const zSettings = z.object({ cgstPct: zGstPct, sgstPct: zGstPct, preferen
 /** Onboarding creates the supplier and the GST rates in one batch (INV-78). */
 export const zOnboardingBody = zSupplierBody.extend(zSettings.pick({ cgstPct: true, sgstPct: true }).shape);
 
-export const zBhelPasswordStatus = z.object({ saved: z.boolean() });
+/** The stored BHEL portal login: the username, and only whether a password is saved. */
+export const zBhelLogin = z.object({ username: z.string().nullable(), passwordSaved: z.boolean() });
 
-export const zBhelPasswordBody = z.object({ password: z.string().min(1) });
+/** With no `password` the saved one is kept. */
+export const zBhelLoginBody = z.object({ username: z.string().trim().min(1), password: z.string().min(1).optional() });
 
 export const zBuyerBody = zBuyer.omit({ id: true });
 

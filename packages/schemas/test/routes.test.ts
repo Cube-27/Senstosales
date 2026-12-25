@@ -53,13 +53,7 @@ const RESOURCES: [string, string[]][] = [
   ["supplier", ["supplier.get", "supplier.update"]],
   [
     "settings",
-    [
-      "settings.get",
-      "settings.update",
-      "settings.bhelPassword",
-      "settings.setBhelPassword",
-      "settings.clearBhelPassword",
-    ],
+    ["settings.get", "settings.update", "settings.bhelLogin", "settings.setBhelLogin", "settings.clearBhelLogin"],
   ],
   ["backups", ["backups.list", "backups.restore"]],
   ["buyers", ["buyers.list", "buyers.create", "buyers.update", "buyers.delete"]],

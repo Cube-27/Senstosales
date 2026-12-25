@@ -8,12 +8,20 @@ test.use({ dataset: "bhel-sync" });
 
 test("captcha, OTP, Start: the run shows its progress and summary and ingests the POs", async ({ page }) => {
   await signIn(page);
-  const saved = await page.request.put("/api/settings/bhel-password", { data: { password: "portal-pass-e2e" } });
-  expect(saved.ok()).toBe(true);
   await page.goto("/po/ingest-bhel");
-  await expect(page.getByLabel("Supplier Code")).toHaveValue("TEST-001");
-
-  await page.getByRole("button", { name: "Login to BHEL" }).click();
+  const auth = page.getByRole("region", { name: "Authentication" });
+  const login = auth.getByRole("button", { name: "Login to BHEL" });
+  await expectNoLayoutShift(
+    page,
+    { login, pipeline: page.getByRole("region", { name: "Pipeline Configuration" }) },
+    async () => {
+      await login.click();
+      await expect(auth.getByRole("alert")).toHaveText("Enter the BHEL username.");
+    },
+  );
+  await auth.getByLabel("Username").fill("portal-user");
+  await auth.getByLabel("Password").fill("portal-pass-e2e");
+  await login.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Enter CAPTCHA" })).toBeVisible();
   const box = { dialog, footer: dialog.getByRole("button", { name: "Cancel" }) };

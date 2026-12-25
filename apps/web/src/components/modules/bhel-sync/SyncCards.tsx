@@ -1,11 +1,9 @@
-// The cards of the legacy BHEL ingest tab (SPEC-19 §2): Authentication, Status & Control and Pipeline Configuration.
-// The supplier code and the BHEL password come from Settings (A-17, INV-81): this screen shows them as set or not,
-// with a link there, and never asks for the password. Every slot that changes is reserved, so nothing moves (C8).
-import { Link } from "@tanstack/react-router";
+// The Status & Control and Pipeline Configuration cards of the legacy BHEL ingest tab (SPEC-19 §2). Every slot that
+// changes is reserved, so nothing moves (C8).
 import type { ReactNode } from "react";
 
 import { cn } from "../../../lib/cn.ts";
-import { CheckCircle, Info, Lock, Monitor, Play, Reset, Shield } from "../../../lib/icons.ts";
+import { Info, Monitor, Play, Reset } from "../../../lib/icons.ts";
 import type { Job } from "../../../lib/jobs.ts";
 import {
   Button,
@@ -19,7 +17,7 @@ import {
 } from "../../common/index.ts";
 import { filterIds, type Kind, MAX_BATCH, type PipelineConfig } from "./scrape.ts";
 
-const CARD = "rounded-xl border border-border/70 bg-surface p-4";
+export const CARD = "rounded-xl border border-border/70 bg-surface p-4";
 
 /** The legacy "More information" popover beside a configuration label. */
 function InfoPopover({ text }: { readonly text: string }) {
@@ -37,66 +35,8 @@ function InfoPopover({ text }: { readonly text: string }) {
   );
 }
 
-function SectionTitle({ children }: { readonly children: ReactNode }) {
+export function SectionTitle({ children }: { readonly children: ReactNode }) {
   return <h2 className="mb-3 role-section-title">{children}</h2>;
-}
-
-/** The stored BHEL password as the card shows it: only whether it is saved (INV-81); nothing before it loads. */
-function passwordStatus(saved: boolean | undefined): string {
-  if (saved === undefined) return "";
-  return saved ? "Saved" : "Not saved";
-}
-
-export interface AuthCardProps {
-  readonly supplierCode: string | null | undefined;
-  readonly passwordSaved: boolean | undefined;
-  readonly authenticated: boolean;
-  readonly connecting: boolean;
-  readonly running: boolean;
-  onLogin(): void;
-  onLogout(): void;
-}
-
-export function AuthCard(props: Readonly<AuthCardProps>) {
-  const { supplierCode, passwordSaved, authenticated } = props;
-  return (
-    <section aria-labelledby="bhel-auth" className={CARD}>
-      <SectionTitle>
-        <span id="bhel-auth">Authentication</span>
-      </SectionTitle>
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex w-36 flex-col gap-1">
-          <Label htmlFor="bhel-supplier-code">Supplier Code</Label>
-          <Input id="bhel-supplier-code" value={supplierCode ?? ""} placeholder="Not set" readOnly disabled />
-        </div>
-        <div className="flex w-40 flex-col gap-1">
-          <span className="role-field-label">Password</span>
-          <span className="flex h-8 items-center role-body-text-sm">{passwordStatus(passwordSaved)}</span>
-        </div>
-        <Link to="/settings" className="flex h-8 items-center role-reference-link">
-          Change in Settings
-        </Link>
-        <div className="flex-1" />
-        {authenticated ? (
-          <div className="flex items-center gap-2">
-            <span className="flex items-center gap-1.5 rounded-full border border-success/20 bg-success/10 px-2.5 py-1 role-body-text-xs text-success">
-              <CheckCircle className="size-3.5" aria-hidden />
-              Authenticated
-            </span>
-            <Button variant="ghost" size="sm" onClick={props.onLogout} disabled={props.running}>
-              <Lock className="size-3.5" aria-hidden />
-              Logout
-            </Button>
-          </div>
-        ) : (
-          <Button size="sm" onClick={props.onLogin} loading={props.connecting}>
-            <Shield className="size-3.5" aria-hidden />
-            Login to BHEL
-          </Button>
-        )}
-      </div>
-    </section>
-  );
 }
 
 /** The legacy status line for a run's job, or the stand-by line with no run. */

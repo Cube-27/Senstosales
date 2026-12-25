@@ -53,7 +53,7 @@ Template, statuses and rules: [DECISIONS.md](../DECISIONS.md).
 
 ### D-0503 — BHEL credentials come from Settings
 
-- Date: 2026-10-15 · Spec/PR: SPEC-21 PR 3 + SPEC-19 PR 5 (#86) · Status: decided
+- Date: 2026-10-15 · Spec/PR: SPEC-21 PR 3 + SPEC-19 PR 5 (#86) · Status: superseded by D-0670
 - Decision: The Authentication card shows the supplier code read-only and the BHEL password as Saved/Not saved with a "Change in Settings" link; the legacy code and password inputs, their Save and the show-password toggle are not built.
 - Alternatives: Keep the inputs.
 - Why: A-17 and INV-81: the password is stored once in Settings and never returned to a page; SPEC-19 §2 names a stored-password status with a link to Settings.
@@ -169,4 +169,12 @@ Template, statuses and rules: [DECISIONS.md](../DECISIONS.md).
 - Decision: The adapter test drives the real headless `msedge`; Playwright routes answer every request from synthetic fixtures and never with a redirect (Playwright does not route the request a redirect leads to); the test browser's proxy is a closed local port, and a test proves an unrouted request fails on the machine.
 - Alternatives: A fake `Page`.
 - Why: The selectors and the flow run in the real browser without reaching the network; an early run that followed a stub redirect reached the portal unauthenticated.
+- Reversible: yes.
+
+### D-0670 — The BHEL login is a username and password, typed on the sync screen or in Settings
+
+- Date: 2026-12-25 · Spec/PR: SPEC-19 follow-up · Status: decided (owner, A-28)
+- Decision: The portal username is stored beside the password in the `secret` table and replaces the supplier code in the login. Both places edit the same stored login; Login to BHEL saves typed values first, a blank password keeps the saved one, and Clear removes both. `settings.*BhelPassword` routes become `settings.*BhelLogin` at `/api/settings/bhel-login`. Supersedes D-0503.
+- Alternatives: Relabel `supplier.bhel_supplier_code`; send typed values with the captcha without saving them.
+- Why: The owner says the username is not the supplier code, which no screen could set. The `secret` table needs no migration, and saving once keeps later syncs to captcha and OTP.
 - Reversible: yes.

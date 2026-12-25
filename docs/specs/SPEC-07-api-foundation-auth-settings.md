@@ -37,8 +37,8 @@ Core:
   complexity rules or CLI recovery (C11).
 - Onboarding (INV-78): when no supplier row exists, only onboarding and public routes answer; onboarding creates
   the supplier profile and GST rates in one batch.
-- Supplier, settings (GST rates and preferences), buyers (legacy CRUD on BHEL units; INV-86), BHEL password
-  status/set/clear — the value is never returned and never logged (INV-81). Every write is one batch with its audit
+- Supplier, settings (GST rates and preferences), buyers (legacy CRUD on BHEL units; INV-86), BHEL login
+  (username and password) status/set/clear — the password is never returned and never logged (INV-81). Every write is one batch with its audit
   row.
 - Route conformance: every route-table entry is mounted and every mounted route is in the table (INV-101); no audit
   delete route (INV-83); dropped endpoints absent (INV-87).

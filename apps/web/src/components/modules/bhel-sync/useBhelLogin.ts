@@ -1,5 +1,5 @@
 // The BHEL login wizard's state (SPEC-19 §2, ARCHITECTURE §7.5): open a session and show its captcha, take the
-// captcha (the API adds the supplier code and the stored password, INV-81), then the OTP. A wrong captcha or OTP is
+// captcha (the API adds the stored username and password, INV-81), then the OTP. A wrong captcha or OTP is
 // asked again in place with the portal's message (§4.2); any other failure ends the login with its plain message.
 import type { RouteOutput } from "@senstosales/schemas";
 import { useMutation } from "@tanstack/react-query";

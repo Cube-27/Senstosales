@@ -3,7 +3,7 @@
 // `close`, starts the login over after any failure but a wrong OTP, and validates PO ids (INV-97).
 import { assertPoId, isPoId, ScraperError, type ScraperSession } from "./port.ts";
 
-export type Login = { readonly supplierCode: string; readonly password: string; readonly captcha: string };
+export type Login = { readonly username: string; readonly password: string; readonly captcha: string };
 
 /** Listing and fetching once logged in. */
 export type PortalPages = {
@@ -84,9 +84,9 @@ export function guardedSession(driver: PortalDriver): ScraperSession {
         step = { kind: "captcha" };
         return png;
       }),
-    submitCaptcha: (supplierCode, password, captcha) =>
+    submitCaptcha: (username, password, captcha) =>
       loginStep(["captcha"], async () => {
-        const where = await login(() => driver.submitLogin({ supplierCode, password, captcha }));
+        const where = await login(() => driver.submitLogin({ username, password, captcha }));
         step = { kind: "otp", skipped: where === "po-list" };
       }),
     submitOtp: (otp) =>

@@ -71,8 +71,9 @@ test("the BHEL password shows only as saved and never comes back to the page", a
   await page.goto("/settings");
   await page.getByRole("button", { name: "System Defaults" }).click();
   await page.getByRole("button", { name: "Change", exact: true }).click();
-  await page.getByLabel("BHEL Portal Password").fill(secret);
-  await page.getByLabel("BHEL Portal Password").press("Enter");
+  await page.getByLabel("BHEL Username").fill("portal-user");
+  await page.getByLabel("BHEL Password").fill(secret);
+  await page.getByLabel("BHEL Password").press("Enter");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "System Defaults" }).click();
