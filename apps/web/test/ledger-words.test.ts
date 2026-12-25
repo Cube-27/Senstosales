@@ -16,6 +16,7 @@ describe("history sentences", () => {
       row("srv.ingest", null, { poNumber: "4500001", srvNumber: "7000001" }),
     ],
     ["You logged in", row("app_user.login", null, null)],
+    ["You added buyer Example Unit", row("buyer.create", null, { id: "b1", unitName: "Example Unit" })],
     ["You deleted buyer", row("buyer.delete", null, null)],
     ["someone logged in", row("app_user.login", null, null, "someone")],
     ["Thing Done", row("thing.done", null, null)],
@@ -30,6 +31,11 @@ describe("history sentences", () => {
       ["Challan date", "01/05/2025", "02/05/2025"],
       ["Vehicle No.", "—", "XX-1"],
     ]);
+  });
+
+  it("shows a buyer renamed", () => {
+    const changes = changesOf({ before: { unitName: "Example Unit" }, after: { unitName: "Test Unit" } });
+    expect(changes.map((c) => [c.label, c.before, c.after])).toEqual([["Buyer name", "Example Unit", "Test Unit"]]);
   });
 
   it("shows a quantity typed as sent in units, and never a scaled amount", () => {

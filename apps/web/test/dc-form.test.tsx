@@ -264,6 +264,18 @@ describe("/dc/create (SPEC-18 PR 2)", () => {
     expect(at()).toBe("Quantity of item 10");
   });
 
+  it("pastes one formatted number copied from Excel, and reads a typed one with commas", async () => {
+    api();
+    renderApp(`/dc/create?po=${PO_ID}`);
+    const cell = (await screen.findByLabelText("Quantity of item 10")) as HTMLInputElement;
+    fireEvent.paste(cell, { clipboardData: { getData: () => "1,200\r\n" } });
+    fireEvent.blur(cell);
+    expect(cell.value).toBe("1200");
+    fireEvent.change(cell, { target: { value: "2,500" } });
+    fireEvent.blur(cell);
+    expect(cell.value).toBe("2500");
+  });
+
   it("pastes a block copied from Excel over the cells", async () => {
     api();
     renderApp(`/dc/create?po=${PO_ID}`);

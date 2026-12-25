@@ -14,8 +14,8 @@ export interface SaveBarProps {
 }
 
 /**
- * An entry page's foot, always in view: what will be saved, then the buttons. The second line keeps its place while
- * it is empty, so a message moves nothing (C8).
+ * An entry page's foot, always in view: what will be saved, then the buttons. Two lines are
+ * always kept for the message, and a longer one scrolls, so the buttons never move (C8).
  */
 export function SaveBar({ summary, note = null, error, children }: SaveBarProps) {
   return (
@@ -24,7 +24,7 @@ export function SaveBar({ summary, note = null, error, children }: SaveBarProps)
         <p className="truncate role-body-text">{summary}</p>
         <p
           role={error === null ? undefined : "alert"}
-          className={cn("min-h-5 role-body-text-sm", error === null ? "text-warning" : "text-error")}
+          className={cn("h-10 overflow-y-auto role-body-text-sm", error === null ? "text-warning" : "text-error")}
         >
           {error ?? note}
         </p>

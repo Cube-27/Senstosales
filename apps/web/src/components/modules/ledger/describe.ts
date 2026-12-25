@@ -43,7 +43,7 @@ const DID: Readonly<Record<string, string>> = {
 };
 
 /** Where a snapshot holds its document's number or name. An SRV's holds its order's number too, so it comes first. */
-const NAME_KEYS = ["srvNumber", "number", "poNumber", "name", "key"] as const;
+const NAME_KEYS = ["srvNumber", "number", "poNumber", "name", "unitName", "key"] as const;
 
 function nameOf({ before, after }: Pick<AuditRow, "before" | "after">): string {
   for (const key of NAME_KEYS) {
@@ -71,6 +71,9 @@ const FIELDS: Readonly<Record<string, string>> = {
   number: "Number",
   poNumber: "Order number",
   name: "Name",
+  unitName: "Buyer name",
+  state: "State",
+  stateCode: "State code",
   poDate: "Order date",
   dcDate: "Challan date",
   invoiceDate: "Invoice date",

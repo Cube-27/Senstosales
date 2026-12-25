@@ -205,6 +205,22 @@ describe("/po/create (SPEC-16 PR 3)", () => {
     expect(document.activeElement).toBe(screen.getByLabelText("Quantity of item 30"));
   });
 
+  it("keeps an Excel cell holding a line break, a tab or quotes in one cell", async () => {
+    stubApi({});
+    renderApp("/po/create");
+    const first = await screen.findByLabelText("Description of item 20");
+    const text = `"Synthetic part\n2"" long"\tSYN1\tNOS\t1\t10\r\n"M8" bolt\tSYN2\tNOS\t2\t20\r\n"A\tB"\tSYN3\tNOS\t3\t30\r\n`;
+    fireEvent.paste(first, { clipboardData: { getData: () => text } });
+    const row = (no: number) =>
+      ["Description", "Material code", "Quantity"].map(
+        (c) => (screen.getByLabelText(`${c} of item ${no}`) as HTMLInputElement).value,
+      );
+    expect(row(20)).toEqual(['Synthetic part 2" long', "SYN1", "1"]);
+    expect(row(30)).toEqual(['"M8" bolt', "SYN2", "2"]);
+    expect(row(40)).toEqual(["A B", "SYN3", "3"]);
+    expect(row(50)).toEqual(["", "", ""]);
+  });
+
   it("adds and removes items", async () => {
     stubApi({});
     renderApp("/po/create");

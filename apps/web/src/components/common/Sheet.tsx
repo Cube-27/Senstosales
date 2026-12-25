@@ -102,35 +102,74 @@ function move(e: KeyboardEvent<HTMLElement>): void {
   to.input.select();
 }
 
+const isNumber = (input: CellInput): boolean => input.inputMode === "decimal" || input.inputMode === "numeric";
+
 /** Types `text` into a cell as the user would, so the form behind it hears the change. */
 function type(input: CellInput, text: string): void {
-  const plain = text.trim();
-  const value = input.inputMode === "decimal" || input.inputMode === "numeric" ? plain.replaceAll(",", "") : plain;
-  const kind = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
+  const lines = input instanceof HTMLTextAreaElement;
+  // A one-line cell takes a line break or a tab as a space; a number loses the commas Excel shows it with.
+  const plain = (lines ? text : text.replaceAll(/[\n\t]/g, " ")).trim();
+  const value = isNumber(input) ? plain.replaceAll(",", "") : plain;
+  const kind = lines ? HTMLTextAreaElement : HTMLInputElement;
   Object.getOwnPropertyDescriptor(kind.prototype, "value")?.set?.call(input, value);
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-/** The rows of a block copied from Excel, which ends each with a line break. */
-export function clipRows(e: ClipboardEvent<HTMLElement>): string[] {
-  const rows = e.clipboardData.getData("text/plain").replaceAll("\r", "").split("\n");
-  while (rows.length > 1 && rows.at(-1) === "") rows.pop();
+/** A cell Excel put in quotes, its own quotes doubled. */
+const QUOTED = /"((?:[^"]|"")*)"(?=[\t\n]|$)/y;
+
+/** The cell starting at `at`. Excel quotes only a cell with a line break or a tab; other quotes are the user's. */
+function clipCell(text: string, at: number): { value: string; end: number } {
+  QUOTED.lastIndex = at;
+  const quoted = QUOTED.exec(text)?.[1];
+  if (quoted !== undefined && /[\n\t]/.test(quoted)) {
+    return { value: quoted.replaceAll('""', '"'), end: QUOTED.lastIndex };
+  }
+  let end = at;
+  while (end < text.length && text[end] !== "\t" && text[end] !== "\n") end += 1;
+  return { value: text.slice(at, end), end };
+}
+
+/** The rows of cells copied from Excel, which ends each row with a line break. */
+export function clipRows(e: ClipboardEvent<HTMLElement>): string[][] {
+  const text = e.clipboardData.getData("text/plain").replaceAll("\r", "");
+  const rows: string[][] = [[]];
+  let at = 0;
+  while (at <= text.length) {
+    const { value, end } = clipCell(text, at);
+    rows.at(-1)?.push(value);
+    if (text[end] === "\n") rows.push([]);
+    at = end + 1;
+  }
+  while (rows.length > 1 && rows.at(-1)?.join("") === "") rows.pop();
   return rows;
 }
 
-/** Pastes a block copied from Excel over the table's cells, from the selected one down and to the right. */
+/** Pastes one copied cell. Plain words are left to the browser, which puts them in at the caret. */
+function pasteOne(e: ClipboardEvent<HTMLElement>, input: CellInput, value: string): void {
+  const text = e.clipboardData.getData("text/plain");
+  if (text === "" || (value === text && !isNumber(input))) return;
+  e.preventDefault();
+  type(input, value);
+}
+
+/** Pastes cells copied from Excel: one into the selected cell, a block over the table's from there down and right. */
 function paste(e: ClipboardEvent<HTMLElement>): void {
   if (!isCell(e.target)) return;
+  const pasted = clipRows(e);
+  if (pasted.length === 1 && pasted[0]?.length === 1) {
+    pasteOne(e, e.target, pasted[0][0] ?? "");
+    return;
+  }
   const table = e.target.closest("table");
-  const lines = clipRows(e);
-  if (table === null || (lines.length === 1 && !lines[0]?.includes("\t"))) return;
+  if (table === null) return;
   e.preventDefault();
   const from = cellAt(e.target);
   const cells = cellsIn(table);
   const rows = [...new Set(cells.map((c) => c.row))].filter((row) => row >= from.row).toSorted((a, b) => a - b);
-  for (const [i, line] of lines.entries()) {
+  for (const [i, values] of pasted.entries()) {
     const row = cells.filter((c) => c.row === rows[i] && c.col >= from.col).toSorted((a, b) => a.col - b.col);
-    for (const [j, value] of line.split("\t").entries()) {
+    for (const [j, value] of values.entries()) {
       const cell = row[j];
       if (cell) type(cell.input, value);
     }
