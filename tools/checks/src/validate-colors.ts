@@ -16,14 +16,37 @@ import {
 
 type Tokens = ReturnType<typeof designTokens>;
 
-const COLOUR_UTILITY =
-  /^-?(text|bg|border(?:-[xytblrse])?|ring|ring-offset|outline|divide(?:-[xy])?|fill|stroke|from|via|to|decoration|accent|caret|placeholder)-(.+)$/;
-const PALETTE =
-  /^(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+$/;
+const words = (list: string): ReadonlySet<string> => new Set(list.split(" "));
+
+/** `border-x-accent` -> prefix `border`, value `accent`. */
+const UTILITY = /^-?([a-z]+)(?:-[xytblrse](?=-))?-(.+)$/;
+const COLOUR_PREFIXES = words(
+  "text bg border ring outline divide fill stroke from via to decoration accent caret placeholder",
+);
+const PALETTE = words(
+  "slate gray zinc neutral stone red orange amber yellow lime green emerald teal cyan sky blue indigo violet purple fuchsia pink rose",
+);
 const KEYWORD_COLOUR = /^(white|black|transparent|current|inherit)$/;
 // Values these prefixes take that are not colours: sizes, widths, sides, styles, alignment, gradients, images.
-const NOT_A_COLOUR =
-  /^(\d+(\.\d+)?%?|px|auto|none|hidden|[xytblrse]|[xytblrse]-\d+|\d?xs|sm|base|md|lg|\d?xl|left|center|right|justify|start|end|top|bottom|wrap|nowrap|balance|pretty|ellipsis|clip|solid|dashed|dotted|double|collapse|separate|inset|offset-\d+|spacing-.+|shadow.*|reverse|underline|overline|line-through|no-underline|wavy|from-font|cover|contain|fixed|local|scroll|clip-.+|origin-.+|no-repeat|repeat.*|gradient-to-.+|linear-.+|radial.*|conic.*|blend-.+)$/;
+const NOT_A_COLOUR = words(
+  "px auto none hidden sm base md lg left center right justify start end top bottom wrap nowrap balance pretty ellipsis clip solid dashed dotted double collapse separate inset reverse underline overline line-through no-underline wavy from-font cover contain fixed local scroll no-repeat",
+);
+const NOT_A_COLOUR_SHAPE = [
+  /^\d+(\.\d+)?%?$/,
+  /^[xytblrse](-\d+)?$/,
+  /^\d?x[sl]$/,
+  /^offset-\d+$/,
+  /^(spacing|clip|origin|gradient-to|linear|blend)-/,
+  /^(shadow|repeat|radial|conic)/,
+];
+const isColourless = (value: string): boolean =>
+  NOT_A_COLOUR.has(value) || NOT_A_COLOUR_SHAPE.some((shape) => shape.test(value));
+
+/** What a colour utility is set to (`bg-surface/40` -> `surface`); undefined for any other utility. */
+function colourValue(utility: string): string | undefined {
+  const [, prefix = "", value] = UTILITY.exec(utility) ?? [];
+  return COLOUR_PREFIXES.has(prefix) ? value?.replace(/\/[\w.[\]]+$/, "") : undefined;
+}
 const LITERAL_COLOUR = /#[0-9a-f]{3,8}\b|\b(rgb|rgba|hsl|hsla)\(/i;
 const WHOLE_LITERAL_COLOUR = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla)\(.*\))$/i;
 const STRING = /"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'/g;
@@ -35,14 +58,14 @@ function classRule({ token, variants, utility, important }: ClassToken, tokens: 
   const names = Array.from(utility.matchAll(/var\((--[\w-]+)/g), (m) => m[1] ?? "");
   if (names.some((name) => !tokens.properties.has(name))) return "undefined-token";
   // The colour a colour utility names, without its `/opacity`; none for sizes, sides and styles.
-  const value = COLOUR_UTILITY.exec(utility)?.[2]?.replace(/\/[\w.[\]]+$/, "");
-  if (value === undefined || NOT_A_COLOUR.test(value)) return null;
+  const value = colourValue(utility);
+  if (value === undefined || isColourless(value)) return null;
   if (variants.includes("dark")) return "dark-colour";
   return value.startsWith("[") ? null : namedColourRule(value, token, tokens);
 }
 
 function namedColourRule(value: string, token: string, tokens: Tokens): string | null {
-  if (PALETTE.test(value)) return "palette-colour";
+  if (/^[a-z]+-\d+$/.test(value) && PALETTE.has(value.split("-")[0] ?? "")) return "palette-colour";
   const defined = KEYWORD_COLOUR.test(value) || tokens.colours.has(value) || tokens.classes.has(token);
   return defined ? null : "undefined-colour";
 }

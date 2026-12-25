@@ -36,7 +36,7 @@ interface SearchDialogProps {
   onOpenChange(open: boolean): void;
 }
 
-export function SearchDialog({ open, onOpenChange }: SearchDialogProps) {
+export function SearchDialog({ open, onOpenChange }: Readonly<SearchDialogProps>) {
   const navigate = useNavigate();
   const [panel, setPanel] = useState<"filters" | "saved" | null>(null);
   const [saving, setSaving] = useState(false);

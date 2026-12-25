@@ -181,7 +181,6 @@ export interface SheetProps {
   readonly title: string;
   /** Printed above the title: the supplier. */
   readonly heading?: ReactNode;
-  readonly className?: string;
   /** Any cell changed: clears a message about the last save. */
   onEdit?(): void;
   readonly children: ReactNode;
@@ -191,14 +190,14 @@ export interface SheetProps {
  * A document typed in as the user's Excel sheet of it: the printed layout, tinted cells to type in, and Excel's keys.
  * Enter and the arrows move between the cells marked with `sheetCell`; a block copied from Excel pastes over them.
  */
-export function Sheet({ title, heading, className, onEdit, children }: Readonly<SheetProps>) {
+export function Sheet({ title, heading, onEdit, children }: Readonly<SheetProps>) {
   return (
     <section
       aria-label={title}
       onKeyDown={move}
       onPaste={paste}
       onChange={onEdit}
-      className={cn("sheet border border-sheet-line bg-surface", className)}
+      className="sheet border border-sheet-line bg-surface"
     >
       <header className="border-b border-sheet-line px-4 py-3 text-center">
         {heading && <p className="role-body-text-sm">{heading}</p>}
@@ -213,18 +212,17 @@ export interface SheetFieldProps {
   readonly label: string;
   /** Shown in place of nothing under the cell; the line is always there (C8). */
   readonly error?: string | undefined;
-  readonly className?: string;
   /** The one control, or plain text for a cell that is only read. */
   readonly children: ReactElement;
   readonly readOnly?: boolean;
 }
 
 /** A labelled cell of the sheet's top part: the label's cell, then the value's, on one row of the grid. */
-export function SheetField({ label, error, className, children, readOnly = false }: SheetFieldProps) {
+export function SheetField({ label, error, children, readOnly = false }: SheetFieldProps) {
   const id = useId();
   const errorId = `${id}-error`;
   return (
-    <div className={cn("flex min-h-9 items-stretch border-b border-sheet-line", className)}>
+    <div className="flex min-h-9 items-stretch border-b border-sheet-line">
       <label
         htmlFor={readOnly ? undefined : id}
         className="flex w-36 shrink-0 items-center border-r border-sheet-line bg-sheet-head px-3 role-body-text-sm"
@@ -253,17 +251,9 @@ export function SheetField({ label, error, className, children, readOnly = false
 }
 
 /** A cell of the sheet's top part that is only read: "—" when there is nothing to show. */
-export function SheetValue({
-  label,
-  value,
-  className = "",
-}: {
-  readonly label: string;
-  readonly value: ReactNode;
-  readonly className?: string;
-}) {
+export function SheetValue({ label, value }: { readonly label: string; readonly value: ReactNode }) {
   return (
-    <SheetField label={label} readOnly className={className}>
+    <SheetField label={label} readOnly>
       <span className="min-w-0 py-1 break-words whitespace-pre-wrap">
         {value === null || value === "" ? "—" : value}
       </span>

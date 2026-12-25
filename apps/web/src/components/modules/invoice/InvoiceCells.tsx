@@ -10,9 +10,7 @@ import { apiQuery } from "../../../lib/api.ts";
 import { isCountText } from "../../../lib/text.ts";
 import {
   Autocomplete,
-  DatePicker,
   Input,
-  QuantityInput,
   sheetCell,
   SheetField,
   SheetTable,
@@ -20,14 +18,13 @@ import {
   SheetValue,
 } from "../../common/index.ts";
 import { DocPicker, type SearchHit } from "../DocPicker.tsx";
-import { type InvoiceFormValues, lineQty, type Preview } from "./invoice-form.ts";
+import { DateCell, QtyInput } from "../sheet-cells.tsx";
+import { type InvoiceFormValues, lineQty, type Preview, type TextKey } from "./invoice-form.ts";
 import { CellPair, invoiceColumns, InvoiceRow, InvoiceTop, InvoiceTotalRow } from "./InvoiceSheet.tsx";
 import { ChallanLink, OrderLink, SupplierBlock } from "./parties.tsx";
 
 /** The first rows of the sheet are its top cells; the items follow. */
 const ITEMS_ROW = 10;
-
-type TextField = "gemcNumber" | "despatchDocNo" | "paymentTerms" | "srvNo" | "transporter" | "destination";
 
 /** The buyer: a BHEL unit picked from the list fills the name, GSTIN and state; none is preselected (EC-46). */
 function BuyerCells() {
@@ -80,29 +77,6 @@ function BuyerCells() {
   );
 }
 
-function DateCell({
-  name,
-  label,
-  row,
-}: {
-  readonly name: "invoiceDate" | "gemcDate" | "srvDate";
-  readonly label: string;
-  readonly row: number;
-}) {
-  const { control } = useFormContext<InvoiceFormValues>();
-  return (
-    <Controller
-      control={control}
-      name={name}
-      render={({ field }) => (
-        <SheetField label={label}>
-          <DatePicker ref={field.ref} value={field.value} onChange={field.onChange} {...sheetCell(row, 2)} />
-        </SheetField>
-      )}
-    />
-  );
-}
-
 interface InvoiceCellsProps {
   readonly preview: Preview | null;
   readonly numberError: string | undefined;
@@ -130,7 +104,7 @@ function SourceCells({ preview, onLink }: Readonly<Pick<InvoiceCellsProps, "prev
 /** The sheet's top part. The number is typed, never suggested (INV-27). */
 export function InvoiceCells({ preview, numberError, onLink }: Readonly<InvoiceCellsProps>) {
   const { register } = useFormContext<InvoiceFormValues>();
-  const text = (name: TextField, label: string, row: number, col: number) => (
+  const text = (name: Exclude<TextKey, "buyerStateCode">, label: string, row: number, col: number) => (
     <SheetField label={label}>
       <Input {...register(name)} {...sheetCell(row, col)} />
     </SheetField>
@@ -148,11 +122,11 @@ export function InvoiceCells({ preview, numberError, onLink }: Readonly<InvoiceC
         <SheetField label="Invoice No." error={numberError}>
           <Input {...register("number")} autoComplete="off" autoFocus={preview !== null} {...sheetCell(0, 1)} />
         </SheetField>
-        <DateCell name="invoiceDate" label="Dated" row={0} />
+        <DateCell name="invoiceDate" label="Dated" row={0} col={2} />
       </CellPair>
       <CellPair>
         {text("gemcNumber", "GEMC No", 1, 1)}
-        <DateCell name="gemcDate" label="GEMC Date" row={1} />
+        <DateCell name="gemcDate" label="GEMC Date" row={1} col={2} />
       </CellPair>
       <SourceCells preview={preview} onLink={onLink} />
       <CellPair>
@@ -165,48 +139,27 @@ export function InvoiceCells({ preview, numberError, onLink }: Readonly<InvoiceC
       </CellPair>
       <CellPair>
         {text("srvNo", "SRV No", 5, 1)}
-        <DateCell name="srvDate" label="SRV Dt." row={5} />
+        <DateCell name="srvDate" label="SRV Dt." row={5} col={2} />
       </CellPair>
       <CellPair>
         {text("transporter", "Despatched through", 6, 1)}
         {text("destination", "Destination", 6, 2)}
       </CellPair>
       <CellPair>
-        <SheetField label="Vehicle No">
-          <Input {...register("vehicleNo")} {...sheetCell(7, 1)} />
-        </SheetField>
-        <SheetField label="LR No">
-          <Input {...register("lrNo")} {...sheetCell(7, 2)} />
-        </SheetField>
+        {text("vehicleNo", "Vehicle No", 7, 1)}
+        {text("lrNo", "LR No", 7, 2)}
       </CellPair>
-      <SheetField label="Terms of Delivery">
-        <Input {...register("termsOfDelivery")} {...sheetCell(8, 1)} />
-      </SheetField>
+      {text("termsOfDelivery", "Terms of Delivery", 8, 1)}
     </InvoiceTop>
   );
 }
 
 /** A line's quantity: the challan's, locked (INV-29); or typed, with what is not invoiced yet as a hint (INV-05). */
 function QtyCell({ line, index }: { readonly line: Preview["lines"][number]; readonly index: number }) {
-  const { control } = useFormContext<InvoiceFormValues>();
   if (line.qty !== null) return <SheetTable.Cell align="right">{fmtQty(line.qty)}</SheetTable.Cell>;
   return (
     <SheetTable.Cell input align="right">
-      <Controller
-        control={control}
-        name={`qty.${index}`}
-        render={({ field }) => (
-          <QuantityInput
-            ref={field.ref}
-            value={field.value}
-            onChange={field.onChange}
-            className="text-right"
-            placeholder=""
-            aria-label={`Quantity of item ${line.poItemNo}`}
-            {...sheetCell(ITEMS_ROW + index, 4)}
-          />
-        )}
-      />
+      <QtyInput name={`qty.${index}`} label={`Quantity of item ${line.poItemNo}`} row={ITEMS_ROW + index} col={4} />
       <span className="block px-3 pb-1 role-helper-text">{`Left: ${fmtQty(line.uninvoicedQty)}`}</span>
     </SheetTable.Cell>
   );

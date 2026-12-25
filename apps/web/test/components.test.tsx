@@ -94,11 +94,13 @@ describe("Toast", () => {
       </ToastProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "raise" }));
-    expect(screen.getByRole("status").textContent).toBe("Save failedNumber already used in this FY.");
+    // The announcement: the region around the toasts, which is there before one is.
+    const announced = () => document.querySelector("[aria-live=polite]")?.textContent;
+    expect(announced()).toBe("Save failedNumber already used in this FY.");
     act(() => vi.advanceTimersByTime(3999));
-    expect(screen.getByRole("status").textContent).toBe("Save failedNumber already used in this FY.");
+    expect(announced()).toBe("Save failedNumber already used in this FY.");
     act(() => vi.advanceTimersByTime(1));
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(announced()).toBe("");
   });
 
   it("closes on its close button", () => {

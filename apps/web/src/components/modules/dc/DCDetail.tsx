@@ -22,6 +22,7 @@ import {
 import { dcDeleteReason } from "../delete-reasons.ts";
 import { DeleteDocument } from "../DeleteDocument.tsx";
 import { LinkedSrvs } from "../doc-screens.tsx";
+import { OrderLink } from "../invoice/parties.tsx";
 import { DCHeaderEdit } from "./DCHeaderEdit.tsx";
 import { Remark } from "./DCSheet.tsx";
 
@@ -74,16 +75,11 @@ const remarkNotes = (remarks: string | null): string[] =>
     .filter((note) => note.trim() !== "");
 
 function SavedCells({ dc, po, invoice }: Readonly<Pick<Detail, "dc" | "po" | "invoice">>) {
-  const order = (
-    <Link to="/po/$id" params={{ id: po.id }} className="role-reference-link">
-      {po.poNumber}
-    </Link>
-  );
   return (
     <>
       <div className="grid grid-cols-2 divide-x divide-sheet-line">
         <div>
-          <SheetValue label="Your Order No." value={order} />
+          <SheetValue label="Your Order No." value={<OrderLink po={po} />} />
           <SheetValue label="Consignee" value={dc.consigneeName} />
           <SheetValue label="GC No." value={dc.gcNumber} />
           <SheetValue label="GC Date" value={fmtDate(dc.gcDate)} />

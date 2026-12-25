@@ -110,10 +110,10 @@ function WorkBody({ summary, error }: Readonly<WorkListProps>) {
             Your work could not be read. {error.message}
           </p>
         ) : (
-          <span role="status" className="inline-flex items-center gap-2">
+          <output className="inline-flex items-center gap-2">
             <Loading className="size-4 animate-spin" aria-hidden />
             Loading...
-          </span>
+          </output>
         )}
       </div>
     );

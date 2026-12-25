@@ -22,13 +22,6 @@ const RECEIPT_NOTE = "goods BHEL has recorded as received (SRV)";
 const SENT_NOTE = "sent through this app; goods sent before the app was used are missing, so compare with received";
 const LATE_NOTE = "a delivery date has passed and the goods are not sent in full";
 
-/** How many rows have each key. */
-function counts<T>(rows: readonly T[], key: (row: T) => string | null): (id: string) => number {
-  const by = new Map<string | null, number>();
-  for (const row of rows) by.set(key(row), (by.get(key(row)) ?? 0) + 1);
-  return (id) => by.get(id) ?? 0;
-}
-
 type Lot = Awaited<ReturnType<typeof repo.allLots>>[number];
 
 /** The delivery dates of some lots, earliest first, and whether one has passed unsent. */
@@ -89,45 +82,46 @@ export const orders = dataset(
     );
     const lotsOf = groupBy(lots, (lot) => lot.poId);
     const invoicesOf = groupBy(invoices, (invoice) => invoice.poId);
-    const challansOf = counts(challans, (challan) => challan.poId);
+    const challansOf = groupBy(challans, (challan) => challan.poId);
     const receipts = new Map(receiptLines.map((line) => [line.srvId, line]));
-    const receiptsOf = counts([...receipts.values()], (line) => line.poId);
-    const firstReceipts = new Map<string | null, IsoDate>();
-    for (const { poId, srvDate } of receipts.values()) {
-      const first = firstReceipts.get(poId);
-      if (first === undefined || srvDate < first) firstReceipts.set(poId, srvDate);
-    }
-    const daysTo = (first: IsoDate | null, row: { poDate: IsoDate | null }) =>
-      first === null || row.poDate === null ? null : leadTimeDays(row.poDate, first);
-    return rows.map((row) => ({
-      opens: { kind: "order", id: row.poId },
-      orderId: row.poId,
-      values: {
-        ...ofOrder(row),
-        buyer: row.buyerName,
-        status: row.status,
-        order_type: row.orderType,
-        enquiry: row.enquiry,
-        quotation: row.quotation,
-        remarks: row.remarks,
-        items: itemsOf(row.poId).length,
-        ordered: row.ordQty,
-        sent: row.dspQty,
-        received: row.rcdQty,
-        rejected: row.rejQty,
-        left_to_send: row.balanceQty,
-        order_value: row.poValue,
-        net_order_value: row.netPoValue,
-        left_to_send_value: sumMoney(itemsOf(row.poId).map((item) => qtyValue(item.balanceQty, item.rate))),
-        billed: sumMoney(invoicesOf(row.poId).map((invoice) => invoice.total)),
-        challans: challansOf(row.poId),
-        invoices: invoicesOf(row.poId).length,
-        receipts: receiptsOf(row.poId),
-        first_receipt: firstReceipts.get(row.poId) ?? null,
-        days_to_first_receipt: daysTo(firstReceipts.get(row.poId) ?? null, row),
-        ...schedule(lotsOf(row.poId), today),
-      },
-    }));
+    const receiptsOf = groupBy([...receipts.values()], (line) => line.poId);
+    const firstReceipt = (poId: string): IsoDate | null =>
+      receiptsOf(poId).reduce<IsoDate | null>(
+        (first, { srvDate }) => (first === null || srvDate < first ? srvDate : first),
+        null,
+      );
+    return rows.map((row) => {
+      const first = firstReceipt(row.poId);
+      return {
+        opens: { kind: "order", id: row.poId },
+        orderId: row.poId,
+        values: {
+          ...ofOrder(row),
+          buyer: row.buyerName,
+          status: row.status,
+          order_type: row.orderType,
+          enquiry: row.enquiry,
+          quotation: row.quotation,
+          remarks: row.remarks,
+          items: itemsOf(row.poId).length,
+          ordered: row.ordQty,
+          sent: row.dspQty,
+          received: row.rcdQty,
+          rejected: row.rejQty,
+          left_to_send: row.balanceQty,
+          order_value: row.poValue,
+          net_order_value: row.netPoValue,
+          left_to_send_value: sumMoney(itemsOf(row.poId).map((item) => qtyValue(item.balanceQty, item.rate))),
+          billed: sumMoney(invoicesOf(row.poId).map((invoice) => invoice.total)),
+          challans: challansOf(row.poId).length,
+          invoices: invoicesOf(row.poId).length,
+          receipts: receiptsOf(row.poId).length,
+          first_receipt: first,
+          days_to_first_receipt: first === null || row.poDate === null ? null : leadTimeDays(row.poDate, first),
+          ...schedule(lotsOf(row.poId), today),
+        },
+      };
+    });
   },
 );
 

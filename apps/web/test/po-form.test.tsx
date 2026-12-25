@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import type { IsoDate, Qty } from "@senstosales/domain";
 import { routes } from "@senstosales/schemas";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   emptyForm,
@@ -15,11 +15,6 @@ import {
 } from "../src/components/modules/po/po-form.ts";
 import { renderApp, stubApi } from "./screens.tsx";
 import { detail, item, ITEM_B, po, PO_ID } from "./po-fixtures.ts";
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
 
 const DATE = "2025-03-01" as IsoDate;
 const filled = (over: Partial<ReturnType<typeof newItem>> = {}) => ({

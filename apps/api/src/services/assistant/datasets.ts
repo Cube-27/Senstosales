@@ -24,9 +24,6 @@ import {
 import { lots, orderItems, orders } from "./order-datasets.ts";
 import type { Field, Opens } from "./query.ts";
 
-const packets = (rows: readonly { packets: number | null }[]) =>
-  rows.reduce((sum, row) => sum + linePackets(row.packets), 0);
-
 const receiptLines = dataset(
   "One row per line of a BHEL receipt (SRV): what BHEL received, accepted and rejected. Count receipts with `count_records`: their numbers repeat every year.",
   {
@@ -146,7 +143,7 @@ const challans = dataset(
         eway_bill: row.ewayBillNo,
         remarks: row.remarks,
         lines: linesOf(row.dcId).length,
-        packets: packets(linesOf(row.dcId)),
+        packets: linesOf(row.dcId).reduce((sum, line) => sum + linePackets(line.packets), 0),
         value: sumMoney(linesOf(row.dcId).map((line) => qtyValue(line.dspQty, line.rate))),
         invoice: row.invoiceNumber ?? row.typedInvoiceNumber,
         billed_in_app: row.invoiceNumber !== null,

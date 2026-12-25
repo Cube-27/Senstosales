@@ -4,13 +4,7 @@ import type { Download } from "@senstosales/schemas";
 import { useState } from "react";
 
 import { useToast } from "../components/common/index.ts";
-import { getPlatform } from "../platform/index.ts";
-
-/** Saves a downloaded file under the name the API gave it. */
-async function saveDownload(file: Download): Promise<"saved" | "cancelled"> {
-  const platform = await getPlatform();
-  return platform.saveFile({ name: file.fileName, data: new Blob([file.bytes.slice()]) });
-}
+import { saveDownload } from "../hooks/useDownload.ts";
 
 /**
  * A screen's downloads: `run(key, label, request)` fetches and saves one file and toasts the outcome; `busy` is the

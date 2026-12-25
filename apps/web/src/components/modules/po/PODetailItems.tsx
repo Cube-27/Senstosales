@@ -64,10 +64,10 @@ function columns(poId: string, flagsOf: (id: string) => readonly Flag[]): Column
  */
 export function PODetailItems({ detail }: { readonly detail: Detail }) {
   const flagsOf = useMemo(() => {
-    const byItem = new Map<string, Flag[]>();
-    for (const f of detail.flags) {
-      if (f.scopeType === "po_item") byItem.set(f.scopeId, [...(byItem.get(f.scopeId) ?? []), f]);
-    }
+    const byItem = Map.groupBy(
+      detail.flags.filter((f) => f.scopeType === "po_item"),
+      (f) => f.scopeId,
+    );
     return (id: string) => byItem.get(id) ?? NO_FLAGS;
   }, [detail.flags]);
   const { id: poId, ordQty, dspQty, balanceQty, rcdQty, rejQty } = detail.po;

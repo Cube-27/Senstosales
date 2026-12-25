@@ -1,14 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vite-plus/test";
 
 import { type Call, fail, renderApp, stubApi } from "./screens.tsx";
 import { dc, DC_ID, dcDetail, ITEM_A, ITEM_B, PO_ID, PO_REF, poDetail } from "./doc-fixtures.ts";
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
 
 const DEFAULTS = {
   ourRef: "REF-1",

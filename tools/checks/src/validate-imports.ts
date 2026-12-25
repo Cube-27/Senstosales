@@ -11,7 +11,7 @@ import { type Finding, lineAt, runCheck, type Source, WEB_SRC } from "./design.t
 const COMMON = `${WEB_SRC}/components/common`;
 const UI = `${WEB_SRC}/components/ui`;
 const REGISTRY = `${COMMON}/index.ts`;
-const IMPORT = /\bfrom\s*["']([^"']+)["']|\bimport\s*\(?\s*["']([^"']+)["']/g;
+const IMPORT = /\bfrom\s*["']([^"']+)["']|\bimport\s*(?:\(\s*)?["']([^"']+)["']/g;
 
 const inside = (path: string, dir: string): boolean => path.startsWith(`${dir}/`);
 
@@ -22,9 +22,10 @@ export function registryNames(registry: string): Set<string> {
     for (const item of (list ?? "").split(",")) {
       const name = item
         .trim()
-        .split(/\s+as\s+/)
+        .replace(/^type\s/, "")
+        .split(/\sas\s/)
         .at(-1)
-        ?.replace(/^type\s+/, "");
+        ?.trim();
       if (name) names.add(name);
     }
   }
@@ -46,7 +47,7 @@ export function checkImports(source: Source, registry: Set<string>): Finding[] {
     else if (inside(target, UI) && !inside(source.path, UI)) at(m.index, "primitive-outside-registry", spec);
   }
   if (inside(source.path, UI)) return findings;
-  for (const m of source.text.matchAll(/^\s*(?:export\s+)?(?:function|const|class)\s+(\w+)/gm)) {
+  for (const m of source.text.matchAll(/^[ \t]*(?:export[ \t]+)?(?:function|const|class)[ \t]+(\w+)/gm)) {
     if (registry.has(m[1] ?? "")) at(m.index, "local-copy", m[1] ?? "");
   }
   return findings;

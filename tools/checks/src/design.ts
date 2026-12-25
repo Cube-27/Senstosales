@@ -48,8 +48,8 @@ export function blockTokens(css: string, selector: string): Map<string, string> 
   if (start === -1) return new Map();
   const tokens = new Map<string, string>();
   for (const line of lines.slice(start + 1, lines.indexOf("}", start))) {
-    const m = /^\s*(--[\w-]+)\s*:\s*(.+);\s*$/.exec(line);
-    if (m?.[1] && m[2]) tokens.set(m[1], m[2]);
+    const m = /^(--[\w-]+)\s*:([^;]+);$/.exec(line.trim());
+    if (m?.[1] && m[2]) tokens.set(m[1], m[2].trim());
   }
   return tokens;
 }
@@ -64,13 +64,13 @@ export function colourTokens(css: string, selector: string): Map<string, string>
  * classes it writes out itself (`.role-page-title`, `.text-accent`, `.hover\:text-accent-hover`).
  */
 export function designTokens(css: string): { properties: Set<string>; colours: Set<string>; classes: Set<string> } {
-  const properties = new Set(Array.from(css.matchAll(/^\s*(--[\w-]+)\s*:/gm), (m) => m[1] ?? ""));
+  const properties = new Set(Array.from(css.matchAll(/^[ \t]*(--[\w-]+)[ \t]*:/gm), (m) => m[1] ?? ""));
   const colours = new Set(
     [...blockTokens(css, "@theme").keys()].filter((n) => n.startsWith("--color-")).map((n) => n.slice(8)),
   );
   // `.hover\:text-accent-hover:hover` defines the class `hover:text-accent-hover`.
   const classes = new Set(
-    Array.from(css.matchAll(/^\s*\.((?:[\w-]|\\:)+)/gm), (m) => (m[1] ?? "").replaceAll(String.raw`\:`, ":")),
+    Array.from(css.matchAll(/^[ \t]*\.((?:[\w-]|\\:)+)/gm), (m) => (m[1] ?? "").replaceAll(String.raw`\:`, ":")),
   );
   return { properties, colours, classes };
 }

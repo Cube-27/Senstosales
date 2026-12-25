@@ -20,9 +20,9 @@ export function LoginScreen() {
         <p className="mt-1 mb-6 role-page-subtitle">Type your password to start.</p>
 
         {restored && (
-          <p role="status" className="mb-4 rounded-md bg-success/10 p-3 text-success role-body-text">
+          <output className="block mb-4 rounded-md bg-success/10 p-3 text-success role-body-text">
             Your password is now <strong>{FIRST_PASSWORD}</strong>. Type it below to log in.
-          </p>
+          </output>
         )}
 
         <LoginForm />

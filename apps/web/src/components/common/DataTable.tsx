@@ -237,10 +237,10 @@ function BodyState({ state, error, emptyText, colSpan, visibleRows }: Readonly<B
   let content = <span className="role-empty-text">{emptyText}</span>;
   if (state === "loading") {
     content = (
-      <span role="status" className="inline-flex items-center gap-2 role-empty-text">
+      <output className="inline-flex items-center gap-2 role-empty-text">
         <Loading className="size-4 animate-spin" aria-hidden />
         Loading...
-      </span>
+      </output>
     );
   } else if (state === "error") {
     content = (

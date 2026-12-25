@@ -136,8 +136,7 @@ function SRVView({ detail, po }: { readonly detail: Detail; readonly po: RouteOu
       shown: srvLineShown(item),
       poItem: (item.poItemId !== null && poItems.get(item.poItemId)) || null,
     }));
-    const byItem = new Map<string, Flag[]>();
-    for (const flag of flags) byItem.set(flag.scopeId, [...(byItem.get(flag.scopeId) ?? []), flag]);
+    const byItem = Map.groupBy(flags, (flag) => flag.scopeId);
     return {
       rows: lines,
       totals: srvTotals(lines),

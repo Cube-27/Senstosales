@@ -2,6 +2,10 @@
 export const titleCase = (code: string): string =>
   code.replaceAll(/[._]/g, " ").replaceAll(/\b\w/g, (c) => c.toUpperCase());
 
+/** An object of `keys`, each read by `get`: a form's text fields, without a line for each. */
+export const byKey = <K extends string, V>(keys: readonly K[], get: (key: K) => V) =>
+  Object.fromEntries(keys.map((key) => [key, get(key)])) as Record<K, V>;
+
 /** A typed text field as stored: trimmed, and `null` when blank. */
 export const blankToNull = (s: string): string | null => (s.trim() === "" ? null : s.trim());
 

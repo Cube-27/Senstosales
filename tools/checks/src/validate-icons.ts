@@ -5,7 +5,7 @@
 import { type Finding, lineAt, runCheck, type Source, WEB_SRC } from "./design.ts";
 
 const ICONS = `${WEB_SRC}/lib/icons.ts`;
-const LUCIDE = /\b(?:from|import)\s*\(?\s*["']lucide-react(?:\/[^"']*)?["']/g;
+const LUCIDE = /\b(?:from|import)\s*(?:\(\s*)?["']lucide-react(?:\/[^"']*)?["']/g;
 
 export function checkIcons(source: Source): Finding[] {
   if (source.path === ICONS) return [];

@@ -14,10 +14,10 @@ export function QueryState({ error }: QueryStateProps) {
           {error.message}
         </p>
       ) : (
-        <span role="status" className="inline-flex items-center gap-2 role-empty-text">
+        <output className="inline-flex items-center gap-2 role-empty-text">
           <Loading className="size-4 animate-spin" aria-hidden />
           Loading...
-        </span>
+        </output>
       )}
     </div>
   );

@@ -2,7 +2,6 @@
 // written through Storage under `exports/<ulid>.xlsx` and returned with the legacy file name. A download is not a
 // write batch, so it adds no audit row (SPEC-12 §9). The builders load on the first download (D-0335).
 import type * as documents from "@senstosales/documents";
-import type { DcDocument, InvoiceDocument } from "@senstosales/documents";
 import type { Download } from "@senstosales/schemas";
 
 import { dcNotFound, invoiceNotFound } from "../errors.ts";
@@ -21,7 +20,7 @@ interface DocumentsDeps extends Pick<ServiceDeps, "db" | "storage"> {
 }
 
 export function documentsService({ db, storage, profile }: DocumentsDeps) {
-  async function dcDocument(id: string, { documentSupplier }: Writers): Promise<DcDocument> {
+  async function dcDocument(id: string, { documentSupplier }: Writers): Promise<documents.DcDocument> {
     const [row, items, supplier] = await Promise.all([dcForDocument(db, id), itemsOfDc(db, id), profile()]);
     if (row === undefined) throw dcNotFound();
     return {
@@ -33,7 +32,7 @@ export function documentsService({ db, storage, profile }: DocumentsDeps) {
     };
   }
 
-  async function invoiceDocument(id: string, { documentSupplier }: Writers): Promise<InvoiceDocument> {
+  async function invoiceDocument(id: string, { documentSupplier }: Writers): Promise<documents.InvoiceDocument> {
     const [row, items, supplier] = await Promise.all([invoiceForDocument(db, id), itemsOfInvoice(db, id), profile()]);
     if (row === undefined) throw invoiceNotFound();
     return { supplier: documentSupplier(supplier, row.invoice), invoice: row.invoice, po: row.po, dc: row.dc, items };

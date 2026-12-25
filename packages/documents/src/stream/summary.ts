@@ -32,7 +32,7 @@ function put(cell: ExcelJS.Cell, value: string | number, style: Style) {
 
 /** `text` with each `<name>` replaced by that heading text. */
 const filled = (text: string, heading: SummaryHeading) =>
-  text.replaceAll(/<([^>]+)>/g, (_, name: string) => heading[name] ?? "");
+  text.replaceAll(/<([^<>]+)>/g, (_, name: string) => heading[name] ?? "");
 
 function writeHeading(ws: ExcelJS.Worksheet, heading: SummaryHeading) {
   for (const { cell, text, style, ...rest } of SUMMARY.heading) {
