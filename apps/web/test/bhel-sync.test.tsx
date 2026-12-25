@@ -53,6 +53,10 @@ describe("BHEL sync screen (SPEC-19 PR 5)", () => {
     await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("Username").value).toBe("portal-user"));
     expect(screen.getByLabelText<HTMLInputElement>("Password").value).toBe("");
     expect(screen.getByLabelText<HTMLInputElement>("Password").placeholder).toBe("Saved");
+    expect(screen.getByLabelText("Password").getAttribute("aria-describedby")).toBe("bhel-login-note");
+    expect(document.getElementById("bhel-login-note")?.textContent).toBe(
+      "Password saved. Leave this empty to keep it.",
+    );
     expect(screen.getByRole("link", { name: "Change in Settings" }).getAttribute("href")).toBe("/settings");
     expect(screen.getByRole("button", { name: "Start" }).hasAttribute("disabled")).toBe(true);
     await userEvent.click(screen.getByRole("button", { name: "Login to BHEL" }));
@@ -83,6 +87,36 @@ describe("BHEL sync screen (SPEC-19 PR 5)", () => {
     expect(sent[0]?.body).toEqual({ username: "portal-user", password: "portal-secret" });
     // The typed password does not stay on the page (INV-81).
     expect(screen.getByLabelText<HTMLInputElement>("Password").value).toBe("");
+  });
+
+  it("waits for the stored login before a login can start", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    stubApi(syncApi({ "GET /api/settings/bhel-login": () => new Promise((resolve) => (answer = resolve)) }));
+    renderApp("/po/ingest-bhel");
+    const login = await screen.findByRole("button", { name: "Login to BHEL" });
+    expect(login.hasAttribute("disabled")).toBe(true);
+    answer({ username: "portal-user", passwordSaved: true });
+    await waitFor(() => expect(login.hasAttribute("disabled")).toBe(false));
+  });
+
+  it("offers to read the stored login again when that failed, and starts no login without one", async () => {
+    let reads = 0;
+    const calls = stubApi(
+      syncApi({
+        "GET /api/settings/bhel-login": () =>
+          ++reads === 1
+            ? reply(500, { code: "internal", message: "Something went wrong." })
+            : { username: "portal-user", passwordSaved: true },
+      }),
+    );
+    renderApp("/po/ingest-bhel");
+    expect(await screen.findByText("The saved BHEL login could not be read.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Login to BHEL" }));
+    expect(await screen.findByText("Enter the BHEL username.")).toBeTruthy();
+    expect(calls.some((c) => c.route === "POST /api/bhel/session")).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("Username").value).toBe("portal-user"));
+    expect(screen.queryByText("The saved BHEL login could not be read.")).toBeNull();
   });
 
   it("a refused save says why, keeps what was typed and starts no login", async () => {

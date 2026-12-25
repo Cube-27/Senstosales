@@ -8,7 +8,14 @@ import { type FormEvent, useState } from "react";
 import { serverErrors } from "../../../lib/form-errors.ts";
 import { CheckCircle, Lock, Shield } from "../../../lib/icons.ts";
 import { Button, Input, Label } from "../../common/index.ts";
-import { bhelLoginBody, bhelLoginQuery, passwordStatus, useStoredBhelLogin } from "../settings/bhel-login.ts";
+import {
+  bhelLoginBody,
+  bhelLoginQuery,
+  LOGIN_UNREAD,
+  PASSWORD_KEPT,
+  passwordStatus,
+  useStoredBhelLogin,
+} from "../settings/bhel-login.ts";
 import { CARD, SectionTitle } from "./SyncCards.tsx";
 
 export interface AuthCardProps {
@@ -28,7 +35,7 @@ interface Draft {
 const UNTOUCHED: Draft = { username: null, password: "" };
 
 export function AuthCard({ authenticated, connecting, running, onLogin, onLogout }: Readonly<AuthCardProps>) {
-  const { data: stored } = useQuery(bhelLoginQuery);
+  const { data: stored, isPending, isError, refetch } = useQuery(bhelLoginQuery);
   const { save } = useStoredBhelLogin();
   const [draft, setDraft] = useState(UNTOUCHED);
   const [error, setError] = useState<string | null>(null);
@@ -38,9 +45,9 @@ export function AuthCard({ authenticated, connecting, running, onLogin, onLogout
 
   async function logIn(event: FormEvent): Promise<void> {
     event.preventDefault();
-    if (locked) return;
+    if (locked || isPending) return;
     setError(null);
-    if (draft !== UNTOUCHED || (stored && !(stored.username && stored.passwordSaved))) {
+    if (draft !== UNTOUCHED || !(stored?.username && stored.passwordSaved)) {
       const next = bhelLoginBody({ username, password: draft.password }, stored?.passwordSaved ?? false);
       if ("error" in next) return setError(next.error);
       try {
@@ -78,6 +85,7 @@ export function AuthCard({ authenticated, connecting, running, onLogin, onLogout
             autoComplete="new-password"
             value={draft.password}
             placeholder={passwordStatus(stored)}
+            aria-describedby="bhel-login-note"
             disabled={locked}
             onChange={(e) => setDraft({ ...draft, password: e.target.value })}
           />
@@ -98,13 +106,24 @@ export function AuthCard({ authenticated, connecting, running, onLogin, onLogout
             </Button>
           </div>
         ) : (
-          <Button type="submit" size="sm" loading={busy}>
+          <Button type="submit" size="sm" loading={busy} disabled={isPending}>
             <Shield className="size-3.5" aria-hidden />
             Login to BHEL
           </Button>
         )}
       </form>
-      <p role="alert" className="mt-2 h-5 truncate role-helper-text text-error" title={error ?? undefined}>
+      <div id="bhel-login-note" className="mt-2 flex h-5 items-center gap-2 role-helper-text">
+        {stored?.passwordSaved && PASSWORD_KEPT}
+        {isError && (
+          <>
+            {LOGIN_UNREAD}
+            <Button type="button" variant="ghost" size="sm" onClick={() => void refetch()}>
+              Try again
+            </Button>
+          </>
+        )}
+      </div>
+      <p role="alert" className="mt-1 h-5 truncate role-helper-text text-error" title={error ?? undefined}>
         {error}
       </p>
     </section>

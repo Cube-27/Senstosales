@@ -21,6 +21,12 @@ export function bhelLoginBody(
   return passwordSaved ? { body: { username } } : { error: "Enter the BHEL password." };
 }
 
+/** Said beside a password box, for every reader (a placeholder goes once typing starts). */
+export const PASSWORD_KEPT = "Password saved. Leave this empty to keep it.";
+
+/** Shown when the stored login could not be read, with a button to try again. */
+export const LOGIN_UNREAD = "The saved BHEL login could not be read.";
+
 /** Whether a password is saved; blank until the answer arrives. */
 export function passwordStatus(login: BhelLogin | undefined): string {
   if (login === undefined) return "";

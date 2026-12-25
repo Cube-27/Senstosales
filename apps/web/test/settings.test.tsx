@@ -3,7 +3,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { type FakeApi, renderApp, signedIn, stubApi } from "./app.tsx";
+import { type FakeApi, renderApp, reply, signedIn, stubApi } from "./app.tsx";
 import { SUPPLIER } from "./wire-fixtures.ts";
 
 afterEach(() => {
@@ -234,6 +234,39 @@ describe("system access (SPEC-15 PR 1 and 3, INV-80, INV-81)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(await screen.findByText("Not saved")).toBeTruthy();
     expect(screen.getByText("Not set")).toBeTruthy();
+  });
+});
+
+describe("the stored BHEL login in Settings", () => {
+  it("Change waits while Clear runs, so a new form is never closed by it", async () => {
+    let cleared: (value: unknown) => void = () => undefined;
+    stubApi(settingsApi({ "DELETE /api/settings/bhel-login": () => new Promise((resolve) => (cleared = resolve)) }));
+    renderApp("/settings");
+    await userEvent.click(await screen.findByRole("button", { name: "System Defaults" }));
+    expect(await screen.findByText("portal-user")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
+    const change = screen.getByRole("button", { name: "Change" });
+    await waitFor(() => expect(change.hasAttribute("disabled")).toBe(true));
+    cleared({ username: null, passwordSaved: false });
+    expect(await screen.findByText("Not set")).toBeTruthy();
+    expect(change.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("a failed read says so and can be tried again", async () => {
+    let reads = 0;
+    stubApi(
+      settingsApi({
+        "GET /api/settings/bhel-login": () =>
+          ++reads === 1
+            ? reply(500, { code: "internal", message: "Something went wrong." })
+            : { username: "portal-user", passwordSaved: true },
+      }),
+    );
+    renderApp("/settings");
+    await userEvent.click(await screen.findByRole("button", { name: "System Defaults" }));
+    expect(await screen.findByText("The saved BHEL login could not be read.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("portal-user")).toBeTruthy();
   });
 });
 
