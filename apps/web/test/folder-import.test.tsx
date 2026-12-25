@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { type Call, renderApp, stubApi } from "./screens.tsx";
+import { FolderImport } from "../src/components/common/index.ts";
+import { ToastProvider } from "../src/components/common/Toast.tsx";
+import { renderAt } from "./render.tsx";
+import { type Call, stubApi } from "./screens.tsx";
 
 const picked = vi.hoisted(() => ({ files: [] as File[] }));
 vi.mock("../src/platform/index.ts", () => ({
@@ -52,13 +56,20 @@ const finished = (over: Record<string, unknown> = {}) =>
     ...over,
   });
 
-/** Opens the folder import where the legacy sync folder control was: the PO list's More menu. */
+/** The dialog as a screen shows it: open until it closes itself. */
 async function openImport() {
-  const { queryClient } = renderApp("/po");
-  fireEvent.click(await screen.findByRole("button", { name: "More" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Import Folders" }));
-  await screen.findByRole("dialog", { name: "Import Folders" });
-  return queryClient;
+  const onImported = vi.fn();
+  function Host() {
+    const [open, setOpen] = useState(true);
+    return <FolderImport open={open} onClose={() => setOpen(false)} onImported={onImported} />;
+  }
+  renderAt(
+    <ToastProvider>
+      <Host />
+    </ToastProvider>,
+  );
+  await screen.findByRole("dialog", { name: "Add files from folders" });
+  return onImported;
 }
 
 /** The job polls: each `jobs.detail` call answers with the next state, the last one repeated. */
@@ -71,8 +82,6 @@ function jobApi(states: Record<string, unknown[]>, extra: Parameters<typeof stub
     return { job: list[Math.min(n, list.length - 1)], events: [] };
   };
   return stubApi({
-    "GET /api/po": () => ({ items: [], total: 0 }),
-    "GET /api/po/stats": () => ({ count: 0, poValue: "0", dspQty: "0", rejQty: "0" }),
     "POST /api/jobs/staging": () => ({ stagingId: STAGING, count: 2 }),
     "POST /api/jobs": (call) =>
       (call.body as { type: string }).type === "po.import-folder" ? job() : job({ id: JOB_SRV }),
@@ -82,64 +91,66 @@ function jobApi(states: Record<string, unknown[]>, extra: Parameters<typeof stub
   });
 }
 
+const RESULT = "1 file added, 1 already had a newer copy, 1 could not be read";
+
 describe("FolderImport and JobProgress (SPEC-16 PR 5)", () => {
-  it("stages the folder's HTML pages, starts the PO import and shows its progress", async () => {
+  it("stages the folder's HTML pages, starts adding the orders and shows the progress", async () => {
     picked.files = [page("po-1.html"), page("po-2.HTM"), page("notes.txt")];
     const calls = jobApi({ [JOB_PO]: [job()] });
     await openImport();
-    const po = within(screen.getByRole("region", { name: "PO folder" }));
-    fireEvent.click(po.getByRole("button", { name: "Choose PO folder" }));
-    expect(await po.findByText("Current: po-2.html")).toBeTruthy();
+    const po = within(screen.getByRole("region", { name: "Orders folder" }));
+    fireEvent.click(po.getByRole("button", { name: "Choose orders folder" }));
+    expect(await po.findByText("Now: po-2.html")).toBeTruthy();
+    expect(po.getByText("1 of 3")).toBeTruthy();
     expect(po.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("33");
     const staged = calls.find((c) => c.path === "/api/jobs/staging")?.body as { kind: string; files: unknown[] };
     expect([staged.kind, staged.files.length]).toEqual(["po", 2]);
     expect(calls.find((c) => c.path === "/api/jobs")?.body).toEqual({ type: "po.import-folder", stagingId: STAGING });
-    // SRVs wait while the PO import runs.
-    expect(screen.getByRole("button", { name: "Choose SRV folder" }).hasAttribute("disabled")).toBe(true);
+    // Receipts wait while the orders are added.
+    expect(screen.getByRole("button", { name: "Choose store receipts folder" }).hasAttribute("disabled")).toBe(true);
   });
 
-  it("polls every 2 s and, when the job ends, shows skipped and failed files with reasons and flags by type", async () => {
+  it("polls every 2 s and, when the job ends, says what came in, what did not with reasons, and mismatches", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     picked.files = [page("po-1.html")];
     const calls = jobApi({
       [JOB_PO]: [job(), finished()],
       [JOB_SRV]: [finished({ id: JOB_SRV, type: "srv.import-folder" })],
     });
-    const queryClient = await openImport();
-    const refreshed = vi.spyOn(queryClient, "invalidateQueries");
-    fireEvent.click(screen.getByRole("button", { name: "Choose PO folder" }));
-    await screen.findByText("Current: po-2.html");
+    const onImported = await openImport();
+    fireEvent.click(screen.getByRole("button", { name: "Choose orders folder" }));
+    await screen.findByText("Now: po-2.html");
     const polls = () => calls.filter((c) => c.path === `/api/jobs/${JOB_PO}`).length;
     expect(polls()).toBe(1);
     await act(() => vi.advanceTimersByTimeAsync(2000));
-    expect(await screen.findByText("Import Complete")).toBeTruthy();
+    expect(await screen.findByText(RESULT)).toBeTruthy();
     expect(polls()).toBe(2);
-    const issues = within(screen.getByRole("list", { name: "Files not imported" }));
+    const issues = within(screen.getByRole("list", { name: "Not added" }));
     expect(issues.getByText("po-1.html").nextElementSibling?.textContent).toBe("An equal or newer copy is stored");
     expect(issues.getByText("po-3.html").nextElementSibling?.textContent).toBe("Not a BHEL PO page");
-    expect(screen.getByText("Flags raised: QTY MISMATCH 2")).toBeTruthy();
+    expect(screen.getByText("Mismatches to check: qty mismatch 2")).toBeTruthy();
     // Nothing behind the dialog refreshes while it is open.
-    expect(refreshed).not.toHaveBeenCalled();
+    expect(onImported).not.toHaveBeenCalled();
     // An ended job is not polled again.
     await act(() => vi.advanceTimersByTimeAsync(6000));
     expect(polls()).toBe(2);
-    // Then the SRV folder.
+    // Then the receipts folder.
     picked.files = [page("srv-1.html")];
-    fireEvent.click(screen.getByRole("button", { name: "Choose SRV folder" }));
+    fireEvent.click(screen.getByRole("button", { name: "Choose store receipts folder" }));
     await waitFor(() =>
       expect(calls.filter((c) => c.path === "/api/jobs").map((c) => (c.body as { type: string }).type)).toEqual([
         "po.import-folder",
         "srv.import-folder",
       ]),
     );
-    await waitFor(() => expect(screen.getAllByText("Import Complete")).toHaveLength(2));
-    // Closing the dialog refreshes the lists behind with what the imports stored.
+    await waitFor(() => expect(screen.getAllByText(RESULT)).toHaveLength(2));
+    // Closing the dialog tells the screen behind to refresh with what came in.
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Import Folders" })).toBeNull());
-    expect(refreshed).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(onImported).toHaveBeenCalledOnce();
   });
 
-  it("cancels a running job", async () => {
+  it("stops a running job", async () => {
     picked.files = [page("po-1.html")];
     let cancelled = false;
     const calls = jobApi(
@@ -153,9 +164,9 @@ describe("FolderImport and JobProgress (SPEC-16 PR 5)", () => {
       },
     );
     await openImport();
-    fireEvent.click(screen.getByRole("button", { name: "Choose PO folder" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
-    expect(await screen.findByText("Cancelling...")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Choose orders folder" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
+    expect(await screen.findByText("Stopping...")).toBeTruthy();
     expect(calls.some((c) => c.method === "POST" && c.path === `/api/jobs/${JOB_PO}/cancel`)).toBe(true);
   });
 
@@ -163,8 +174,10 @@ describe("FolderImport and JobProgress (SPEC-16 PR 5)", () => {
     picked.files = [page("notes.txt")];
     const calls = jobApi({});
     await openImport();
-    fireEvent.click(screen.getByRole("button", { name: "Choose PO folder" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("No HTML files found in this folder.");
+    fireEvent.click(screen.getByRole("button", { name: "Choose orders folder" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "This folder has no saved BHEL pages (.html files). Choose another folder.",
+    );
     expect(calls.filter((c) => c.path.startsWith("/api/jobs"))).toEqual([]);
   });
 });

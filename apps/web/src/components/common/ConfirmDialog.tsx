@@ -21,12 +21,12 @@ export interface ConfirmDialogProps {
 }
 
 const TONE = {
-  danger: { icon: "border-error/20 bg-error/10 text-error", button: "destructive" },
-  warning: { icon: "border-warning/20 bg-warning/10 text-warning", button: "default" },
-  info: { icon: "border-primary/20 bg-primary/10 text-accent", button: "default" },
+  danger: { icon: "text-error", button: "destructive" },
+  warning: { icon: "text-warning", button: "default" },
+  info: { icon: "text-accent", button: "default" },
 } as const;
 
-/** The legacy action confirmation modal: an icon, the title, an optional warning or message, Cancel and Confirm. */
+/** Asks before something is deleted or cannot be undone: the question, what will happen, Cancel and the action. */
 export function ConfirmDialog({
   open,
   onClose,
@@ -35,7 +35,7 @@ export function ConfirmDialog({
   subtitle,
   warningText,
   message,
-  confirmLabel = "Confirm",
+  confirmLabel = "Yes, go on",
   cancelLabel = "Cancel",
   variant = "warning",
   loading = false,
@@ -43,23 +43,21 @@ export function ConfirmDialog({
   const tone = TONE[variant];
   return (
     <Dialog open={open} onOpenChange={(next) => !next && !loading && onClose()}>
-      <DialogContent className="max-w-[var(--modal-width-sm)] gap-0 p-0" showCloseButton={false}>
-        <DialogHeader className="items-center pt-6 pb-2 text-center">
-          <div className={cn("mb-3 flex size-12 items-center justify-center rounded-xl border", tone.icon)}>
-            <AlertTriangle className="size-6" aria-hidden />
-          </div>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription className={subtitle ? undefined : "sr-only"}>
-            {subtitle ?? `Confirmation dialog for ${title}`}
-          </DialogDescription>
+      <DialogContent className="sm:max-w-md" showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle className="items-start">
+            <AlertTriangle className={cn("mt-0.5 size-5 shrink-0", tone.icon)} aria-hidden />
+            {title}
+          </DialogTitle>
+          <DialogDescription className={subtitle ? undefined : "sr-only"}>{subtitle ?? title}</DialogDescription>
         </DialogHeader>
-        {warningText && <p className="px-6 py-3 text-center role-body-text">{warningText}</p>}
-        {message && <div className="px-6 py-3 text-center">{message}</div>}
-        <DialogFooter className="flex-row gap-2 px-6 pt-3 pb-6">
-          <Button variant="outline" size="sm" className="flex-1" onClick={onClose} disabled={loading}>
+        {warningText && <p className="role-body-text break-words">{warningText}</p>}
+        {message && <div>{message}</div>}
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={loading}>
             {cancelLabel}
           </Button>
-          <Button variant={tone.button} size="sm" className="flex-1" onClick={onConfirm} loading={loading}>
+          <Button variant={tone.button} onClick={onConfirm} loading={loading}>
             {loading ? "Wait..." : confirmLabel}
           </Button>
         </DialogFooter>

@@ -152,7 +152,7 @@ describe("Toast", () => {
       </ToastProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "raise" }));
-    fireEvent.click(screen.getByRole("button", { name: "Close notification" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close message" }));
     expect(screen.queryByRole("status")).toBeNull();
   });
 });

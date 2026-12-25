@@ -28,9 +28,10 @@ export interface GlobalSearchDialogProps {
   onKeyDown?(event: KeyboardEvent): void;
 }
 
-const TOGGLE = "ml-1 flex size-9 shrink-0 items-center justify-center rounded-md transition-colors";
-const toggleState = (on: boolean): string =>
-  on ? "bg-primary/10 text-accent" : "text-tertiary hover:bg-surface-sunken hover:text-foreground";
+const TOGGLE =
+  "ml-1 flex h-9 shrink-0 items-center gap-1.5 rounded-sm px-3 role-body-text-sm transition-colors [&_svg]:size-4";
+const toggleState = (on: boolean): string => (on ? "bg-primary/10 text-accent" : "hover:bg-surface-sunken");
+const KEY = "mr-1 rounded-xs border border-border bg-surface px-1.5";
 
 export function GlobalSearchDialog(props: Readonly<GlobalSearchDialogProps>) {
   const { open, onOpenChange, query, onQueryChange, loading, filtersPressed, savedPressed } = props;
@@ -42,9 +43,9 @@ export function GlobalSearchDialog(props: Readonly<GlobalSearchDialogProps>) {
           onKeyDown={props.onKeyDown}
           className="fixed top-[5%] left-1/2 z-50 flex max-h-[90vh] w-full max-w-4xl -translate-x-1/2 flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-2xl outline-none"
         >
-          <Dialog.Title className="sr-only">Quick Search</Dialog.Title>
+          <Dialog.Title className="sr-only">Search</Dialog.Title>
           <Dialog.Description className="sr-only">
-            Search across purchase orders, delivery challans, invoices, and SRVs with filters
+            Find an order, a challan, an invoice or a store receipt
           </Dialog.Description>
 
           <div className="flex items-center border-b border-border px-4 py-3">
@@ -53,9 +54,9 @@ export function GlobalSearchDialog(props: Readonly<GlobalSearchDialogProps>) {
             <input
               value={query}
               onChange={(e) => onQueryChange(e.target.value)}
-              placeholder="Search POs, Challans, Invoices or SRVs..."
-              aria-label="Search POs, Challans, Invoices or SRVs"
-              className="h-8 flex-1 bg-transparent role-body-text outline-none placeholder:text-placeholder"
+              placeholder="Type an order, challan, invoice or receipt number"
+              aria-label="What to find"
+              className="h-9 min-w-0 flex-1 bg-transparent role-body-text outline-none placeholder:text-placeholder"
             />
             <Loading
               aria-hidden={!loading}
@@ -65,30 +66,25 @@ export function GlobalSearchDialog(props: Readonly<GlobalSearchDialogProps>) {
             <button
               type="button"
               onClick={props.onToggleFilters}
-              title="Toggle filters"
-              aria-label="Toggle filters"
               aria-pressed={filtersPressed}
               className={cn(TOGGLE, toggleState(filtersPressed))}
             >
-              <Filter className="size-4" />
+              <Filter aria-hidden />
+              Filters
             </button>
             <button
               type="button"
               onClick={props.onToggleSaved}
-              title="Saved searches"
-              aria-label="Saved searches"
               aria-pressed={savedPressed}
               className={cn(TOGGLE, toggleState(savedPressed))}
             >
-              <Bookmark className="size-4" />
+              <Bookmark aria-hidden />
+              Saved filters
             </button>
-            <kbd className="ml-2 hidden h-6 items-center rounded border border-border bg-surface-sunken px-2 role-helper-text sm:inline-flex">
-              ESC
-            </kbd>
           </div>
 
           <div className="relative flex h-[min(60vh,480px)] overflow-hidden">
-            <div className="w-2/5 overflow-y-auto border-r border-border bg-surface-sunken/30">{props.results}</div>
+            <div className="w-2/5 overflow-y-auto border-r border-border">{props.results}</div>
             <div className="flex-1 overflow-y-auto bg-surface">{props.preview}</div>
             {props.panel && (
               <div className="absolute inset-x-0 top-0 z-10 max-h-full overflow-y-auto border-b border-border bg-surface shadow-lg">
@@ -97,16 +93,16 @@ export function GlobalSearchDialog(props: Readonly<GlobalSearchDialogProps>) {
             )}
           </div>
 
-          <div className="flex justify-between border-t border-border bg-surface-sunken/30 px-4 py-2 role-helper-text">
-            <div className="flex items-center gap-4">
-              <span>
-                <kbd className="mr-1 rounded border border-border bg-surface px-1.5">↑↓</kbd> Navigate
-              </span>
-              <span>
-                <kbd className="mr-1 rounded border border-border bg-surface px-1.5">↵</kbd> Select
-              </span>
-            </div>
-            <span>SenstoSearch</span>
+          <div className="flex items-center gap-4 border-t border-border px-4 py-2 role-helper-text">
+            <span>
+              <kbd className={KEY}>↑ ↓</kbd> Choose
+            </span>
+            <span>
+              <kbd className={KEY}>Enter</kbd> Open
+            </span>
+            <span>
+              <kbd className={KEY}>Esc</kbd> Close
+            </span>
           </div>
 
           {props.overlay && (

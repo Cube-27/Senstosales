@@ -43,34 +43,36 @@ export function OnboardingScreen() {
 
   return (
     <div data-auth-screen="true" className="flex min-h-screen justify-center px-4 pt-[8vh] pb-10">
-      <div className="h-fit w-full max-w-4xl rounded-xl border border-border bg-surface p-8 shadow-sm">
+      <div className="h-fit w-full max-w-4xl rounded-md border border-border bg-surface p-8">
         <div className="mb-6">
-          <h1 className="role-page-title">Welcome</h1>
-          <p className="role-page-subtitle">
-            Enter your company details and GST rates to get started. You can change them later in Settings.
+          <h1 className="role-page-title">Welcome to SenstoSales</h1>
+          <p className="mt-1 role-page-subtitle">
+            Fill in your company once. You can leave a field empty and add it later in Settings.
           </p>
         </div>
         <FormProvider {...form}>
           <form onSubmit={(e) => void submit(e)} noValidate>
-            <section aria-labelledby="onboarding-profile" className="rounded-lg border border-border/70 p-4">
-              <h2 id="onboarding-profile" className="mb-3 role-section-title">
-                Supplier Profile
+            <section aria-labelledby="onboarding-profile">
+              <h2 id="onboarding-profile" className="role-section-title">
+                Your company
               </h2>
+              <p className="mb-4 role-helper-text">Printed on every challan and invoice.</p>
               <SupplierProfileFields />
             </section>
-            <section aria-labelledby="onboarding-rates" className="mt-4 rounded-lg border border-border/70 p-4">
-              <h2 id="onboarding-rates" className="mb-3 role-section-title">
-                GST Rates
+            <section aria-labelledby="onboarding-rates" className="mt-4 border-t border-border pt-4">
+              <h2 id="onboarding-rates" className="role-section-title">
+                GST rates
               </h2>
-              <div className="grid max-w-md grid-cols-2 gap-2">
+              <p className="mb-4 role-helper-text">Used on every new invoice.</p>
+              <div className="grid max-w-xs grid-cols-2 gap-4">
                 <RateField name="rates.cgstPct" label="CGST %" />
                 <RateField name="rates.sgstPct" label="SGST %" />
               </div>
             </section>
             <div className="mt-4 flex items-center justify-end gap-3">
-              <FormRootError className="flex-1 truncate" />
+              <FormRootError className="flex-1" />
               <Button type="submit" loading={form.formState.isSubmitting}>
-                Save and Continue
+                Save and go on
               </Button>
             </div>
           </form>

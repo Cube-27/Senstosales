@@ -27,6 +27,17 @@ export function passwordStatus(login: BhelLogin | undefined): string {
   return login.passwordSaved ? "Saved" : "Not saved";
 }
 
+/** The help under the password field: whether one is saved, and what leaving it empty does. */
+export function passwordHelp(login: BhelLogin | undefined): string {
+  if (login === undefined) return "";
+  return login.passwordSaved
+    ? "Password saved. Leave this empty to keep it."
+    : "No password saved yet. You type it only once.";
+}
+
+/** Shown, with Try again, when the stored login could not be read. */
+export const LOGIN_NOT_READ = "Your saved BHEL login could not be read. Try again.";
+
 /** Save or clear the stored login. */
 export function useStoredBhelLogin() {
   const queryClient = useQueryClient();

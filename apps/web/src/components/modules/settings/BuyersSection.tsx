@@ -1,6 +1,6 @@
-// Legacy Buyer Management (INV-86): the BHEL units as cards, an editor for a new or chosen buyer that saves on its
-// own Save, and delete after a confirmation. A buyer here is its unit name, GSTIN and state (ARCHITECTURE §8.2);
-// the legacy billing address and default flag have no column (EC-57).
+// The BHEL units the company sells to (INV-86): one row each, a dialog for a new or chosen buyer that saves on its own
+// button, and delete after a confirmation. A buyer here is its unit name, GSTIN and state (ARCHITECTURE §8.2); the
+// legacy billing address and default flag have no column (EC-57).
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { RouteOutput } from "@senstosales/schemas";
 import { useQuery } from "@tanstack/react-query";
@@ -8,18 +8,18 @@ import { useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { showServerErrors } from "../../../lib/form-errors.ts";
-import { Building, Check, Pencil, Plus, Trash2, Users, X } from "../../../lib/icons.ts";
-import { Button, ConfirmDialog, useToast } from "../../common/index.ts";
-import { FormRootError, TextField } from "./ProfileFields.tsx";
+import { serverErrors, showServerErrors } from "../../../lib/form-errors.ts";
+import { Plus } from "../../../lib/icons.ts";
+import { Button, ConfirmDialog, FormDialog, useToast } from "../../common/index.ts";
+import { TextField } from "./ProfileFields.tsx";
 import { buyersQuery, useDeleteBuyer, useSaveBuyer } from "./useSettings.ts";
 
 type Buyer = RouteOutput<"buyers.list">[number];
 
 /** Legacy rule: a buyer needs its name and GSTIN. */
 const zBuyerForm = z.object({
-  unitName: z.string().trim().min(1, "Name and GSTIN are required"),
-  gstin: z.string().trim().min(1, "Name and GSTIN are required"),
+  unitName: z.string().trim().min(1, "Type the buyer's name."),
+  gstin: z.string().trim().min(1, "Type the buyer's GSTIN."),
   state: z.string(),
 });
 
@@ -32,6 +32,12 @@ type Editing = {
 
 const NEW: Editing = { id: null, stateCode: null, values: { unitName: "", gstin: "", state: "" } };
 
+const editingOf = (buyer: Buyer): Editing => ({
+  id: buyer.id,
+  stateCode: buyer.stateCode,
+  values: { unitName: buyer.unitName, gstin: buyer.gstin ?? "", state: buyer.state ?? "" },
+});
+
 export function BuyersSection() {
   const { data: buyers } = useQuery(buyersQuery);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -43,55 +49,43 @@ export function BuyersSection() {
     if (!deleting) return;
     try {
       await remove.mutateAsync(deleting.id);
-      toast("Success", "Buyer deleted", "success");
-    } catch {
-      toast("Error", "Failed to delete buyer", "error");
+      toast("Buyer deleted", deleting.unitName, "success");
+    } catch (error) {
+      toast("The buyer was not deleted", serverErrors(error).message, "error");
     }
     setDeleting(null);
   };
 
   return (
-    <div>
-      <div className="mb-3 flex justify-end">
-        <Button type="button" size="sm" onClick={() => setEditing(NEW)}>
-          <Plus className="size-4" />
-          Add Buyer
-        </Button>
-      </div>
-
-      {editing && <BuyerEditor key={editing.id ?? "new"} editing={editing} onClose={() => setEditing(null)} />}
-
-      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-        {buyers && buyers.length > 0 ? (
-          buyers.map((buyer) => (
-            <BuyerCard
+    <div className="flex flex-col gap-3">
+      <Button type="button" className="self-start" onClick={() => setEditing(NEW)}>
+        <Plus aria-hidden />
+        Add buyer
+      </Button>
+      {buyers && buyers.length > 0 && (
+        <ul aria-label="Buyers" className="divide-y divide-border rounded-md border border-border">
+          {buyers.map((buyer) => (
+            <BuyerRow
               key={buyer.id}
               buyer={buyer}
-              onEdit={() =>
-                setEditing({
-                  id: buyer.id,
-                  stateCode: buyer.stateCode,
-                  values: { unitName: buyer.unitName, gstin: buyer.gstin ?? "", state: buyer.state ?? "" },
-                })
-              }
+              onEdit={() => setEditing(editingOf(buyer))}
               onDelete={() => setDeleting(buyer)}
             />
-          ))
-        ) : (
-          <div className="col-span-1 rounded-lg border border-border/70 bg-surface-sunken p-8 text-center md:col-span-2">
-            <Users className="mx-auto mb-2 size-6 text-tertiary opacity-30" />
-            <p className="role-metadata">{buyers ? "No Buyers Found" : ""}</p>
-          </div>
-        )}
-      </div>
+          ))}
+        </ul>
+      )}
+      {buyers?.length === 0 && (
+        <p className="role-empty-text">No buyers yet. Add the BHEL unit that sends you orders.</p>
+      )}
 
+      {editing && <BuyerEditor key={editing.id ?? "new"} editing={editing} onClose={() => setEditing(null)} />}
       <ConfirmDialog
         open={deleting !== null}
         onClose={() => setDeleting(null)}
         onConfirm={() => void confirmDelete()}
-        title="Delete buyer"
-        warningText="Are you sure you want to delete this buyer?"
-        confirmLabel="Delete"
+        title={`Delete ${deleting?.unitName ?? "this buyer"}?`}
+        warningText="This buyer goes away from the list. To get it back, add it again."
+        confirmLabel="Delete buyer"
         variant="danger"
         loading={remove.isPending}
       />
@@ -99,7 +93,7 @@ export function BuyersSection() {
   );
 }
 
-function BuyerCard({
+function BuyerRow({
   buyer,
   onEdit,
   onDelete,
@@ -109,35 +103,23 @@ function BuyerCard({
   readonly onDelete: () => void;
 }) {
   return (
-    <div className="rounded-lg border border-border/70 bg-surface p-3">
-      <div className="flex items-center gap-2">
-        <div className="rounded bg-primary/10 p-1.5 text-accent">
-          <Building className="size-4" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate role-table-cell">{buyer.unitName}</p>
-          <p className="truncate role-metadata">{buyer.gstin}</p>
-        </div>
-      </div>
-      <div className="mt-1 flex items-center justify-between border-t border-border pt-2">
-        <span className="truncate role-metadata">{buyer.state ?? ""}</span>
-        <div className="flex items-center gap-2">
-          <Button type="button" variant="ghost" size="icon" onClick={onEdit} aria-label="Edit buyer">
-            <Pencil className="size-4" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={onDelete}
-            aria-label="Delete buyer"
-            className="text-tertiary hover:text-error"
-          >
-            <Trash2 className="size-4" />
-          </Button>
-        </div>
-      </div>
-    </div>
+    <li className="grid min-h-12 items-center gap-x-4 gap-y-1 px-3 py-1 md:grid-cols-[minmax(0,1fr)_11rem_10rem_auto]">
+      <span className="truncate role-table-cell" title={buyer.unitName}>
+        {buyer.unitName}
+      </span>
+      <span className="role-table-cell">{buyer.gstin}</span>
+      <span className="truncate role-table-cell" title={buyer.state ?? undefined}>
+        {buyer.state ?? ""}
+      </span>
+      <span className="flex items-center gap-1">
+        <Button type="button" variant="outline" size="sm" onClick={onEdit}>
+          Change
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={onDelete}>
+          Delete
+        </Button>
+      </span>
+    </li>
   );
 }
 
@@ -154,42 +136,25 @@ function BuyerEditor({ editing, onClose }: { readonly editing: Editing; readonly
       showServerErrors(form.setError, error, { unitName: "unitName", gstin: "gstin", state: "state" });
       return;
     }
-    toast("Success", editing.id ? "Updated" : "Created", "success");
+    toast("Buyer saved", unitName, "success");
     onClose();
   });
 
   return (
     <FormProvider {...form}>
-      <form
-        className="mb-3 rounded-lg border border-border/70 bg-surface-sunken/50 p-4"
-        onSubmit={(e) => void submit(e)}
-        noValidate
+      <FormDialog
+        open
+        onClose={onClose}
+        title={editing.id === null ? "Add buyer" : "Change buyer"}
+        error={form.formState.errors.root?.message ?? null}
+        saving={form.formState.isSubmitting}
+        onSave={() => void submit()}
+        saveLabel="Save buyer"
       >
-        <div className="mb-3 flex items-center justify-between border-b border-border pb-2">
-          <div className="flex items-center gap-2">
-            <Building className="size-4 text-accent" />
-            <span className="role-section-title">{editing.id ? "Edit Buyer Profile" : "New Buyer Profile"}</span>
-          </div>
-          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Close editor">
-            <X className="size-4" />
-          </Button>
-        </div>
-        <div className="grid grid-cols-1 gap-x-3 md:grid-cols-3">
-          <TextField name="unitName" label="Buyer Name" placeholder="e.g. BHEL Trichy" />
-          <TextField name="gstin" label="Buyer GSTIN" placeholder="15-character GSTIN" />
-          <TextField name="state" label="Place of Supply" placeholder="Tamil Nadu" />
-        </div>
-        <FormRootError />
-        <div className="flex items-center justify-between border-t border-border pt-2">
-          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" size="sm" loading={form.formState.isSubmitting}>
-            <Check className="size-4" />
-            Save
-          </Button>
-        </div>
-      </form>
+        <TextField name="unitName" label="Buyer name" placeholder="Example Unit" />
+        <TextField name="gstin" label="Buyer GSTIN" help="15 letters and numbers" />
+        <TextField name="state" label="Place of supply" help="The buyer's state" />
+      </FormDialog>
     </FormProvider>
   );
 }

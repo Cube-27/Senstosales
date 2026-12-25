@@ -12,7 +12,7 @@ import { DOC } from "../documents.ts";
 import { type Filters, hasActiveFilters, isSearchable, NO_FILTERS, searchQuery } from "./filters.ts";
 import { type RecentSearch, type SavedSearch, useSearchHistory } from "./history.ts";
 import { FiltersPanel, SavedPanel, SaveSearchBox } from "./SearchPanels.tsx";
-import { Preview, ResultList, type Target } from "./SearchParts.tsx";
+import { byKind, Preview, ResultList, type Target } from "./SearchParts.tsx";
 
 interface Typed {
   readonly q: string;
@@ -56,7 +56,7 @@ export function SearchDialog({ open, onOpenChange }: SearchDialogProps) {
     enabled: open && searchable,
   });
   const searching = query.trim() !== "" || hasActiveFilters(filters);
-  const hits = searchable ? (search.data ?? []) : [];
+  const hits = searchable ? byKind(search.data ?? []) : [];
 
   // The selection belongs to the results it was made in: new results start at the first hit.
   const [choice, setChoice] = useState({ hits: search.data, index: 0 });

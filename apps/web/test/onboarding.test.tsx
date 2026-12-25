@@ -31,19 +31,19 @@ describe("onboarding (SPEC-15 PR 2, INV-78)", () => {
   it("shows the settings layout's profile fields in order and the two GST rates at their defaults", async () => {
     freshInstall();
     renderApp("/");
-    expect(await screen.findByRole("heading", { name: "Welcome" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Welcome to SenstoSales" })).toBeTruthy();
     expect(labels()).toEqual([
-      "Registered Entity Name",
-      "Phone Number",
-      "Primary Email",
-      "GSTIN (Tax ID)",
-      "Registered Address",
-      "Business Tagline / GC Header",
+      "Company name",
+      "Phone",
+      "Email",
+      "GSTIN",
+      "Address",
+      "What your company does",
       "State",
-      "State Code",
-      "Jurisdiction (City)",
-      "Default Place of Supply",
-      "Default HSN",
+      "State code",
+      "City for court cases (jurisdiction)",
+      "Place of supply",
+      "HSN code",
       "CGST %",
       "SGST %",
     ]);
@@ -54,11 +54,11 @@ describe("onboarding (SPEC-15 PR 2, INV-78)", () => {
   it("creates the supplier and the rates in one write, then opens the login", async () => {
     const calls = freshInstall();
     const { router } = renderApp("/");
-    await userEvent.type(await screen.findByLabelText("Registered Entity Name"), "Example Works");
-    await userEvent.type(screen.getByLabelText("Business Tagline / GC Header"), "Makers of test parts");
+    await userEvent.type(await screen.findByLabelText("Company name"), "Example Works");
+    await userEvent.type(screen.getByLabelText("What your company does"), "Makers of test parts");
     await userEvent.clear(screen.getByLabelText("SGST %"));
     await userEvent.type(screen.getByLabelText("SGST %"), "2.5");
-    await userEvent.click(screen.getByRole("button", { name: "Save and Continue" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save and go on" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/auth/login"));
     expect(calls.filter((c) => c.route === "POST /api/onboarding").map((c) => c.body)).toEqual([
       {
@@ -83,8 +83,8 @@ describe("onboarding (SPEC-15 PR 2, INV-78)", () => {
     renderApp("/onboarding");
     await userEvent.clear(await screen.findByLabelText("CGST %"));
     await userEvent.type(screen.getByLabelText("CGST %"), "nine");
-    await userEvent.click(screen.getByRole("button", { name: "Save and Continue" }));
-    expect(await screen.findByText('Not a decimal number: "nine"')).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Save and go on" }));
+    expect(await screen.findByText("Type a number, like 9 or 2.5")).toBeTruthy();
     expect(screen.getByLabelText("CGST %").getAttribute("aria-invalid")).toBe("true");
     expect(calls.some((c) => c.route === "POST /api/onboarding")).toBe(false);
   });
@@ -93,9 +93,9 @@ describe("onboarding (SPEC-15 PR 2, INV-78)", () => {
     const message = "Enter the company name.";
     freshInstall(reply(400, { code: "invalid", message, details: { fields: [{ path: "body.name", message }] } }));
     const { router } = renderApp("/onboarding");
-    await userEvent.click(await screen.findByRole("button", { name: "Save and Continue" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Save and go on" }));
     expect(await screen.findByText(message)).toBeTruthy();
-    expect(screen.getByLabelText("Registered Entity Name").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByLabelText("Company name").getAttribute("aria-invalid")).toBe("true");
     expect(router.state.location.pathname).toBe("/onboarding");
   });
 });

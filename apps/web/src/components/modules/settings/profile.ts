@@ -12,7 +12,7 @@ type Settings = RouteOutput<"settings.get">;
 /** The legacy Fiscal Year Cycle select. It changes no calculation (FY is April-March, A2-4); BHEL uses April-March,
  * so that is its one option, and the Base Currency select is gone (owner answer 18, 2026-10-15). */
 const zFyCycle = z.enum(["APR_MAR"]);
-export const FY_CYCLE_LABELS: Record<z.infer<typeof zFyCycle>, string> = { APR_MAR: "April - March (India)" };
+export const FY_CYCLE_LABELS: Record<z.infer<typeof zFyCycle>, string> = { APR_MAR: "April to March" };
 
 /** Preference keys, and the values legacy showed when one was never saved. */
 const PREF = { fyCycle: "fiscal_year_cycle", igstPct: "igst_pct" } as const;

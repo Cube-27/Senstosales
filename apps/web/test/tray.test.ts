@@ -28,22 +28,26 @@ describe("tray status (SPEC-19 PR 5)", () => {
     });
 
     await vi.advanceTimersByTimeAsync(0);
-    expect(texts).toEqual(["SenstoSales: BHEL PO sync running"]);
+    expect(texts).toEqual(["SenstoSales: getting orders from BHEL"]);
     await vi.advanceTimersByTimeAsync(2000);
-    expect(texts).toEqual(["SenstoSales: BHEL PO sync running"]);
+    expect(texts).toEqual(["SenstoSales: getting orders from BHEL"]);
 
     current = health({ type: "backup", status: "queued" });
     await vi.advanceTimersByTimeAsync(2000);
     current = health(null);
     await vi.advanceTimersByTimeAsync(2000);
-    expect(texts).toEqual(["SenstoSales: BHEL PO sync running", "SenstoSales: Backup waiting", "SenstoSales"]);
+    expect(texts).toEqual([
+      "SenstoSales: getting orders from BHEL",
+      "SenstoSales: making a backup (waiting)",
+      "SenstoSales",
+    ]);
 
     // With no job it looks every 10 s, not every 2 s.
     current = health({ type: "recompute-all", status: "running" });
     await vi.advanceTimersByTimeAsync(8000);
     expect(texts).toHaveLength(3);
     await vi.advanceTimersByTimeAsync(2000);
-    expect(texts.at(-1)).toBe("SenstoSales: Recalculation running");
+    expect(texts.at(-1)).toBe("SenstoSales: working out all quantities again");
 
     stop();
     current = health({ type: "srv.import-folder", status: "running" });
@@ -52,12 +56,12 @@ describe("tray status (SPEC-19 PR 5)", () => {
   });
 
   it.each([
-    ["po.scrape", "SenstoSales: BHEL PO sync running"],
-    ["srv.scrape", "SenstoSales: BHEL SRV sync running"],
-    ["po.import-folder", "SenstoSales: PO folder import running"],
-    ["srv.import-folder", "SenstoSales: SRV folder import running"],
-    ["recompute-all", "SenstoSales: Recalculation running"],
-    ["backup", "SenstoSales: Backup running"],
+    ["po.scrape", "SenstoSales: getting orders from BHEL"],
+    ["srv.scrape", "SenstoSales: getting store receipts from BHEL"],
+    ["po.import-folder", "SenstoSales: adding orders from a folder"],
+    ["srv.import-folder", "SenstoSales: adding store receipts from a folder"],
+    ["recompute-all", "SenstoSales: working out all quantities again"],
+    ["backup", "SenstoSales: making a backup"],
   ])("names %s in plain words", async (type, text) => {
     stubApi({ "GET /api/health": health({ type, status: "running" }) });
     const texts: string[] = [];

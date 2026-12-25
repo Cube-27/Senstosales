@@ -1,48 +1,32 @@
-// The login page (SPEC-15 PR 1): the legacy "Local Access" card. The username is fixed (INV-80), "remember me" is
-// on by default as legacy, errors show as plain text in place (C8), and a successful login returns to the page the
-// user asked for. The card sits at a fixed top offset so opening the reset panel only grows it downward (C8).
+// The login page (SPEC-15 PR 1). The username is fixed (INV-80), "keep me logged in" is on by default as legacy,
+// errors show as plain text in place (C8), and a successful login returns to the page the user asked for. The card
+// sits at a fixed top offset so opening the forgotten-password panel only grows it downward (C8).
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { serverErrors } from "../../../lib/form-errors.ts";
-import { AlertCircle, CheckCircle, ShieldCheck } from "../../../lib/icons.ts";
-import { safeReturn } from "../../../lib/session.ts";
-import { Button, Checkbox, FormField, Input, Label, useToast } from "../../common/index.ts";
-import { DEFAULT_CREDENTIALS, RESET_PHRASE, USERNAME, useLogin, useResetDefaults } from "./useAuth.ts";
+import { safeReturn, sessionQuery } from "../../../lib/session.ts";
+import { Button, Checkbox, FormField, Input, Label } from "../../common/index.ts";
+import { FIRST_PASSWORD, RESET_PHRASE, USERNAME, useLogin, useResetDefaults } from "./useAuth.ts";
 
 export function LoginScreen() {
   const [restored, setRestored] = useState(false);
   return (
     <div data-auth-screen="true" className="flex min-h-screen justify-center px-4 pt-[12vh] pb-10">
-      <div className="h-fit w-full max-w-md rounded-xl border border-border bg-surface p-8 shadow-sm">
-        <div className="mb-7 flex items-center gap-4">
-          <div className="rounded-lg bg-primary/10 p-3 text-primary">
-            <ShieldCheck className="size-6" />
-          </div>
-          <div>
-            <h1 className="role-page-title">Local Access</h1>
-            <p className="role-page-subtitle">Sign in on this machine to continue working.</p>
-          </div>
-        </div>
+      <div className="h-fit w-full max-w-md rounded-md border border-border bg-surface p-8">
+        <h1 className="role-page-title">Log in to SenstoSales</h1>
+        <p className="mt-1 mb-6 role-page-subtitle">Type your password to start.</p>
 
         {restored && (
-          <div role="status" className="mb-4 rounded-lg border border-success/20 bg-success/10 p-3 text-success">
-            <span className="role-body-text">
-              Credentials restored to <strong>{DEFAULT_CREDENTIALS}</strong>.
-            </span>
-          </div>
+          <p role="status" className="mb-4 rounded-md bg-success/10 p-3 text-success role-body-text">
+            Your password is now <strong>{FIRST_PASSWORD}</strong>. Type it below to log in.
+          </p>
         )}
 
         <LoginForm />
-        <ResetPanel onRestored={() => setRestored(true)} />
-
-        <div className="mt-6 flex items-center gap-2 text-tertiary">
-          <CheckCircle className="size-4" />
-          <span className="role-helper-text">
-            Local sessions stay signed in until logout, password change, or reset.
-          </span>
-        </div>
+        <ForgottenPassword onRestored={() => setRestored(true)} />
       </div>
     </div>
   );
@@ -51,7 +35,7 @@ export function LoginScreen() {
 function LoginForm() {
   const navigate = useNavigate();
   const { redirect } = useSearch({ from: "/auth/login" });
-  const { toast } = useToast();
+  const { data: session } = useQuery(sessionQuery);
   const login = useLogin();
   const { register, control, handleSubmit, setError, formState } = useForm({
     defaultValues: { password: "", rememberMe: true },
@@ -65,17 +49,20 @@ function LoginForm() {
       setError("password", { message: fields["password"] ?? message });
       return;
     }
-    toast("Signed In", "Local session established.", "success");
     await navigate({ href: safeReturn(redirect), replace: true });
   });
 
   return (
-    <form className="flex flex-col gap-3" onSubmit={(e) => void submit(e)} noValidate>
+    <form className="flex flex-col gap-2" onSubmit={(e) => void submit(e)} noValidate>
       <FormField label="Username">
         <Input name="username" value={USERNAME} readOnly autoComplete="username" spellCheck={false} />
       </FormField>
-      <FormField label="Password" error={formState.errors.password?.message}>
-        <Input type="password" placeholder="Enter password" autoComplete="current-password" {...register("password")} />
+      <FormField
+        label="Password"
+        error={formState.errors.password?.message}
+        {...(session?.isDefaultPassword ? { help: `The first password is ${FIRST_PASSWORD}.` } : {})}
+      >
+        <Input type="password" autoFocus autoComplete="current-password" {...register("password")} />
       </FormField>
       <div className="flex items-center gap-2">
         <Controller
@@ -89,22 +76,21 @@ function LoginForm() {
             />
           )}
         />
-        <Label htmlFor="remember-me" className="cursor-pointer role-helper-text">
-          Keep me signed in on this device
+        <Label htmlFor="remember-me" className="cursor-pointer">
+          Keep me logged in on this computer
         </Label>
       </div>
-      <Button type="submit" loading={formState.isSubmitting} className="mt-1">
-        Sign In
+      <Button type="submit" loading={formState.isSubmitting} className="mt-3">
+        Log in
       </Button>
     </form>
   );
 }
 
-/** "Forgot the password?": the legacy reset to the default credentials with the confirmation phrase alone, so a
+/** "Forgot your password?": the legacy reset to the default password with the confirmation phrase alone, so a
  * forgotten changed password is recovered here (INV-80, owner answer 19). Data is untouched. */
-function ResetPanel({ onRestored }: { readonly onRestored: () => void }) {
+function ForgottenPassword({ onRestored }: { readonly onRestored: () => void }) {
   const [open, setOpen] = useState(false);
-  const { toast } = useToast();
   const reset = useResetDefaults();
   const {
     register,
@@ -127,35 +113,25 @@ function ResetPanel({ onRestored }: { readonly onRestored: () => void }) {
     clear();
     setOpen(false);
     onRestored();
-    toast("Credentials Reset", `System defaults restored to ${DEFAULT_CREDENTIALS}.`, "success");
   });
 
   return (
-    <div className="mt-6 rounded-lg border border-border bg-surface-sunken/40 p-4">
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        aria-expanded={open}
-        onClick={() => setOpen((was) => !was)}
-        className="w-full justify-start px-0 role-field-label hover:bg-transparent"
-      >
-        Forgot the password? Reset local credentials
+    <div className="mt-6 border-t border-border pt-4">
+      <Button type="button" variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen((was) => !was)}>
+        Forgot your password?
       </Button>
 
       {open && (
         <form className="mt-3 flex flex-col gap-3" onSubmit={(e) => void submit(e)} noValidate>
-          <div className="flex items-start gap-2 rounded-md bg-warning/10 p-3 text-warning">
-            <AlertCircle className="mt-0.5 size-4 shrink-0" />
-            <span className="role-body-text">
-              Type the confirmation phrase to restore the system defaults <strong>{DEFAULT_CREDENTIALS}</strong>.
-            </span>
-          </div>
-          <FormField label="Confirmation Phrase" error={formState.errors.confirmation?.message}>
-            <Input placeholder={RESET_PHRASE} autoComplete="off" {...register("confirmation")} />
+          <p className="role-body-text-sm">
+            Type <strong>{RESET_PHRASE}</strong> and press the button. Your password becomes{" "}
+            <strong>{FIRST_PASSWORD}</strong>. Your orders, challans and invoices stay as they are.
+          </p>
+          <FormField label={`Type ${RESET_PHRASE}`} error={formState.errors.confirmation?.message}>
+            <Input autoComplete="off" {...register("confirmation")} />
           </FormField>
           <Button type="submit" variant="outline" loading={formState.isSubmitting}>
-            Reset to Defaults
+            Use the first password
           </Button>
         </form>
       )}
