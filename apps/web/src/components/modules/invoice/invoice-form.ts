@@ -72,7 +72,7 @@ export function formDefaults(preview: Preview | null, today: IsoDate | ""): Invo
 }
 
 /** Each line's invoiced quantity: the DC's when DC-sourced (locked, INV-29), else the typed one. */
-const lineQty = (line: PreviewLine, typed: Qty | undefined): Qty => line.qty ?? typed ?? sumQty([]);
+export const lineQty = (line: PreviewLine, typed: Qty | undefined): Qty => line.qty ?? typed ?? sumQty([]);
 
 /**
  * Each line's tax and the totals, from the one domain tax implementation (INV-41, C2): the totals the API stores on
@@ -94,13 +94,12 @@ export function formTotals(preview: Preview | null, qty: readonly Qty[]): { line
   return { lines, totals: invoiceTotals(lines) };
 }
 
-/** The create body, or the legacy save check that refuses it, in its order and words. */
+/** The create body, or what is missing from the sheet and the field to go to. */
 export function invoiceCreateBody(preview: Preview, v: InvoiceFormValues) {
   const number = v.number.trim();
-  if (number === "" || v.buyerName.trim() === "") {
-    return { error: "Please ensure Invoice Number and Buyer details are present." } as const;
-  }
-  if (v.invoiceDate === "") return { error: "Invoice date is required." } as const;
+  if (number === "") return { error: "Type the invoice number.", field: "number" } as const;
+  if (v.buyerName.trim() === "") return { error: "Choose the buyer.", field: "buyerName" } as const;
+  if (v.invoiceDate === "") return { error: "Type the invoice date.", field: "invoiceDate" } as const;
   const fields = {
     ...preview.header,
     number,
@@ -134,6 +133,6 @@ export function invoiceCreateBody(preview: Preview, v: InvoiceFormValues) {
     const qty = v.qty[i] ?? sumQty([]);
     return qty > 0 ? [{ poItemId: line.poItemId, qty, ...extras(i) }] : [];
   });
-  if (lines.length === 0) return { error: "Enter quantity greater than zero for at least one PO item." } as const;
+  if (lines.length === 0) return { error: "Type a quantity for at least one item.", field: "qty.0" } as const;
   return { ...fields, kind: "direct", poId: preview.po.id, lines } as const;
 }

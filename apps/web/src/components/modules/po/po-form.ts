@@ -59,7 +59,10 @@ export interface FormValues {
 const rawOf = (get: (field: FormRawField) => string) =>
   Object.fromEntries(FORM_RAW_FIELDS.map((field) => [field, get(field)])) as Record<FormRawField, string>;
 
-/** A new PO: today's date, as legacy defaulted it, and no items. */
+/** A new sheet's empty item rows; the ones left empty are not saved. */
+const EMPTY_ROWS = 5;
+
+/** A new PO: today's date, as legacy defaulted it, and empty rows to type items in. */
 export const emptyForm = (today: IsoDate | ""): FormValues => ({
   poNumber: "",
   poDate: today,
@@ -69,7 +72,7 @@ export const emptyForm = (today: IsoDate | ""): FormValues => ({
   gemcDate: "",
   remarks: "",
   raw: rawOf(() => ""),
-  items: [],
+  items: newItems(EMPTY_ROWS, []),
 });
 
 /**
@@ -90,6 +93,23 @@ export const newItem = (items: readonly FormItem[], stored: readonly number[] = 
   lots: [],
   drawingNo: null,
 });
+
+/** `count` new items, numbered on from `items` and the stored numbers. */
+export function newItems(count: number, items: readonly FormItem[], stored: readonly number[] = []): FormItem[] {
+  const added: FormItem[] = [];
+  while (added.length < count) added.push(newItem([...items, ...added], stored));
+  return added;
+}
+
+/** A row nothing was typed in. A stored item is never one: clearing its cells is a mistake, not a removal. */
+const isEmptyRow = (item: FormItem, stored: readonly number[]): boolean =>
+  !stored.includes(item.poItemNo) &&
+  item.ordQty === 0 &&
+  [item.description, item.materialCode, item.unit, item.rate].every((text) => text.trim() === "");
+
+/** The items the order has: every row but the empty ones. */
+export const usedItems = (items: readonly FormItem[], stored: readonly number[] = []): FormItem[] =>
+  items.filter((item) => !isEmptyRow(item, stored));
 
 /**
  * A stored PO as the form shows it for editing; rates are the GST-inclusive source rates (INV-17). Cancelled items
@@ -129,21 +149,30 @@ export const itemValue = (item: Pick<FormItem, "ordQty" | "rate">): Money =>
 
 export const formTotal = (items: readonly FormItem[]): Money => sumMoney(items.map(itemValue));
 
-/** The legacy form's checks before saving, in its words; `null` when the form may be saved. */
-export function formError(values: FormValues): string | null {
-  if (values.poNumber.trim() === "") return "PO Number is required";
-  if (values.poDate === "") return "PO Date is required";
-  const bad = values.items.findIndex(
-    (i) =>
-      i.description.trim() === "" ||
-      i.materialCode.trim() === "" ||
-      i.unit.trim() === "" ||
-      i.ordQty <= 0 ||
-      (rateOf(i.rate) ?? 0) <= 0,
-  );
-  if (bad < 0) return null;
-  const item = values.items[bad]?.poItemNo ?? `#${bad + 1}`;
-  return `Item ${item} has missing mandatory fields (Description, Code, Unit, Qty, Rate)`;
+/** The first cell of an item that is still to be typed, and its name in words. */
+function missingCell(item: FormItem) {
+  if (item.description.trim() === "") return ["description", "description"] as const;
+  if (item.materialCode.trim() === "") return ["materialCode", "material code"] as const;
+  if (item.unit.trim() === "") return ["unit", "unit"] as const;
+  if (item.ordQty <= 0) return ["ordQty", "quantity"] as const;
+  if ((rateOf(item.rate) ?? 0) <= 0) return ["rate", "rate"] as const;
+  return null;
+}
+
+/** The legacy form's checks before saving: what is missing and the cell to go to; `null` when it may be saved. */
+export function formError(values: FormValues, stored: readonly number[] = []) {
+  if (values.poNumber.trim() === "") return { message: "Type the PO number.", field: "poNumber" } as const;
+  if (values.poDate === "") return { message: "Type the PO date.", field: "poDate" } as const;
+  if (usedItems(values.items, stored).length === 0) {
+    return { message: "Type at least one item.", field: "items.0.description" } as const;
+  }
+  for (const [i, item] of values.items.entries()) {
+    const missing = isEmptyRow(item, stored) ? null : missingCell(item);
+    if (missing !== null) {
+      return { message: `Item ${item.poItemNo}: type the ${missing[1]}.`, field: `items.${i}.${missing[0]}` } as const;
+    }
+  }
+  return null;
 }
 
 /** What an edit keeps from the stored PO: the enquiry and the raw-header labels the form does not show. */

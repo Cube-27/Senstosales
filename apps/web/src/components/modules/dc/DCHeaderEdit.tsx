@@ -81,11 +81,11 @@ export function DCHeaderEdit({ dc, open, onClose }: Readonly<DCHeaderEditProps>)
     setSaving(true);
     try {
       await api.request("dc.update", { params: { id: dc.id }, body: updateBody(dc, getValues()) });
-      toast("Updated", `DC ${dc.number} updated`, "success");
+      toast("Saved", `Changed challan ${dc.number}`, "success");
       await invalidate("dc");
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Error");
+      setError(e instanceof Error ? e.message : "The changes could not be saved. Try again.");
     } finally {
       setSaving(false);
     }
@@ -95,7 +95,7 @@ export function DCHeaderEdit({ dc, open, onClose }: Readonly<DCHeaderEditProps>)
     <FormDialog
       open={open}
       onClose={close}
-      title={`Edit DC ${dc.number}`}
+      title={`Change challan ${dc.number}`}
       error={error}
       saving={saving}
       onSave={() => void save()}
@@ -107,7 +107,7 @@ export function DCHeaderEdit({ dc, open, onClose }: Readonly<DCHeaderEditProps>)
         <FormField label="Our Ref">
           <Input {...register("ourRef")} />
         </FormField>
-        <FormField label="GC Number">
+        <FormField label="GC No.">
           <Input {...register("gcNumber")} />
         </FormField>
         <Controller
@@ -126,14 +126,14 @@ export function DCHeaderEdit({ dc, open, onClose }: Readonly<DCHeaderEditProps>)
           <Textarea {...register("consigneeAddress")} className="min-h-16" />
         </FormField>
         {/* The invoice the DC sheet cites, filled in by the user (EC-47); blank prints the DC's own invoice. */}
-        <FormField label="Invoice No">
+        <FormField label="GST Invoice No.">
           <Input {...register("invoiceNumber")} />
         </FormField>
         <Controller
           control={control}
           name="invoiceDate"
           render={({ field }) => (
-            <FormField label="Invoice Date">
+            <FormField label="GST Invoice Date">
               <DatePicker value={field.value} onChange={field.onChange} />
             </FormField>
           )}
