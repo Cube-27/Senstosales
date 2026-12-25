@@ -25,15 +25,13 @@ const summaryOf = (range: DashboardRange) => apiQuery("dashboard.summary", { que
 /** The period's four figures, each a dash until it is known. */
 function Figures({ summary }: { readonly summary: RouteOutput<"dashboard.summary"> | undefined }) {
   const days = summary?.avgLeadTimeDays ?? null;
+  const unit = days === 1 ? "day" : "days";
   return (
     <StatCardRow>
       <StatCard title="Value of orders" value={summary ? fmtMoneyCompact(summary.poValue) : "—"} />
       <StatCard title="Invoiced" value={summary ? fmtMoneyCompact(summary.invoicedValue) : "—"} />
       <StatCard title="Left to send" value={summary ? fmtMoneyCompact(summary.pendingDispatchValue) : "—"} />
-      <StatCard
-        title="Average time, order to receipt"
-        value={days === null ? "—" : `${days} ${days === 1 ? "day" : "days"}`}
-      />
+      <StatCard title="Average time, order to receipt" value={days === null ? "—" : `${days} ${unit}`} />
     </StatCardRow>
   );
 }

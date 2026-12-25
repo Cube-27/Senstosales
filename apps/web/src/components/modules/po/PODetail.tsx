@@ -29,7 +29,7 @@ function deleteBlockedReason({ dcs, invoices }: Detail["linked"]): string | null
   return `You cannot delete this order: it has ${parts.join(" and ")}.`;
 }
 
-function Subtitle({ po, items }: Pick<Detail, "po" | "items">) {
+function Subtitle({ po, items }: Readonly<Pick<Detail, "po" | "items">>) {
   return (
     <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
       <span>{fmtDate(po.poDate)}</span>

@@ -7,7 +7,7 @@ import { LOGIN } from "../../lib/session.ts";
 import { useToast } from "./Toast.tsx";
 
 const ACTION =
-  "flex h-9 items-center gap-2 rounded-sm px-3 role-body-text-sm transition-colors hover:bg-surface-sunken [&_svg]:size-4";
+  "flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-sm px-3 role-body-text-sm transition-colors hover:bg-surface-sunken [&_svg]:size-4";
 
 /** The header's BHEL shortcut and Log out, each with its words. */
 export function HeaderActions() {

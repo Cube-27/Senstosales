@@ -18,7 +18,7 @@ import { BuyerValues, ChallanLink, OrderLink, SupplierBlock } from "./parties.ts
 type Detail = RouteOutput<"invoice.detail">;
 
 /** The saved invoice's top cells, in the places they are typed in. */
-function SavedCells({ invoice, po, dc }: Pick<Detail, "invoice" | "po" | "dc">) {
+function SavedCells({ invoice, po, dc }: Readonly<Pick<Detail, "invoice" | "po" | "dc">>) {
   return (
     <InvoiceTop
       parties={
@@ -65,7 +65,7 @@ function SavedCells({ invoice, po, dc }: Pick<Detail, "invoice" | "po" | "dc">) 
   );
 }
 
-function SavedGrid({ invoice, po, items }: Pick<Detail, "invoice" | "po" | "items">) {
+function SavedGrid({ invoice, po, items }: Readonly<Pick<Detail, "invoice" | "po" | "items">>) {
   return (
     <SheetTable columns={invoiceColumns(invoice)} empty={items.length === 0 ? "No items." : null}>
       {items.map((line) => (

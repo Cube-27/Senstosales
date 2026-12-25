@@ -58,7 +58,7 @@ function dcTotals(lines: readonly Line[], poItems: readonly PoItem[] | undefined
 }
 
 /** The invoice the printed challan cites: the one the user filled in (EC-47), else the challan's own. */
-function citedInvoice({ dc, invoice }: Pick<Detail, "dc" | "invoice">): string | null {
+function citedInvoice({ dc, invoice }: Readonly<Pick<Detail, "dc" | "invoice">>): string | null {
   const own = dc.invoiceNumber === null ? invoice : null;
   const number = dc.invoiceNumber ?? own?.number ?? null;
   const date = dc.invoiceDate ?? own?.date ?? null;
@@ -73,7 +73,7 @@ const remarkNotes = (remarks: string | null): string[] =>
     .split("\n\n")
     .filter((note) => note.trim() !== "");
 
-function SavedCells({ dc, po, invoice }: Pick<Detail, "dc" | "po" | "invoice">) {
+function SavedCells({ dc, po, invoice }: Readonly<Pick<Detail, "dc" | "po" | "invoice">>) {
   const order = (
     <Link to="/po/$id" params={{ id: po.id }} className="role-reference-link">
       {po.poNumber}
@@ -146,7 +146,7 @@ function SavedRemarks({ dc, invoice, value }: Pick<Detail, "dc" | "invoice"> & {
 }
 
 /** One invoice per DC (INV-28): the page's main button makes it, or opens the one there is. */
-function InvoiceButton({ dc, invoice }: Pick<Detail, "dc" | "invoice">) {
+function InvoiceButton({ dc, invoice }: Readonly<Pick<Detail, "dc" | "invoice">>) {
   return (
     <Button size="sm" asChild>
       {invoice === null ? (

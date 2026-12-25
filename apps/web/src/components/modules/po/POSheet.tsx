@@ -7,6 +7,7 @@ import { Controller, type FieldPathByValue, useFieldArray, useFormContext } from
 
 import {
   Button,
+  clipRows,
   DatePicker,
   Input,
   type LineColumn,
@@ -109,7 +110,7 @@ const ITEM_COLUMNS: readonly LineColumn[] = [
   { label: "", width: "w-24", align: "center" },
 ];
 
-function ItemRow({ index, gemc, onRemove }: { readonly index: number; readonly gemc: boolean; onRemove(): void }) {
+function ItemRow({ index, gemc, onRemove }: Readonly<{ index: number; gemc: boolean; onRemove(): void }>) {
   const { register, control, watch } = useFormContext<FormValues>();
   const item = watch(`items.${index}`);
   const row = ITEMS_ROW + index;
@@ -180,7 +181,7 @@ export function ItemGrid({
   const addForPaste = (e: ClipboardEvent<HTMLElement>) => {
     const at = e.target instanceof HTMLInputElement ? e.target.dataset["cell"] : undefined;
     if (at === undefined) return;
-    const lines = e.clipboardData.getData("text/plain").replaceAll("\r", "").replace(/\n+$/, "").split("\n").length;
+    const lines = clipRows(e).length;
     const missing = Number(at.split(",")[0]) - ITEMS_ROW + lines - rows;
     if (lines === 1 || missing <= 0) return;
     // In the page before the sheet's own paste, which runs next, looks for the cells.

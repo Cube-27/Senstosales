@@ -68,7 +68,7 @@ function saveBlockedBy(state: {
 }
 
 /** One section: its title, one line on what it is for, and its fields. Hidden, not removed, when not chosen. */
-function Section({ id, shown, children }: { id: SectionId; shown: SectionId; children: ReactNode }) {
+function Section({ id, shown, children }: Readonly<{ id: SectionId; shown: SectionId; children: ReactNode }>) {
   return (
     <section hidden={id !== shown} aria-labelledby={`settings-${id}`} className="p-4">
       <h2 id={`settings-${id}`} className="role-section-title">
@@ -81,7 +81,7 @@ function Section({ id, shown, children }: { id: SectionId; shown: SectionId; chi
 }
 
 /** Why loading or saving did not work, with a way to read the stored settings again; its place is always kept. */
-function ProblemLine(props: { message: string | undefined; canReload: boolean; onReload(): void }) {
+function ProblemLine(props: Readonly<{ message: string | undefined; canReload: boolean; onReload(): void }>) {
   return (
     <div className="flex min-h-9 items-center gap-3">
       <p role="alert" className="text-error role-body-text-sm">

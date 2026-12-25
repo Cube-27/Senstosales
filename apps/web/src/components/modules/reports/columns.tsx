@@ -32,7 +32,8 @@ const materialColumn = <R,>(sortable: boolean): Column<R> => ({
   key: "description",
   header: "Item",
   width: "auto",
-  minWidth: 200,
+  // Every report fits beside the menu at 1280 wide; only names are cut.
+  minWidth: 136,
   sortable,
 });
 

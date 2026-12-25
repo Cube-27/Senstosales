@@ -20,7 +20,7 @@ export function ThemeToggle() {
       onClick={toggle}
       aria-pressed={isDark}
       className={cn(
-        "flex h-9 shrink-0 items-center gap-2 rounded-sm px-3 role-body-text-sm transition-colors hover:bg-surface-sunken",
+        "flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-sm px-3 role-body-text-sm transition-colors hover:bg-surface-sunken",
         isDark && "bg-primary/10 text-accent",
       )}
     >

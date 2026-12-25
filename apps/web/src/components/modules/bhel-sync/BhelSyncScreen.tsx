@@ -106,7 +106,7 @@ export function BhelSyncScreen() {
       />
       <div className="grid gap-4 rounded-md border border-border bg-surface p-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <StepList current={step} />
-        <section aria-labelledby="bhel-step" className="min-h-[27rem] border-border lg:border-l lg:pl-6">
+        <section aria-labelledby="bhel-step" className="min-h-[28rem] border-border lg:border-l lg:pl-6">
           <h2 id="bhel-step" className="mb-4 role-section-title">
             {titleOf(step, run, job)}
           </h2>

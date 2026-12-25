@@ -53,9 +53,9 @@ type Line = Pick<
 >;
 
 function TaxCells({ tax, gemc }: { readonly tax: LineTax; readonly gemc: boolean }) {
-  return [tax.taxable, tax.cgst, tax.sgst, tax.total].map((amount, i) => (
-    <SheetTable.Cell key={i} align="right">
-      {fmtMoney(amount, { gemc })}
+  return (["taxable", "cgst", "sgst", "total"] as const).map((part) => (
+    <SheetTable.Cell key={part} align="right">
+      {fmtMoney(tax[part], { gemc })}
     </SheetTable.Cell>
   ));
 }

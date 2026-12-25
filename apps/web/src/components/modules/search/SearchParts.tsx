@@ -103,7 +103,12 @@ function Hits({ hits, selected, onHover, onOpen }: Readonly<ListProps>) {
   );
 }
 
-function HitRow({ hit, chosen, onHover, onOpen }: { hit: Hit; chosen: boolean; onHover(): void; onOpen(): void }) {
+function HitRow({
+  hit,
+  chosen,
+  onHover,
+  onOpen,
+}: Readonly<{ hit: Hit; chosen: boolean; onHover(): void; onOpen(): void }>) {
   const Icon = DOC[hit.type].icon;
   return (
     <div

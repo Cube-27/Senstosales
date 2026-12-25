@@ -52,7 +52,7 @@ test("imports a PO folder, then an SRV folder, with progress and a summary in on
       await chooseFolder(page, "Choose orders folder", poDir);
       await expect(po.getByText("2 files added")).toBeVisible({ timeout: 30_000 });
     });
-    await expect(po.getByText("2 / 2")).toBeVisible();
+    await expect(po.getByText("2 of 2")).toBeVisible();
     await chooseFolder(page, "Choose store receipts folder", srvDir);
     await expect(srv.getByText("2 files added")).toBeVisible({ timeout: 30_000 });
     await page.keyboard.press("Escape");

@@ -36,7 +36,7 @@ export function BuyerValues({ invoice }: { readonly invoice: RouteOutput<"invoic
 }
 
 /** The challan an invoice is made from; an invoice made from the order has none. */
-export function ChallanLink({ dc }: Pick<Preview, "dc">) {
+export function ChallanLink({ dc }: Readonly<Pick<Preview, "dc">>) {
   if (dc === null) return "No challan";
   return (
     <Link to="/dc/$id" params={{ id: dc.id }} className="role-reference-link">
@@ -45,7 +45,7 @@ export function ChallanLink({ dc }: Pick<Preview, "dc">) {
   );
 }
 
-export function OrderLink({ po }: Pick<Preview, "po">) {
+export function OrderLink({ po }: Readonly<Pick<Preview, "po">>) {
   return (
     <Link to="/po/$id" params={{ id: po.id }} className="role-reference-link">
       {po.poNumber}

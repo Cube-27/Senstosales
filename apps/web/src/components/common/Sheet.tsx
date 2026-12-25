@@ -111,17 +111,24 @@ function type(input: CellInput, text: string): void {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
+/** The rows of a block copied from Excel, which ends each with a line break. */
+export function clipRows(e: ClipboardEvent<HTMLElement>): string[] {
+  const rows = e.clipboardData.getData("text/plain").replaceAll("\r", "").split("\n");
+  while (rows.length > 1 && rows.at(-1) === "") rows.pop();
+  return rows;
+}
+
 /** Pastes a block copied from Excel over the table's cells, from the selected one down and to the right. */
 function paste(e: ClipboardEvent<HTMLElement>): void {
   if (!isCell(e.target)) return;
   const table = e.target.closest("table");
-  const text = e.clipboardData.getData("text/plain").replaceAll("\r", "").replace(/\n+$/, "");
-  if (table === null || !/[\t\n]/.test(text)) return;
+  const lines = clipRows(e);
+  if (table === null || (lines.length === 1 && !lines[0]?.includes("\t"))) return;
   e.preventDefault();
   const from = cellAt(e.target);
   const cells = cellsIn(table);
   const rows = [...new Set(cells.map((c) => c.row))].filter((row) => row >= from.row).toSorted((a, b) => a - b);
-  for (const [i, line] of text.split("\n").entries()) {
+  for (const [i, line] of lines.entries()) {
     const row = cells.filter((c) => c.row === rows[i] && c.col >= from.col).toSorted((a, b) => a.col - b.col);
     for (const [j, value] of line.split("\t").entries()) {
       const cell = row[j];
@@ -145,7 +152,7 @@ export interface SheetProps {
  * A document typed in as the user's Excel sheet of it: the printed layout, tinted cells to type in, and Excel's keys.
  * Enter and the arrows move between the cells marked with `sheetCell`; a block copied from Excel pastes over them.
  */
-export function Sheet({ title, heading, className, onEdit, children }: SheetProps) {
+export function Sheet({ title, heading, className, onEdit, children }: Readonly<SheetProps>) {
   return (
     <section
       aria-label={title}

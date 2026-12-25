@@ -59,7 +59,10 @@ function OrderCell({ data }: { readonly data: Dispatchable | null }) {
 }
 
 /** The sheet's top cells, placed as on the printed DC. The GC number and date show the DC's until typed (INV-26). */
-export function ChallanCells({ data, numberError }: { data: Dispatchable | null; numberError: string | undefined }) {
+export function ChallanCells({
+  data,
+  numberError,
+}: Readonly<{ data: Dispatchable | null; numberError: string | undefined }>) {
   const { register, control, watch, setValue } = useFormContext<DcFormValues>();
   const [number, dcDate, gcNumber, gcDate] = watch(["number", "dcDate", "gcNumber", "gcDate"]);
   return (
@@ -106,7 +109,7 @@ export function ChallanCells({ data, numberError }: { data: Dispatchable | null;
   );
 }
 
-function DispatchRow({ item, index, value }: { item: DispatchItem; index: number; value: string }) {
+function DispatchRow({ item, index, value }: Readonly<{ item: DispatchItem; index: number; value: string }>) {
   const { control, register } = useFormContext<DcFormValues>();
   const row = ITEMS_ROW + index;
   return (

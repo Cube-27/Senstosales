@@ -98,12 +98,14 @@ function Value({ label, children }: { readonly label: string; readonly children:
   );
 }
 
-function LoginForm(props: {
-  readonly stored: BhelLogin;
-  readonly saving: boolean;
-  onSubmit(typed: { username: string; password: string }): void;
-  onCancel(): void;
-}) {
+function LoginForm(
+  props: Readonly<{
+    stored: BhelLogin;
+    saving: boolean;
+    onSubmit(typed: { username: string; password: string }): void;
+    onCancel(): void;
+  }>,
+) {
   const { register, handleSubmit } = useForm({
     defaultValues: { username: props.stored.username ?? "", password: "" },
   });
