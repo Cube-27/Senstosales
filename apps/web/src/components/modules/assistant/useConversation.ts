@@ -33,7 +33,7 @@ export function useConversation() {
   const navigate = useNavigate();
   const downloads = useDownload();
   const [exchanges, setExchanges] = useState<readonly Exchange[]>([]);
-  const [mic, showMic] = useState<MicState>("off");
+  const [mic, setMic] = useState<MicState>("off");
   const micNow = useRef<MicState>("off");
   const [micProblem, setMicProblem] = useState("");
   const conversationId = useRef<string | null>(null);
@@ -46,9 +46,9 @@ export function useConversation() {
     current.current = lastId.current;
     return lastId.current;
   }, []);
-  const setMic = useCallback((state: MicState): void => {
+  const turnMic = useCallback((state: MicState): void => {
     micNow.current = state;
-    showMic(state);
+    setMic(state);
   }, []);
 
   const change = (id: number, changes: Partial<Exchange>): void =>
@@ -89,9 +89,9 @@ export function useConversation() {
   const dropRecording = useCallback((): void => {
     recording.current?.cancel();
     recording.current = null;
-    setMic("off");
+    turnMic("off");
     setMicProblem("");
-  }, [setMic]);
+  }, [turnMic]);
 
   /**
    * A ref for the panel while it is open. When it goes away, by any button or by logging out, what is being said is given up,
@@ -146,16 +146,16 @@ export function useConversation() {
     stop();
     const id = current.current;
     setMicProblem("");
-    setMic("starting");
+    turnMic("starting");
     try {
       const started = await startRecording(() => void endSpeaking());
       // The panel was closed, or something else was asked, while the microphone was being turned on.
       if (current.current !== id) return started.cancel();
       recording.current = started;
-      setMic("listening");
+      turnMic("listening");
     } catch (error) {
       if (current.current !== id) return;
-      setMic("off");
+      turnMic("off");
       setMicProblem(messageOf(error));
     }
   }
@@ -165,16 +165,16 @@ export function useConversation() {
     recording.current = null;
     if (taken === null) return;
     const id = begin();
-    setMic("reading");
+    turnMic("reading");
     try {
       const { text } = await api.request("assistant.hear", { body: await taken.stop() });
       if (current.current !== id) return;
       if (text !== "") return ask(text);
-      setMic("off");
+      turnMic("off");
       setMicProblem("Nothing was heard. Speak close to the microphone and try again.");
     } catch (error) {
       if (current.current !== id) return;
-      setMic("off");
+      turnMic("off");
       setMicProblem(messageOf(error));
     }
   }

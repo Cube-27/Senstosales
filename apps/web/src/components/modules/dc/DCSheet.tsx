@@ -48,7 +48,7 @@ interface ChallanCellsProps {
 }
 
 /** The order's cell: its number once linked, else the box to find it by. */
-function OrderCell({ data, onLink }: Pick<ChallanCellsProps, "data" | "onLink">) {
+function OrderCell({ data, onLink }: Readonly<Pick<ChallanCellsProps, "data" | "onLink">>) {
   if (data === null) {
     return (
       <SheetField label="Your Order No.">

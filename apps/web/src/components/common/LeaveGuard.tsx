@@ -14,7 +14,7 @@ export interface LeaveGuardProps {
  * Asks before the page is left with unsaved work. A save that opens another page goes past it with `ignoreBlocker`.
  * An ended session is not held: nothing can be saved without logging in again.
  */
-export function LeaveGuard({ unsaved, warningText }: LeaveGuardProps) {
+export function LeaveGuard({ unsaved, warningText }: Readonly<LeaveGuardProps>) {
   const blocker = useBlocker({
     shouldBlockFn: ({ next }) => next.pathname !== LOGIN && unsaved(),
     enableBeforeUnload: unsaved,

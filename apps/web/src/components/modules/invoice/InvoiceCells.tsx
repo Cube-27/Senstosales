@@ -111,7 +111,7 @@ interface InvoiceCellsProps {
 }
 
 /** Where the invoice comes from: its challan once linked, else the box to find the challan or order by. */
-function SourceCells({ preview, onLink }: Pick<InvoiceCellsProps, "preview" | "onLink">) {
+function SourceCells({ preview, onLink }: Readonly<Pick<InvoiceCellsProps, "preview" | "onLink">>) {
   if (preview === null) {
     return (
       <SheetField label="Challan or order">

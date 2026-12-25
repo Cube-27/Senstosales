@@ -260,7 +260,7 @@ function valueMeasure({ fn }: Total, name: string, kind: Kind): Measure | null {
   if (fn !== "smallest" && fn !== "largest") return null;
   const sign = fn === "smallest" ? 1 : -1;
   const better = (best: Value, value: Value) => (best === null || sign * compare(value, best) < 0 ? value : best);
-  return { kind, of: (rows) => values(rows).reduce<Value>(better, null) };
+  return { kind, of: (rows) => values(rows).reduce<Value>((best, value) => better(best, value), null) };
 }
 
 /** Totals that add a field up. */

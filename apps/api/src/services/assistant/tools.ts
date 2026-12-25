@@ -261,7 +261,7 @@ export function assistantTools({ db, records }: ToolDeps) {
         if (wanted !== undefined && table.rows.length > 0) {
           try {
             show(desk, result, wanted);
-            lines.push("Shown to the user under your answer.");
+            lines.push("Shown to the user under your answer. To correct it, show another with the same title.");
           } catch (error) {
             if (!(error instanceof BadQuestion)) throw error;
             shownWell = false;

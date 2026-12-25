@@ -272,7 +272,7 @@ describe("/dc/create (SPEC-18 PR 2)", () => {
       "Packed in two cases",
       "Example Consignee",
     ]);
-    expect(router.history.length).toBe(before);
+    expect(router.history).toHaveLength(before);
     fireEvent.change(screen.getByLabelText("Quantity of item 20"), { target: { value: "2" } });
     save();
     await waitFor(() =>

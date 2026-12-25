@@ -297,7 +297,7 @@ describe("/invoice/create (SPEC-18 PR 4)", () => {
     fireEvent.change(box, { target: { value: "17" } });
     fireEvent.mouseDown(await screen.findByRole("option", { name: /17/ }));
     await screen.findByText("Invoice for 2 items. Total ₹566.40");
-    expect(router.history.length).toBe(before);
+    expect(router.history).toHaveLength(before);
     const typed = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
     expect(["Invoice No.", "Dated", "Buyer", "GSTIN/UIN", "Buyer Address"].map(typed)).toEqual([
       "INV-17",
