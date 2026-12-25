@@ -23,7 +23,8 @@ const LABELS = {
   "ORD-TYPE": /^ORD-TYPE$/i,
   "PO STATUS": /^PO STATUS$/i,
   "INSPECTION BY": /^INSPECTION BY\s*:?$/i,
-  "INSPECTION AT": /^INSPECTION AT(?: BHEL)?$/i,
+  // "INSPECTION AT BHEL" is what BHEL prints as the value of INSPECTION BY, not a label.
+  "INSPECTION AT": /^INSPECTION AT$/i,
   CURRENCY: /^CURRENCY$/i,
   "EX RATE": /^EX RATE$/i,
   "SUPP NAME M/S": /^SUPP NAME M\/S$/i,

@@ -76,6 +76,16 @@ describe("parsePoHeader", () => {
     ]);
   });
 
+  it("reads INSPECTION AT BHEL as who inspects, not as a label", () => {
+    const r = header(
+      page(
+        "<tr><td>INSPECTION BY :</td><td>INSPECTION AT BHEL</td></tr>" +
+          "<tr><td>EX RATE</td><td>CURRENCY</td></tr><tr><td>1</td><td>INR</td></tr>",
+      ),
+    );
+    expect(r.ok && [r.value.inspection, r.value.currency]).toEqual(["INSPECTION AT BHEL", "INR"]);
+  });
+
   it("reads labels printed with their value in one cell into the raw header", () => {
     const r = header(
       page(
