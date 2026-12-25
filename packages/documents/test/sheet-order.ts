@@ -9,20 +9,18 @@ const ORDER = {
   sheetPr: "tabColor outlinePr pageSetUpPr",
 };
 
-/** The names of the direct children of the first `parent` element in `xml`. */
+/** The names of the direct children of `parent` in `xml`. */
 function childrenOf(xml: string, parent: string): string[] {
   const names: string[] = [];
-  let depth = -1;
-  for (const [, close, name = "", empty] of xml.matchAll(/<(\/?)([\w:]+)[^>]*?(\/?)>/g)) {
-    if (depth < 0) {
-      if (name === parent && !close && !empty) depth = 0;
-    } else if (close) {
-      if (depth === 0) break;
-      depth -= 1;
-    } else {
-      if (depth === 0) names.push(name);
-      if (!empty) depth += 1;
+  const open: string[] = [];
+  for (const [, tag = ""] of xml.matchAll(/<([^?<>][^<>]*)>/g)) {
+    if (tag.startsWith("/")) {
+      open.pop();
+      continue;
     }
+    const [name = ""] = tag.split(/[\s/]/, 1);
+    if (open.at(-1) === parent) names.push(name);
+    if (!tag.endsWith("/")) open.push(name);
   }
   return names;
 }

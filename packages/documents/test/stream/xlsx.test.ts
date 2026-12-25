@@ -40,7 +40,8 @@ describe("xlsxChunks", () => {
   it("keeps the order Excel needs to open it, fitted to the page with a footer", async () => {
     const pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, horizontalCentered: true } as const;
     const rows = of({ number: "DOC-1", note: null, qty: 1 });
-    const bytes = Buffer.concat(await collect(xlsxChunks({ ...SHEET, pageSetup }, rows)));
+    const sheet = { ...SHEET, pageSetup, oddFooter: "&CPage &P of &N" };
+    const bytes = Buffer.concat(await collect(xlsxChunks(sheet, rows)));
     expect(outOfOrder(bytes)).toEqual([]);
   });
 
