@@ -1,4 +1,4 @@
-import { sumQty } from "@senstosales/domain";
+import { type Qty, sumQty } from "@senstosales/domain";
 import { fmtMoney, fmtQty } from "@senstosales/schemas";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
@@ -15,19 +15,25 @@ import type { SearchHit } from "../DocPicker.tsx";
 import { dcCreateBody, type DcFormValues, defaultsOf, type Dispatchable } from "./dc-form.ts";
 import { ChallanCells, DispatchGrid, lineValues, RemarkLines } from "./DCSheet.tsx";
 
-/** What is on the sheet in one line: how much of how many items, and any item typed over what is left. */
-function useSummary(data: Dispatchable | null) {
+/** Something to look at in the save bar: a number that is taken, else items over what is left. */
+function noteOf(items: Dispatchable["items"], qty: readonly Qty[], taken: boolean): string | null {
+  if (taken) return "This challan number is already used. Type another number.";
+  const over = items.filter((item, i) => (qty[i] ?? 0) > item.balanceQty).map((item) => item.poItemNo);
+  // Allowed (INV-32): the PO then shows a flag.
+  return over.length === 0 ? null : `More than what is left: item ${over.join(", ")}. You can still save.`;
+}
+
+/** What is on the sheet in one line, how much of how many items, and what to look at. */
+function useSummary(data: Dispatchable | null, taken: boolean) {
   const { watch } = useFormContext<DcFormValues>();
   const qty = watch("qty");
   const items = data?.items ?? [];
   const total = fmtMoney(lineValues(items, qty).total, { gemc: data?.po.isGemc ?? false });
   const filled = qty.filter((q) => q > 0).length;
-  const over = items.filter((item, i) => (qty[i] ?? 0) > item.balanceQty).map((item) => item.poItemNo);
   return {
     total,
     text: `Sending ${fmtQty(sumQty(qty))} in ${filled} of ${items.length} items. Value ${total}`,
-    // Allowed (INV-32): the PO then shows a flag.
-    note: over.length === 0 ? null : `More than what is left: item ${over.join(", ")}. You can still save.`,
+    note: noteOf(items, qty, taken),
   };
 }
 
@@ -62,7 +68,7 @@ function DCSheetForm({ data, onPick }: Readonly<DCSheetFormProps>) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const check = useNumberCheck("dc.numberCheck", number, dcDate);
-  const { total, text, note } = useSummary(data);
+  const { total, text, note } = useSummary(data, check.taken);
 
   /** Fills the sheet from the picked order, but for what is typed already, and goes on to the challan number. */
   async function linkOrder({ id }: SearchHit) {

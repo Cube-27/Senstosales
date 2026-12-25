@@ -320,6 +320,19 @@ describe("/invoice/create (SPEC-18 PR 4)", () => {
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 
+  it("packets that are not a whole number mark the cell and stop the save", async () => {
+    const calls = api();
+    renderApp(`/invoice/create?dc=${DC_ID}`);
+    await fill("INV-17");
+    const cell = screen.getByLabelText("Packets of item 20");
+    fireEvent.change(cell, { target: { value: "2.5" } });
+    expect(cell.getAttribute("aria-invalid")).toBe("true");
+    fireEvent.click(saveButton());
+    expect(screen.getByRole("alert").textContent).toBe("Item 20: type packets as a whole number, or leave it empty.");
+    await waitFor(() => expect(document.activeElement).toBe(cell));
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
   it("moves with Enter and the arrows, and pastes a block from Excel over the grid", async () => {
     api();
     renderApp(`/invoice/create?po=${PO_ID}`);

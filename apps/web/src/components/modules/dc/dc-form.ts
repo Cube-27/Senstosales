@@ -2,7 +2,8 @@
 import { type IsoDate, type Qty, sumQty } from "@senstosales/domain";
 import type { RouteOutput } from "@senstosales/schemas";
 
-import { blankToNull, countOrNull } from "../../../lib/text.ts";
+import { packetsError } from "../packets.ts";
+import { blankToNull, countOrNull, isCountText } from "../../../lib/text.ts";
 import { todayIst } from "../../../lib/today.ts";
 
 export type Dispatchable = RouteOutput<"dc.dispatchable">;
@@ -50,6 +51,8 @@ export function dcCreateBody(data: Dispatchable, v: DcFormValues) {
   if (number === "") return { error: "Type the challan number.", field: "number" } as const;
   if (v.dcDate === "") return { error: "Type the challan date.", field: "dcDate" } as const;
   if (!v.qty.some((q) => q > 0)) return { error: "Type a quantity for at least one item.", field: "qty.0" } as const;
+  const notCount = v.packets.findIndex((packets) => !isCountText(packets));
+  if (notCount !== -1) return packetsError(data.items[notCount]?.poItemNo, notCount);
   const remarks = v.notes.map((n) => n.text.trim()).filter((n) => n !== "");
   return {
     ...data.defaults,

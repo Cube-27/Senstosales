@@ -15,6 +15,7 @@ import {
   SheetField,
   SheetTable,
 } from "../../common/index.ts";
+import { isCountText } from "../../../lib/text.ts";
 import { DocPicker, type SearchHit } from "../DocPicker.tsx";
 import type { DcFormValues, Dispatchable, DispatchItem } from "./dc-form.ts";
 
@@ -112,7 +113,7 @@ export function ChallanCells({ data, numberError, onLink }: Readonly<ChallanCell
 }
 
 function DispatchRow({ item, index, value }: Readonly<{ item: DispatchItem; index: number; value: string }>) {
-  const { control, register } = useFormContext<DcFormValues>();
+  const { control, register, watch } = useFormContext<DcFormValues>();
   const row = ITEMS_ROW + index;
   return (
     <tr>
@@ -146,6 +147,7 @@ function DispatchRow({ item, index, value }: Readonly<{ item: DispatchItem; inde
           inputMode="numeric"
           className="text-right"
           aria-label={`Packets of item ${item.poItemNo}`}
+          aria-invalid={!isCountText(watch(`packets.${index}`))}
           {...sheetCell(row, 6)}
         />
       </SheetTable.Cell>

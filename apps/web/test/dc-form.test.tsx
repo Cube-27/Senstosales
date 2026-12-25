@@ -137,6 +137,10 @@ describe("/dc/create (SPEC-18 PR 2)", () => {
     await fill("17");
     expect(await screen.findByText("Already used")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Save challan" }) as HTMLButtonElement).disabled).toBe(true);
+    // More than what is left too: the bar says what stops the save, not that it can be saved.
+    fireEvent.change(screen.getByLabelText("Quantity of item 10"), { target: { value: "12" } });
+    expect(screen.getByText("This challan number is already used. Type another number.")).toBeTruthy();
+    expect(screen.queryByText(/You can still save/)).toBeNull();
     expect(calls.find((c) => c.path === "/api/dc/number-check")?.query).toEqual({ number: "17", date: "2025-05-02" });
   });
 
@@ -204,6 +208,22 @@ describe("/dc/create (SPEC-18 PR 2)", () => {
     value: null,
     links: { dcs: [], invoices: [], srvs: [], po: null },
   };
+  it.each(["2.5", "two", "1,200"])("packets typed as %s mark the cell and stop the save", async (packets) => {
+    const calls = api();
+    renderApp(`/dc/create?po=${PO_ID}`);
+    await fill("17");
+    fireEvent.change(screen.getByLabelText("Quantity of item 20"), { target: { value: "1" } });
+    const cell = screen.getByLabelText("Packets of item 20");
+    fireEvent.change(cell, { target: { value: packets } });
+    expect(cell.getAttribute("aria-invalid")).toBe("true");
+    save();
+    expect(screen.getByRole("alert").textContent).toBe("Item 20: type packets as a whole number, or leave it empty.");
+    await waitFor(() => expect(document.activeElement).toBe(cell));
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    fireEvent.change(cell, { target: { value: " 2 " } });
+    expect(cell.getAttribute("aria-invalid")).toBe("false");
+  });
+
   it("links a PO picked from the search", async () => {
     const calls = api({ "GET /api/search": () => [HIT] });
     const { router } = renderApp("/dc/create");

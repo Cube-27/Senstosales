@@ -5,7 +5,8 @@ import { invoiceLineTax, invoiceTotals, type IsoDate, type LineTax, type Qty, su
 import type { RouteOutput } from "@senstosales/schemas";
 
 import { mergeDefaults, sameValue } from "../../../lib/form-defaults.ts";
-import { blankToNull, countOrNull } from "../../../lib/text.ts";
+import { packetsError } from "../packets.ts";
+import { blankToNull, countOrNull, isCountText } from "../../../lib/text.ts";
 
 export type Preview = RouteOutput<"invoice.previewPo">;
 type PreviewLine = Preview["lines"][number];
@@ -115,6 +116,8 @@ export function invoiceCreateBody(preview: Preview, v: InvoiceFormValues) {
   if (number === "") return { error: "Type the invoice number.", field: "number" } as const;
   if (v.buyerName.trim() === "") return { error: "Choose the buyer.", field: "buyerName" } as const;
   if (v.invoiceDate === "") return { error: "Type the invoice date.", field: "invoiceDate" } as const;
+  const notCount = v.packets.findIndex((packets) => !isCountText(packets));
+  if (notCount !== -1) return packetsError(preview.lines[notCount]?.poItemNo, notCount);
   const fields = {
     ...preview.header,
     number,

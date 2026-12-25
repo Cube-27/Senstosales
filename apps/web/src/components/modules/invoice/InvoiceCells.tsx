@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Controller, useFormContext } from "react-hook-form";
 
 import { apiQuery } from "../../../lib/api.ts";
+import { isCountText } from "../../../lib/text.ts";
 import {
   Autocomplete,
   DatePicker,
@@ -222,7 +223,7 @@ function EntryRow({
   readonly tax: LineTax;
   readonly gemc: boolean;
 }) {
-  const { register } = useFormContext<InvoiceFormValues>();
+  const { register, watch } = useFormContext<InvoiceFormValues>();
   const row = ITEMS_ROW + index;
   return (
     <InvoiceRow line={line} tax={tax} gemc={gemc}>
@@ -240,6 +241,7 @@ function EntryRow({
           inputMode="numeric"
           className="text-right"
           aria-label={`Packets of item ${line.poItemNo}`}
+          aria-invalid={!isCountText(watch(`packets.${index}`))}
           {...sheetCell(row, 3)}
         />
       </SheetTable.Cell>
