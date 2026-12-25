@@ -28,8 +28,10 @@ export {
   linePackets,
   manualPoValue,
   poUninvoicedQty,
+  sentNotBilledQty,
   supplyProgressPct,
 } from "./quantities.ts";
+export { meanOf, meanTenths, shareTenths } from "./figures.ts";
 export type { ItemStatus, ItemStatusInput, PoStatus } from "./status.ts";
 export { itemStatus, poStatus } from "./status.ts";
 export type { DocKey, Fy } from "./fy.ts";
@@ -55,4 +57,4 @@ export { deliveryDue, pendingValueOfItems, TRACKED_STATUSES } from "./tracker.ts
 export type { ListProgress } from "./list-exports.ts";
 export { dcListProgress, dcListTotals, invoiceListProgress } from "./list-exports.ts";
 export type { DashboardRange } from "./dashboard.ts";
-export { averageLeadTimeDays, defaultReportRange, pendingDispatchQty, rangeStart } from "./dashboard.ts";
+export { averageLeadTimeDays, defaultReportRange, leadTimeDays, pendingDispatchQty, rangeStart } from "./dashboard.ts";

@@ -91,4 +91,14 @@ export const MIGRATIONS: readonly [Migration, ...Migration[]] = [
       "ALTER TABLE `dc` ADD `lot_no` text;",
     ],
   },
+  {
+    version: 6,
+    name: "line_indexes",
+    statements: [
+      "CREATE INDEX `invoice_item_po_item_id_idx` ON `invoice_item` (`po_item_id`);",
+      "CREATE INDEX `invoice_item_dc_item_id_idx` ON `invoice_item` (`dc_item_id`);",
+      "CREATE INDEX `po_lot_po_item_id_idx` ON `po_lot` (`po_item_id`);",
+      "CREATE INDEX `source_document_kind_key_idx` ON `source_document` (`supplier_id`,`kind`,`key`);",
+    ],
+  },
 ];

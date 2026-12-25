@@ -28,7 +28,7 @@ export function AppChrome({ children }: { readonly children: ReactNode }) {
               <AssistantButton />
             </div>
           </header>
-          <main className="app-shell-main flex-1 overflow-y-auto bg-background">
+          <main className="app-shell-main flex-1 overflow-y-auto bg-background [scrollbar-gutter:stable]">
             <div className="app-shell-container mx-auto max-w-[var(--container-max)] p-[var(--container-padding)]">
               {children}
             </div>

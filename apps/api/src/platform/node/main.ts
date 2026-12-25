@@ -5,6 +5,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import { getCACertificates, setDefaultCACertificates } from "node:tls";
 import { fileURLToPath } from "node:url";
 
 import { getRequestListener } from "@hono/node-server";
@@ -96,7 +97,13 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   };
 }
 
+/** Trusts what Windows trusts too. Some virus scanners sign web traffic with their own certificate, which only Windows
+ * knows; without it every call to BHEL, Claude and Groq fails as if there were no internet. */
+const trustSystemCertificates = (): void =>
+  setDefaultCACertificates([...getCACertificates("default"), ...getCACertificates("system")]);
+
 async function serve(web: WebFiles, scraper: Scraper | undefined): Promise<void> {
+  trustSystemCertificates();
   const server = await startServer({
     dataDir: resolveDataDir(process.env),
     web,

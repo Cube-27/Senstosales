@@ -118,6 +118,15 @@ describe("PUT /api/invoice/:id", () => {
     expect((await r.flags()).filter((f) => f.type === "DOC_NUMBER_CONFLICT")).toEqual([]);
   });
 
+  test("creating an invoice that an SRV of another PO already cites flags that PO at once (INV-53)", async () => {
+    const r = await withDc();
+    const other = await r.storedPo({ ...PO, poNumber: "4500002" });
+    await srvCiting(r, "4500002", "25/04/2025", "31");
+    await r.createInvoice({ dcId: r.dcId, number: "31", invoiceDate: "2025-04-03", lines: r.lines });
+    const conflicts = (await r.flags()).filter((f) => f.type === "DOC_NUMBER_CONFLICT");
+    expect(conflicts.map((f) => f.poId)).toEqual([other.poId]);
+  });
+
   test("an SRV of another PO that loses its link is flagged on that PO", async () => {
     const r = await withInvoice31();
     const other = await r.storedPo({ ...PO, poNumber: "4500002" });

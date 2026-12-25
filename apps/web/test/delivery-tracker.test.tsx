@@ -46,7 +46,15 @@ const lot = (tag: string, over: Record<string, unknown> = {}) => ({
 const ROWS = [
   lot("1"),
   lot("2", { lotNo: 2, delyDate: "2025-06-05", entryAllowDate: null, daysToDue: 4, overdue: false }),
-  lot("3", { lotNo: 3, delyDate: "2025-06-01", daysToDue: 0, overdue: false }),
+  lot("3", {
+    lotNo: 3,
+    delyDate: "2025-06-01",
+    daysToDue: 0,
+    overdue: false,
+    dspQty: "4",
+    rcdQty: "6",
+    balanceQty: "4",
+  }),
   lot("4", {
     lotNo: 4,
     delyDate: "2025-05-20",
@@ -82,13 +90,13 @@ describe("delivery tracker (SPEC-17 PR 3)", () => {
   it("shows the counts and each lot's order, dates, lateness and quantities, late lots highlighted", async () => {
     const calls = trackerApi();
     renderApp("/delivery-tracker");
-    expect(await screen.findByRole("heading", { level: 1, name: "Delivery Tracker" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Delivery tracker" })).toBeTruthy();
     await waitFor(() =>
       expect(cards()).toEqual([
         ["Late", "1"],
         ["Due in the next 7 days", "2"],
         ["Due this month", "3"],
-        ["Value left to send", "₹ rupees 1.50 L"],
+        ["Value left to send", "₹ rupees 1.50L"],
       ]),
     );
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
@@ -98,6 +106,7 @@ describe("delivery tracker (SPEC-17 PR 3)", () => {
       "Late?",
       "Ordered",
       "Sent",
+      "Received",
       "Left to send",
       "",
     ]);
@@ -109,11 +118,11 @@ describe("delivery tracker (SPEC-17 PR 3)", () => {
           .map((c) => c.textContent),
       ),
     ).toEqual([
-      ["4500001", "Lot 1 · M-10 · Hex bolt", "30/05/2025", "2 days late", "10", "0", "10", "Make challan"],
-      ["4500001", "Lot 2 · M-10 · Hex bolt", "05/06/2025", "Due in 4 days", "10", "0", "10", "Make challan"],
-      ["4500001", "Lot 3 · M-10 · Hex bolt", "01/06/2025", "Due today", "10", "0", "10", "Make challan"],
+      ["4500001", "Lot 1 · M-10 · Hex bolt", "30/05/2025", "2 days late", "10", "0", "0", "10", "Make challan"],
+      ["4500001", "Lot 2 · M-10 · Hex bolt", "05/06/2025", "Due in 4 days", "10", "0", "0", "10", "Make challan"],
+      ["4500001", "Lot 3 · M-10 · Hex bolt", "01/06/2025", "Due today", "10", "4", "6", "4", "Make challan"],
       // Sent in full and waiting for its receipt: never late, and nothing to make a challan for.
-      ["4500001", "Lot 4 · M-10 · Hex bolt", "20/05/2025", "All sent", "10", "10", "0", ""],
+      ["4500001", "Lot 4 · M-10 · Hex bolt", "20/05/2025", "All sent", "10", "10", "0", "0", ""],
     ]);
     expect(bodyRows().map((r) => r.hasAttribute("data-highlighted"))).toEqual([true, false, false, false]);
     expect(

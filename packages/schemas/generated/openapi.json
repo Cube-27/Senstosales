@@ -9725,11 +9725,11 @@
                 "properties": {
                   "claudeKey": {
                     "type": "string",
-                    "minLength": 1
+                    "pattern": "^[!-~]+$"
                   },
                   "groqKey": {
                     "type": "string",
-                    "minLength": 1
+                    "pattern": "^[!-~]+$"
                   }
                 }
               }

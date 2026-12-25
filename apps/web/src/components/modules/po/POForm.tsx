@@ -6,9 +6,10 @@ import { useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 
 import { api, apiQuery, useInvalidate } from "../../../lib/api.ts";
+import { isChanged } from "../../../lib/form-defaults.ts";
 import { Save } from "../../../lib/icons.ts";
 import { todayIst } from "../../../lib/today.ts";
-import { Button, PageHeader, QueryState, SaveBar, Sheet } from "../../common/index.ts";
+import { Button, LeaveGuard, PageHeader, QueryState, SaveBar, Sheet } from "../../common/index.ts";
 import { emptyForm, formBody, formError, formFromDetail, formTotal, type FormValues, usedItems } from "./po-form.ts";
 import { ItemGrid, OrderCells, OrderFoot } from "./POSheet.tsx";
 
@@ -30,13 +31,17 @@ function POFormView({ detail }: POFormProps) {
   const router = useRouter();
   const invalidate = useInvalidate();
   const storedItemNos = detail?.items.map((i) => i.poItemNo) ?? [];
-  const form = useForm<FormValues>({ defaultValues: detail ? formFromDetail(detail) : emptyForm(todayIst()) });
+  const start = detail ? formFromDetail(detail) : emptyForm(todayIst());
+  const form = useForm<FormValues>({ defaultValues: start });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const values = form.watch();
   const used = usedItems(values.items, storedItemNos);
   const total = formTotal(used);
   const gemc = values.gemcNumber.trim() !== "";
+
+  /** Rows left empty are not work to lose. */
+  const withoutEmptyRows = (v: FormValues) => ({ ...v, items: usedItems(v.items, storedItemNos) });
 
   async function save() {
     const typed = form.getValues();
@@ -56,7 +61,7 @@ function POFormView({ detail }: POFormProps) {
           })
         : await api.request("po.create", { body });
       await invalidate("po");
-      void navigate({ to: "/po/$id", params: { id: po.id } });
+      void navigate({ to: "/po/$id", params: { id: po.id }, ignoreBlocker: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : "The order could not be saved. Try again.");
     } finally {
@@ -90,6 +95,10 @@ function POFormView({ detail }: POFormProps) {
             Save order
           </Button>
         </SaveBar>
+        <LeaveGuard
+          unsaved={() => isChanged(withoutEmptyRows(form.getValues()), withoutEmptyRows(start))}
+          warningText="This order is not saved. If you leave now, what you typed is lost."
+        />
       </div>
     </FormProvider>
   );

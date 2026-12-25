@@ -277,6 +277,23 @@ describe("errors use one body shape", () => {
     });
   });
 
+  it.each([
+    ["database or disk is full", "disk-full", "The disk is full. Free some space, then try again. Nothing was saved."],
+    [
+      "attempt to write a readonly database",
+      "read-only",
+      "SenstoSales cannot write to its data folder. Restart the PC, then try again.",
+    ],
+  ])("a save refused with '%s' says what to do", async (error, code, message) => {
+    const { send } = testApp({
+      "buyers.list": () => {
+        throw new Error(error);
+      },
+    });
+    const res = await send("/api/buyers");
+    expect([res.status, await res.json()]).toEqual([500, { code, message }]);
+  });
+
   it("an unknown API path is a 404 in the same shape", async () => {
     const { send } = testApp();
     const res = await send("/api/does-not-exist");

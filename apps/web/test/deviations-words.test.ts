@@ -37,6 +37,14 @@ describe("mismatch sentences (INV-58)", () => {
       flag("OVER_DISPATCH", "po_item", { field: "dsp_qty", expected: "77", actual: "500" }),
     ],
     [
+      "2 sent, but only 1 was ordered.",
+      flag("OVER_DISPATCH", "po_item", { field: "dsp_qty", expected: "1", actual: "2" }),
+    ],
+    [
+      "The receipt says 1 was ordered. The order says 2.",
+      flag("QTY_MISMATCH", "srv_item", { field: "ord_qty", expected: "2", actual: "1" }),
+    ],
+    [
       "12 invoiced, but only 10 were ordered.",
       flag("OVER_INVOICE", "po_item", { field: "invoiced_qty", expected: "10", actual: "12" }),
     ],
@@ -66,6 +74,11 @@ describe("mismatch sentences (INV-58)", () => {
   ])("%s", (sentence, row) => {
     expect(whatIsWrong(row)).toBe(sentence);
     expect(whatToDo(row)).toMatch(/^(Check|Ask|Get) .+\.$/);
+  });
+
+  it("names the order item where the screen knows it", () => {
+    const over = flag("OVER_DISPATCH", "po_item", { expected: "10", actual: "12" });
+    expect(whatIsWrong(over, "20")).toBe("Item 20: 12 sent, but only 10 were ordered.");
   });
 
   it("gives every type a name of its own, with no code in it", () => {

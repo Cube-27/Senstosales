@@ -2,7 +2,7 @@
 // data, a failed step can be tried again, and the keys never leave the API. Synthetic values only (C1).
 import type { NodeDb } from "@senstosales/db/node";
 import { routes } from "@senstosales/schemas";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   type Message,
@@ -66,7 +66,7 @@ const tools = (...content: ReplyBlock[]): ModelReply => ({ stop: "tools", conten
 const says = (text: string): ModelReply => ({ stop: "answer", content: [{ type: "text", text }] });
 
 /** The app with an assistant whose model gives `script` in turn; `asked` keeps what the model was sent. */
-function assistantApp(...script: (ModelReply | Error)[]) {
+function assistantApp(...script: (ModelReply | Error | "hangs")[]) {
   const asked: ModelRequest[] = [];
   const logger = memoryLogger();
   const services = createServices({
@@ -81,6 +81,11 @@ function assistantApp(...script: (ModelReply | Error)[]) {
           expect(key).toBe(CLAUDE_KEY);
           asked.push(request);
           const next = script[asked.length - 1] ?? new Error("the script has ended");
+          if (next === "hangs") {
+            return new Promise((_, reject) => {
+              request.signal.addEventListener("abort", () => reject(new OutsideError("stopped", "given up")));
+            });
+          }
           return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
         },
       },
@@ -102,6 +107,9 @@ function assistantApp(...script: (ModelReply | Error)[]) {
   const saveKeys = () => client.request("assistant.setKeys", { body: { claudeKey: CLAUDE_KEY, groqKey: GROQ_KEY } });
   return { asked, ask, client, logger, saveKeys, send };
 }
+
+const NOTE =
+  "(From the app: today is 01/06/2025 in India, financial year 2025-26. Newest records: order 01/05/2025, challan 05/05/2025, invoice 06/05/2025, receipt 10/05/2025.)";
 
 /** What the last tools answered the model. */
 function toolAnswers(messages: readonly Message[]) {
@@ -170,6 +178,162 @@ describe("answers from the app's data (INV-122)", () => {
     expect(second).toMatchObject({ conversationId: first.conversationId, answer: { text: "Second.", blocks: [] } });
     expect(app.asked[1]!.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
     expect(app.asked[1]!.system).toBe(app.asked[0]!.system);
+    // The day and the newest records are told once, beside the question; the instructions never change.
+    expect(app.asked[1]!.messages.map(({ content }) => content.map((block) => "text" in block && block.text))).toEqual([
+      [NOTE, "one"],
+      ["First."],
+      ["two"],
+    ]);
+  });
+
+  it("tells the new day when the app was left open overnight", async () => {
+    const app = assistantApp(says("First."), says("Second."));
+    await app.saveKeys();
+    const { conversationId } = await app.ask("one");
+    const today = vi.spyOn(fixedClock, "today").mockReturnValue("2025-06-02" as never);
+    try {
+      await app.ask("two", conversationId);
+    } finally {
+      today.mockRestore();
+    }
+    expect(JSON.stringify(app.asked[1]!.messages.at(-1))).toContain("today is 02/06/2025");
+  });
+
+  const ORDERS_LEFT = {
+    from: "orders",
+    totals: [
+      { name: "Orders", fn: "count" },
+      { name: "Left", fn: "sum", field: "left_to_send_value" },
+    ],
+  };
+  const say = (text: string, question: object = ORDERS_LEFT) => tools(use("query", { ...question, say: text }));
+
+  it("answers in one step when the model wrote the sentence, with the app's own figures in it", async () => {
+    const app = assistantApp(say("{Orders} orders, {Left} left."), says("Next."));
+    await app.saveKeys();
+    const turn = await app.ask("pending?");
+    expect(turn).toMatchObject({ state: "done", answer: { text: "2 orders, ₹800.00 left." } });
+    expect(app.asked).toHaveLength(1);
+    // The next question follows what the person read.
+    await app.ask("and?", turn.conversationId);
+    expect(app.asked[1]!.messages.map((m) => m.role)).toEqual(["user", "assistant", "user", "assistant", "user"]);
+    expect(app.asked[1]!.messages[3]?.content).toEqual([{ type: "text", text: "2 orders, ₹800.00 left." }]);
+  });
+
+  it("shows a list with its sentence in one step, and the table while it goes on", async () => {
+    const show = { title: "Orders", as: "table", columns: ["order"] };
+    const list = { from: "orders", columns: ["order"], show };
+    const one = assistantApp(say("{rows} orders.", list));
+    await one.saveKeys();
+    expect(await one.ask("orders?")).toMatchObject({
+      answer: { text: "2 orders.", blocks: [{ title: "Orders", total: 2 }] },
+    });
+
+    const two = assistantApp(tools(use("query", list)), says("Two."));
+    await two.saveKeys();
+    const first = await two.client.request("assistant.ask", { body: { conversationId: null, text: "orders?" } });
+    expect(first).toMatchObject({ state: "working", answer: { text: "", blocks: [{ title: "Orders" }] } });
+  });
+
+  it.each([
+    ["nothing was found", "{rows} orders.", { from: "orders", where: [{ field: "order", op: "is", value: "9" }] }],
+    [
+      "the total is zero",
+      "{Billed} billed.",
+      {
+        from: "orders",
+        where: [{ field: "order", op: "is", value: "4500002" }],
+        totals: [{ name: "Billed", fn: "sum", field: "billed" }],
+      },
+    ],
+    ["it names a column that is not there", "{Value} left.", ORDERS_LEFT],
+    ["it has a number of its own", "{Orders} orders from 57 buyers.", ORDERS_LEFT],
+    ["a limit hides how many there are", "{rows} orders.", { from: "orders", columns: ["order"], limit: 1 }],
+    [
+      "an average needs a look",
+      "{Mean} each.",
+      {
+        from: "orders",
+        totals: [{ name: "Mean", fn: "average", field: "left_to_send_value" }],
+      },
+    ],
+    [
+      "its table could not be shown",
+      "{rows} orders.",
+      {
+        from: "orders",
+        columns: ["order"],
+        show: { title: "Orders", as: "table", columns: ["nothing"] },
+      },
+    ],
+  ])("looks at the result first when %s", async (_, text, question) => {
+    const app = assistantApp(say(text, question), says("Looked."));
+    await app.saveKeys();
+    expect(await app.ask("orders?")).toMatchObject({ answer: { text: "Looked.", blocks: [] } });
+  });
+
+  it("sends back an answer with an amount no result has, once", async () => {
+    const app = assistantApp(
+      tools(use("query", ORDERS_LEFT)),
+      says("₹900.00 is left."),
+      says("₹800.00 is left."),
+      says("₹77.00 is left."),
+      says("₹77.00 is left."),
+    );
+    await app.saveKeys();
+    const turn = await app.ask("left?");
+    expect(turn.answer?.text).toBe("₹800.00 is left.");
+    expect(JSON.stringify(app.asked[2]!.messages.at(-1))).toContain("no result has ₹900.00");
+    // Said twice, it stands: the check must not keep the person waiting.
+    expect((await app.ask("sure?", turn.conversationId)).answer?.text).toBe("₹77.00 is left.");
+    expect(app.asked).toHaveLength(5);
+  });
+
+  it("offers the close numbers for one that does not exist, and says when only its lines are missing", async () => {
+    const where = (value: string) => [{ field: "order", op: "is", value }];
+    const app = assistantApp(
+      tools(
+        use("query", { from: "orders", where: where("4500091") }, "a"),
+        use("query", { from: "challans", where: where("4500002") }, "b"),
+        use("query", { from: "orders", where: where("4500002") }, "c"),
+      ),
+      says("Which one?"),
+    );
+    await app.saveKeys();
+    await app.ask("order 4500091");
+    const [wrong, empty, right] = toolAnswers(app.asked[1]!.messages).map((r) => r.content);
+    expect(wrong).toContain("No order has the number 4500091. Close ones: 4500001, 4500002.");
+    expect(empty).toContain("The order 4500002 is in the app but has nothing in challans.");
+    expect(right).not.toContain("\n");
+  });
+
+  it("a new question ends the one still being answered", async () => {
+    const app = assistantApp(tools(use("query", { from: "orders" })), "hangs", says("Second."));
+    await app.saveKeys();
+    const { conversationId } = await app.client.request("assistant.ask", {
+      body: { conversationId: null, text: "one" },
+    });
+    const first = app.client.request("assistant.next", { params: { id: conversationId } });
+    await vi.waitFor(() => expect(app.asked).toHaveLength(2));
+    expect((await app.ask("two", conversationId)).answer?.text).toBe("Second.");
+    expect(await first).toMatchObject({ state: "failed", note: "Stopped." });
+    // Nothing went wrong, so nothing is logged.
+    expect(app.logger.lines).toEqual([]);
+  });
+
+  it("a question replaced before its turn is not sent to the model", async () => {
+    const app = assistantApp(tools(use("query", { from: "orders" })), "hangs", says("Third."));
+    await app.saveKeys();
+    const { conversationId } = await app.client.request("assistant.ask", {
+      body: { conversationId: null, text: "one" },
+    });
+    const first = app.client.request("assistant.next", { params: { id: conversationId } });
+    await vi.waitFor(() => expect(app.asked).toHaveLength(2));
+    const [second, third] = await Promise.all([app.ask("two", conversationId), app.ask("three", conversationId)]);
+    expect(await first).toMatchObject({ state: "failed" });
+    expect(second).toMatchObject({ state: "failed", note: "Stopped." });
+    expect(third.answer?.text).toBe("Third.");
+    expect(app.asked).toHaveLength(3);
   });
 
   it("reads a record in full, offers the official files and opens screens", async () => {
@@ -197,17 +361,13 @@ describe("answers from the app's data (INV-122)", () => {
 
   it("ends with the words said beside a shown table, without another reply", async () => {
     const app = assistantApp(
-      tools(use("query", { from: "orders", columns: ["order"] })),
-      tools(
-        { type: "text", text: "In all ₹20,716,752.85." },
-        use("show", { result: "r1", title: "Orders", as: "table" }),
-      ),
+      tools(use("query", { from: "orders", columns: ["order", "left_to_send_value"] })),
+      tools({ type: "text", text: "In all ₹400." }, use("show", { result: "r1", title: "Orders", as: "table" })),
       says("Next."),
     );
     await app.saveKeys();
     const first = await app.ask("orders?");
-    // Digits grouped the Western way are put right.
-    expect(first).toMatchObject({ answer: { text: "In all ₹2,07,16,752.85.", blocks: [{ title: "Orders" }] } });
+    expect(first).toMatchObject({ answer: { text: "In all ₹400.", blocks: [{ title: "Orders" }] } });
     expect(app.asked).toHaveLength(2);
     const params = { id: first.conversationId };
     expect(await app.client.request("assistant.next", { params })).toMatchObject({
@@ -317,6 +477,58 @@ describe("the datasets", () => {
     ]);
     for (const name of ["invoice_items", "mismatches", "history"]) await load(name);
   });
+
+  it("tell goods sent but not billed from goods still on order, and time the first receipt", async () => {
+    // 10 ordered, 6 sent, none on an invoice line: 6 sent and not billed, though 10 are left to bill.
+    expect((await load("order_items"))[0]).toMatchObject({
+      left_to_bill: 10_000,
+      sent_not_billed: 6_000,
+      sent_not_billed_value: 600_00000,
+    });
+    expect(await load("orders")).toMatchObject([
+      { first_receipt: "2025-05-10", days_to_first_receipt: 30, first_due: "2025-05-20", late: true },
+      { first_receipt: null, days_to_first_receipt: null, first_due: "2025-07-01", late: false },
+    ]);
+  });
+
+  it("count a line without packets as one, as the invoice prints it (INV-117)", async () => {
+    const r = rows(db);
+    await db.batch([
+      r.dcItem({ id: id("E2"), dcId: DC1, poItemId: id("A1"), dspQty: 1_000 }),
+      r.invoiceItem({ id: id("M1"), invoiceId: INV1, poItemId: id("A1"), qty: 1_000 }),
+    ]);
+    expect(await load("challans")).toMatchObject([{ packets: 3 }]);
+    expect((await load("challan_items")).map((row) => row["packets"])).toEqual([2, 1]);
+    expect(await load("invoice_items")).toMatchObject([{ packets: 1 }]);
+  });
+
+  it("give an invoice's lines the GEMC number of the invoice, not of its order", async () => {
+    const r = rows(db);
+    await db.batch([
+      r.invoice({
+        id: id("N2"),
+        poId: PO2,
+        number: "82",
+        invoiceDate: "2025-05-07",
+        total: 118_00000,
+        createdAt: "2025-05-07T00:00:00.000Z",
+        gemcNumber: "GEMC-EDITED",
+      }),
+      r.invoiceItem({ id: id("M2"), invoiceId: id("N2"), poItemId: id("A2"), qty: 1_000 }),
+    ]);
+    expect((await load("invoices")).find((row) => row["invoice"] === "82")).toMatchObject({
+      gemc_number: "GEMC-EDITED",
+    });
+    expect(await load("invoice_items")).toMatchObject([{ invoice: "82", gemc_number: "GEMC-EDITED" }]);
+  });
+
+  it("say which receipt lines match no item of an order (INV-40)", async () => {
+    await db.batch([rows(db).srvItem({ id: id("V2"), srvId: id("S1"), poItemId: null, poItemNo: 99, rcdQty: 7_000 })]);
+    expect((await load("receipt_lines")).map((row) => [row["received"], row["on_order_item"]])).toEqual([
+      [5_000, true],
+      [7_000, false],
+    ]);
+  });
 });
 
 describe("it changes nothing (INV-121)", () => {
@@ -402,6 +614,7 @@ describe("when a step fails", () => {
       {
         role: "user",
         content: [
+          { type: "text", text: NOTE },
           { type: "text", text: "one" },
           { type: "text", text: "two" },
         ],

@@ -4,14 +4,12 @@
 // only the chosen one shows, so switching keeps edits and moves nothing above it; messages have reserved slots (C8).
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
-import { useBlocker } from "@tanstack/react-router";
 import { type ReactNode, useMemo, useState } from "react";
 import { type FieldErrors, FormProvider, useForm } from "react-hook-form";
 
 import { cn } from "../../../lib/cn.ts";
 import { serverErrors, showServerErrors } from "../../../lib/form-errors.ts";
-import { LOGIN } from "../../../lib/session.ts";
-import { Button, ButtonGroup, ConfirmDialog, PageHeader, useToast } from "../../common/index.ts";
+import { Button, ButtonGroup, LeaveGuard, PageHeader, useToast } from "../../common/index.ts";
 import { AssistantKeysField } from "./AssistantKeysField.tsx";
 import { BackupPanel } from "./BackupPanel.tsx";
 import { BhelLoginField } from "./BhelLoginField.tsx";
@@ -118,13 +116,6 @@ export function SettingsScreen() {
   const save = useSaveSettings();
   const { toast } = useToast();
 
-  // A password change or reset ends the session: unsaved edits cannot be saved, so the way to the login is not held.
-  const blocker = useBlocker({
-    shouldBlockFn: ({ next }) => isDirty && next.pathname !== LOGIN,
-    enableBeforeUnload: () => isDirty,
-    withResolver: true,
-  });
-
   const submit = form.handleSubmit(async (values) => {
     if (!supplier.data || !settings.data) return;
     const { dirtyFields } = form.formState;
@@ -226,14 +217,9 @@ export function SettingsScreen() {
         onReload={() => void reload()}
       />
 
-      <ConfirmDialog
-        open={blocker.status === "blocked"}
-        onClose={() => blocker.reset?.()}
-        onConfirm={() => blocker.proceed?.()}
-        title="Leave without saving?"
+      <LeaveGuard
+        unsaved={() => isDirty}
         warningText="You changed something in Settings and did not save it. If you leave now, the changes are lost."
-        confirmLabel="Leave without saving"
-        cancelLabel="Stay here"
       />
     </div>
   );

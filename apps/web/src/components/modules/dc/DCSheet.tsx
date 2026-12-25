@@ -2,7 +2,6 @@
 // numbered remarks.
 import { qtyValue, type Qty, sumMoney, sumQty } from "@senstosales/domain";
 import { fmtDate, fmtMoney, fmtQty } from "@senstosales/schemas";
-import { useNavigate } from "@tanstack/react-router";
 import { Controller, useFieldArray, useFormContext } from "react-hook-form";
 
 import {
@@ -16,7 +15,8 @@ import {
   SheetField,
   SheetTable,
 } from "../../common/index.ts";
-import { DocPicker } from "../DocPicker.tsx";
+import { isCountText } from "../../../lib/text.ts";
+import { DocPicker, type SearchHit } from "../DocPicker.tsx";
 import type { DcFormValues, Dispatchable, DispatchItem } from "./dc-form.ts";
 
 /** The first rows of the sheet are its top cells; the items follow, then the remarks. */
@@ -40,35 +40,37 @@ export function lineValues(items: readonly DispatchItem[], qty: readonly Qty[]) 
   return { values, total: sumMoney(values) };
 }
 
+interface ChallanCellsProps {
+  readonly data: Dispatchable | null;
+  readonly numberError: string | undefined;
+  /** An order was picked for the challan. */
+  onLink(hit: SearchHit): void;
+}
+
 /** The order's cell: its number once linked, else the box to find it by. */
-function OrderCell({ data }: { readonly data: Dispatchable | null }) {
-  const navigate = useNavigate();
+function OrderCell({ data, onLink }: Readonly<Pick<ChallanCellsProps, "data" | "onLink">>) {
+  if (data === null) {
+    return (
+      <SheetField label="Your Order No.">
+        <DocPicker types={["po"]} placeholder="Type the order number" autoFocus onLink={onLink} />
+      </SheetField>
+    );
+  }
   return (
     <SheetField label="Your Order No." readOnly>
-      {data === null ? (
-        <DocPicker
-          types={["po"]}
-          placeholder="Type the order number"
-          onLink={(hit) => void navigate({ to: "/dc/create", search: { po: hit.id } })}
-        />
-      ) : (
-        <span>{data.po.poNumber}</span>
-      )}
+      <span>{data.po.poNumber}</span>
     </SheetField>
   );
 }
 
 /** The sheet's top cells, placed as on the printed DC. The GC number and date show the DC's until typed (INV-26). */
-export function ChallanCells({
-  data,
-  numberError,
-}: Readonly<{ data: Dispatchable | null; numberError: string | undefined }>) {
+export function ChallanCells({ data, numberError, onLink }: Readonly<ChallanCellsProps>) {
   const { register, control, watch, setValue } = useFormContext<DcFormValues>();
   const [number, dcDate, gcNumber, gcDate] = watch(["number", "dcDate", "gcNumber", "gcDate"]);
   return (
     <div className="grid grid-cols-2 divide-x divide-sheet-line">
       <div>
-        <OrderCell data={data} />
+        <OrderCell data={data} onLink={onLink} />
         <SheetField label="Consignee">
           <Input {...register("consigneeName")} {...sheetCell(1, 0)} />
         </SheetField>
@@ -87,7 +89,8 @@ export function ChallanCells({
       </div>
       <div>
         <SheetField label="Challan No." error={numberError}>
-          <Input {...register("number")} autoComplete="off" {...sheetCell(0, 1)} />
+          {/* The first cell to type once the order is known; else the order's box is. */}
+          <Input {...register("number")} autoComplete="off" autoFocus={data !== null} {...sheetCell(0, 1)} />
         </SheetField>
         <Controller
           control={control}
@@ -110,7 +113,7 @@ export function ChallanCells({
 }
 
 function DispatchRow({ item, index, value }: Readonly<{ item: DispatchItem; index: number; value: string }>) {
-  const { control, register } = useFormContext<DcFormValues>();
+  const { control, register, watch } = useFormContext<DcFormValues>();
   const row = ITEMS_ROW + index;
   return (
     <tr>
@@ -144,6 +147,7 @@ function DispatchRow({ item, index, value }: Readonly<{ item: DispatchItem; inde
           inputMode="numeric"
           className="text-right"
           aria-label={`Packets of item ${item.poItemNo}`}
+          aria-invalid={!isCountText(watch(`packets.${index}`))}
           {...sheetCell(row, 6)}
         />
       </SheetTable.Cell>

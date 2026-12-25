@@ -1,6 +1,6 @@
 // SPEC-19 PR 4: the node runtime offers BHEL sync only with a scraper, and closes its sessions at app exit (INV-100).
 // Synthetic values only (C1).
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -44,6 +44,14 @@ function countingScraper() {
   };
   return { scraper, counts };
 }
+
+test("a damaged data file is explained, with where the copies are", async () => {
+  await mkdir(join(dataDir, "db"), { recursive: true });
+  await writeFile(join(dataDir, "db", "senstosales.db"), "not a database, but as long as one would be".repeat(200));
+  const start = openRuntime({ dataDir, logger: memoryLogger() });
+  await expect(start).rejects.toThrow("Your SenstoSales data file is damaged. Do not delete anything.");
+  await expect(start).rejects.toThrow(join(dataDir, "backups"));
+});
 
 test("without a scraper, BHEL sync is not offered", async () => {
   const runtime = await openRuntime({ dataDir, logger: memoryLogger() });

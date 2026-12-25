@@ -2,7 +2,7 @@
 // domain computes them and only service batches write them (§8.1, C2).
 import type { ItemStatus, PoStatus, Qty } from "@senstosales/domain";
 import { sql } from "drizzle-orm";
-import { check, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, check, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 import { instant, isoDate, moneyU5, qtyM, ulid } from "../types.ts";
 import { supplierId } from "./supplier.ts";
@@ -84,19 +84,23 @@ export const poItem = sqliteTable(
 );
 
 /** A delivery schedule row; planning only (spec §3). */
-export const poLot = sqliteTable("po_lot", {
-  id: ulid("id").primaryKey(),
-  supplierId: supplierId(),
-  poItemId: ulid("po_item_id")
-    .notNull()
-    .references(() => poItem.id),
-  lotNo: integer("lot_no").notNull(),
-  delyQty: qtyM("dely_qty_m").notNull(),
-  delyDate: isoDate("dely_date"),
-  entryAllowDate: isoDate("entry_allow_date"),
-  /** Entry-allow text that is not a date (INV-46). */
-  entryAllowNote: text("entry_allow_note"),
-  destCode: text("dest_code"),
-  /** Column header -> cell text of the item-table row the lot came from; null on lots stored before schema version 4. */
-  rawRow: text("raw_row_json", { mode: "json" }).$type<Record<string, string>>(),
-});
+export const poLot = sqliteTable(
+  "po_lot",
+  {
+    id: ulid("id").primaryKey(),
+    supplierId: supplierId(),
+    poItemId: ulid("po_item_id")
+      .notNull()
+      .references(() => poItem.id),
+    lotNo: integer("lot_no").notNull(),
+    delyQty: qtyM("dely_qty_m").notNull(),
+    delyDate: isoDate("dely_date"),
+    entryAllowDate: isoDate("entry_allow_date"),
+    /** Entry-allow text that is not a date (INV-46). */
+    entryAllowNote: text("entry_allow_note"),
+    destCode: text("dest_code"),
+    /** Column header -> cell text of the item-table row the lot came from; null on lots stored before schema version 4. */
+    rawRow: text("raw_row_json", { mode: "json" }).$type<Record<string, string>>(),
+  },
+  (t) => [index("po_lot_po_item_id_idx").on(t.poItemId)],
+);

@@ -95,7 +95,7 @@ test("writes a PO dated today and a DC over its item 10, which raises an over-di
   expect(flags.items.map((f) => f.type)).toEqual(["OVER_DISPATCH"]);
 });
 
-test("mismatches: Show closed moves nothing; closing with a note marks the mismatch closed", async ({ page }) => {
+test("mismatches: Show checked moves nothing; a note goes with marking one as checked", async ({ page }) => {
   await page.goto(`/deviations?q=${PO_NUMBER}`);
   const row = page.getByRole("row").filter({ hasText: "Sent too much" });
   await expect(row).toContainText(PO_NUMBER);
@@ -106,19 +106,19 @@ test("mismatches: Show closed moves nothing; closing with a note marks the misma
     table: page.locator("table"),
     pager: page.locator("nav[aria-label=Pagination]"),
   };
-  const showClosed = page.getByRole("checkbox", { name: "Show closed" });
-  await expectNoLayoutShift(page, around, () => showClosed.click());
-  await showClosed.click();
+  const showChecked = page.getByRole("checkbox", { name: "Show checked" });
+  await expectNoLayoutShift(page, around, () => showChecked.click());
+  await showChecked.click();
 
-  await row.getByRole("button", { name: "Close" }).click();
-  const dialog = page.getByRole("dialog", { name: "Close this mismatch?" });
+  await row.getByRole("button", { name: "Mark as checked" }).click();
+  const dialog = page.getByRole("dialog", { name: "Mark this mismatch as checked?" });
   await dialog.getByLabel("Note (optional)").fill("Extra sent as spares");
   await expectNoLayoutShift(page, around, async () => {
-    await dialog.getByRole("button", { name: "Close mismatch" }).click();
+    await dialog.getByRole("button", { name: "Mark as checked" }).click();
     await expect(page.getByText("Nothing matches. Press Clear to see every mismatch.")).toBeVisible();
   });
-  await showClosed.click();
-  await expect(page.getByRole("row").filter({ hasText: "Sent too much" })).toContainText("Closed");
+  await showChecked.click();
+  await expect(page.getByRole("row").filter({ hasText: "Sent too much" })).toContainText("Checked");
 });
 
 test("history: lists the earlier writes as sentences, filters by what they are about, and has no delete control", async ({
@@ -126,7 +126,7 @@ test("history: lists the earlier writes as sentences, filters by what they are a
 }) => {
   await page.goto("/system/ledger");
   // Newest first: this spec's writes head the list.
-  for (const event of [`You added order ${PO_NUMBER}`, "You made challan E2E-1", "You closed a mismatch"]) {
+  for (const event of [`You added order ${PO_NUMBER}`, "You made challan E2E-1", "You checked a mismatch"]) {
     await expect(page.getByRole("cell", { name: event, exact: true }).first()).toBeVisible();
   }
   await expect(page.getByRole("button", { name: /reset|delete|prune/i })).toHaveCount(0);
@@ -170,7 +170,7 @@ test("reports: tabs move nothing; Download saves the tab's workbook and a select
   await expect(page.getByRole("button", { name: "Goods sent" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Synthetic part 20" })).toBeVisible();
   const around = {
-    header: page.getByRole("heading", { level: 1, name: "Daily Reports" }),
+    header: page.getByRole("heading", { level: 1, name: "Daily reports" }),
     tabs: page.getByRole("group", { name: "Report" }),
     table: page.locator("table"),
     pager: page.getByRole("navigation", { name: "Pagination" }),
@@ -201,14 +201,14 @@ test("reports: tabs move nothing; Download saves the tab's workbook and a select
 const SCREENS = [
   { name: "deviations", path: "/deviations?resolved=true", heading: "Mismatches" },
   { name: "ledger", path: "/system/ledger", heading: "History" },
-  { name: "delivery-tracker", path: "/delivery-tracker", heading: "Delivery Tracker" },
-  { name: "reports", path: "/reports", heading: "Daily Reports" },
+  { name: "delivery-tracker", path: "/delivery-tracker", heading: "Delivery tracker" },
+  { name: "reports", path: "/reports", heading: "Daily reports" },
 ] as const;
 
 for (const theme of ["light", "dark"] as const) {
   for (const screen of SCREENS) {
     test(`${screen.name} ${theme} screenshot for review`, async ({ page }) => {
-      await page.addInitScript((t) => localStorage.setItem("theme", t), theme);
+      await page.addInitScript((t) => void (document.cookie = `theme=${t}; path=/`), theme);
       await page.goto(screen.path);
       await expect(page.getByRole("heading", { level: 1, name: screen.heading, exact: true })).toBeVisible();
       await expect(page.locator("tbody tr").first()).not.toContainText("Loading...");

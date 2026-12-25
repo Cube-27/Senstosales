@@ -7,11 +7,14 @@ import { zCount, zId, zIsoDate } from "../primitives.ts";
 /** Which keys are saved; a key itself never leaves the API (INV-81). */
 export const zAssistantStatus = z.object({ claudeKeySaved: z.boolean(), groqKeySaved: z.boolean() });
 
+/** Copying from a document can bring in curly quotes or invisible characters, which a request cannot even carry. */
+const zKey = z
+  .string()
+  .trim()
+  .regex(/^[!-~]+$/, "This key was not copied correctly. Copy it again from the website.");
+
 /** A key left out keeps the saved one. */
-export const zAssistantKeysBody = z.object({
-  claudeKey: z.string().trim().min(1).optional(),
-  groqKey: z.string().trim().min(1).optional(),
-});
+export const zAssistantKeysBody = z.object({ claudeKey: zKey.optional(), groqKey: zKey.optional() });
 
 /** One recording, as the browser records it. */
 export const zHearBody = z.object({ audio: z.base64().min(1), type: z.string().regex(/^audio\/[\w.+-]+(;.*)?$/) });

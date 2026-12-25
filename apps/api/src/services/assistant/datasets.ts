@@ -1,283 +1,51 @@
 // What the assistant can search (INV-122): the app's records as plain datasets, each field with a label people know and a
 // note where its meaning is easy to get wrong. Values and lateness come from the domain (C2), as the screens show them.
-import type { Db } from "@senstosales/db";
-import {
-  daysBetween,
-  deliveryDue,
-  type IsoDate,
-  type Money,
-  qtyValue,
-  srvLineShown,
-  sumMoney,
-} from "@senstosales/domain";
+import { daysBetween, linePackets, type Money, qtyValue, srvLineShown, sumMoney } from "@senstosales/domain";
 import { fmtFlagType, istDateOf } from "@senstosales/schemas";
 
 import * as repo from "../../repositories/assistant.ts";
-import type { Field, Fields, Opens, Row, Value } from "./query.ts";
+import {
+  count,
+  dataset,
+  type Dataset,
+  date,
+  flag,
+  FY,
+  groupBy,
+  ITEM_FIELDS,
+  money,
+  ofItem,
+  ofOrder,
+  ORDER_FIELDS,
+  qty,
+  rate,
+  text,
+} from "./fields.ts";
+import { lots, orderItems, orders } from "./order-datasets.ts";
+import type { Field, Opens } from "./query.ts";
 
-export interface Dataset {
-  readonly about: string;
-  readonly fields: Fields;
-  /** The columns of a plain list that names none. */
-  readonly defaults: readonly string[];
-  load(db: Db, today: IsoDate): Promise<readonly Row[]>;
-}
-
-interface Loaded<K extends string> {
-  readonly values: Readonly<Record<K, Value>>;
-  readonly opens: Opens | null;
-  readonly orderId: string | null;
-}
-
-/** Ties a dataset's rows to its declared fields, so a field without a value (or the reverse) does not compile. */
-const dataset = <const F extends Readonly<Record<string, Field>>>(
-  about: string,
-  fields: F,
-  defaults: readonly (keyof F & string)[],
-  load: (db: Db, today: IsoDate) => Promise<readonly Loaded<keyof F & string>[]>,
-): Dataset => ({ about, fields, defaults, load });
-
-const text = (label: string, note?: string): Field => ({ label, kind: "text", ...(note && { note }) });
-const date = (label: string, note?: string): Field => ({ label, kind: "date", ...(note && { note }) });
-const qty = (label: string, note?: string): Field => ({ label, kind: "qty", ...(note && { note }) });
-const money = (label: string, note?: string): Field => ({ label, kind: "money", ...(note && { note }) });
-const count = (label: string, note?: string): Field => ({ label, kind: "count", ...(note && { note }) });
-const flag = (label: string, note?: string): Field => ({ label, kind: "flag", ...(note && { note }) });
-const rate: Field = { label: "Rate", kind: "rate", note: "rupees per unit, without GST" };
-
-const ORDER_FIELDS = {
-  order: text("Order", "BHEL purchase order (PO) number"),
-  order_date: date("Order date"),
-  gemc_number: text("GEMC number", "empty when the order is not a GEMC (GeM) order"),
-};
-const ITEM_FIELDS = {
-  item: count("Item", "item number in the order: 10, 20, …"),
-  material_code: text("Material code"),
-  description: text("Description"),
-  drawing: text("Drawing number"),
-  unit: text("Unit", "quantities of different units (NOS, KG, SET) must not be added together"),
-};
-const FY = text("Financial year", "April to March, written 2025-26");
-const RECEIPT_NOTE = "goods BHEL has recorded as received (SRV)";
-
-type OrderRow = { poId: string | null; poNumber: string | null; poDate: IsoDate | null; gemcNumber: string | null };
-type ItemRow = Pick<
-  Awaited<ReturnType<typeof repo.allOrderItems>>[number],
-  "poItemNo" | "materialCode" | "description" | "drawingNo" | "unit"
->;
-
-const ofOrder = (row: OrderRow) => ({
-  order: row.poNumber,
-  order_date: row.poDate,
-  gemc_number: row.gemcNumber,
-});
-const ofItem = (row: ItemRow) => ({
-  item: row.poItemNo,
-  material_code: row.materialCode,
-  description: row.description,
-  drawing: row.drawingNo,
-  unit: row.unit,
-});
-
-/** How many rows have each key. */
-function counts<T>(rows: readonly T[], key: (row: T) => string | null): (id: string) => number {
-  const by = new Map<string | null, number>();
-  for (const row of rows) by.set(key(row), (by.get(key(row)) ?? 0) + 1);
-  return (id) => by.get(id) ?? 0;
-}
-
-function groupBy<T>(rows: readonly T[], key: (row: T) => string): (id: string) => readonly T[] {
-  const by = Map.groupBy(rows, key);
-  return (id) => by.get(id) ?? [];
-}
-
-const packets = (rows: readonly { packets: number | null }[]) => rows.reduce((sum, row) => sum + (row.packets ?? 0), 0);
-
-const orders = dataset(
-  "One row per BHEL purchase order. Totals are over its items that are not cancelled.",
-  {
-    ...ORDER_FIELDS,
-    buyer: text("Buyer"),
-    status: text("Status", "Pending (not sent in full), Delivered (sent, not yet received in full) or Closed"),
-    order_type: text("Order type"),
-    enquiry: text("Enquiry"),
-    quotation: text("Quotation"),
-    remarks: text("Remarks"),
-    items: count("Items"),
-    ordered: qty("Ordered"),
-    sent: qty("Sent", "dispatched on challans"),
-    received: qty("Received", RECEIPT_NOTE),
-    rejected: qty("Rejected", "rejected by BHEL"),
-    left_to_send: qty("Left to send"),
-    order_value: money("Order value", "as printed on the order, with GST on GEMC orders; empty when it prints none"),
-    net_order_value: money("Net order value", "as printed on the order"),
-    left_to_send_value: money("Value left to send", "left to send × rate, without GST"),
-    billed: money("Billed", "total of its invoices, with GST"),
-    challans: count("Challans"),
-    invoices: count("Invoices"),
-    receipts: count("Receipts"),
-  },
-  ["order", "order_date", "status", "items", "left_to_send", "left_to_send_value"],
-  async (db) => {
-    const [rows, items, challans, invoices, receiptLines] = await Promise.all([
-      repo.allOrders(db),
-      repo.allOrderItems(db),
-      repo.allChallans(db),
-      repo.allInvoices(db),
-      repo.allReceiptLines(db),
-    ]);
-    const itemsOf = groupBy(
-      items.filter((item) => item.status !== "Cancelled"),
-      (item) => item.poId,
-    );
-    const invoicesOf = groupBy(invoices, (invoice) => invoice.poId);
-    const challansOf = counts(challans, (challan) => challan.poId);
-    const receipts = new Map(receiptLines.map((line) => [line.srvId, line]));
-    const receiptsOf = counts([...receipts.values()], (line) => line.poId);
-    return rows.map((row) => ({
-      opens: { kind: "order", id: row.poId },
-      orderId: row.poId,
-      values: {
-        ...ofOrder(row),
-        buyer: row.buyerName,
-        status: row.status,
-        order_type: row.orderType,
-        enquiry: row.enquiry,
-        quotation: row.quotation,
-        remarks: row.remarks,
-        items: itemsOf(row.poId).length,
-        ordered: row.ordQty,
-        sent: row.dspQty,
-        received: row.rcdQty,
-        rejected: row.rejQty,
-        left_to_send: row.balanceQty,
-        order_value: row.poValue,
-        net_order_value: row.netPoValue,
-        left_to_send_value: sumMoney(itemsOf(row.poId).map((item) => qtyValue(item.balanceQty, item.rate))),
-        billed: sumMoney(invoicesOf(row.poId).map((invoice) => invoice.total)),
-        challans: challansOf(row.poId),
-        invoices: invoicesOf(row.poId).length,
-        receipts: receiptsOf(row.poId),
-      },
-    }));
-  },
-);
-
-const orderItems = dataset(
-  "One row per item of an order: what was ordered, sent, received, billed and is still left.",
-  {
-    ...ORDER_FIELDS,
-    ...ITEM_FIELDS,
-    status: text(
-      "Status",
-      "Pending (not sent in full), Delivered (sent, not yet received in full), Closed or Cancelled",
-    ),
-    ordered: qty("Ordered"),
-    sent: qty("Sent", "dispatched on challans"),
-    received: qty("Received", RECEIPT_NOTE),
-    rejected: qty("Rejected", "rejected by BHEL"),
-    left_to_send: qty("Left to send"),
-    left_to_bill: qty("Left to bill", "sent but not yet on an invoice"),
-    rate,
-    ordered_value: money("Ordered value", "ordered × rate, without GST"),
-    left_to_send_value: money("Value left to send", "left to send × rate, without GST"),
-    left_to_bill_value: money("Value left to bill", "left to bill × rate, without GST"),
-    first_due: date("First due date", "earliest delivery date of its lots"),
-    last_due: date("Last due date"),
-    late: flag("Late", "a delivery date has passed and the item is not sent in full"),
-  },
-  ["order", "item", "description", "unit", "ordered", "sent", "left_to_send", "status"],
-  async (db, today) => {
-    const [rows, lots] = await Promise.all([repo.allOrderItems(db), repo.allLots(db)]);
-    const lotsOf = groupBy(lots, (lot) => lot.poItemId);
-    return rows.map((row) => {
-      const due = lotsOf(row.poItemId)
-        .flatMap((lot) => lot.delyDate ?? [])
-        .sort((a, b) => a.localeCompare(b));
-      return {
-        opens: { kind: "order", id: row.poId },
-        orderId: row.poId,
-        values: {
-          ...ofOrder(row),
-          ...ofItem(row),
-          status: row.status,
-          ordered: row.ordQty,
-          sent: row.dspQty,
-          received: row.rcdQty,
-          rejected: row.rejQty,
-          left_to_send: row.balanceQty,
-          left_to_bill: row.uninvoicedQty,
-          rate: row.rate,
-          ordered_value: qtyValue(row.ordQty, row.rate),
-          left_to_send_value: qtyValue(row.balanceQty, row.rate),
-          left_to_bill_value: qtyValue(row.uninvoicedQty, row.rate),
-          first_due: due[0] ?? null,
-          last_due: due.at(-1) ?? null,
-          late: due.some((day) => deliveryDue(day, today, row.status).overdue),
-        },
-      };
-    });
-  },
-);
-
-const lots = dataset(
-  "One row per delivery lot of an order item: the delivery schedule. Quantities sent are kept per item, not per lot.",
-  {
-    ...ORDER_FIELDS,
-    ...ITEM_FIELDS,
-    lot: count("Lot"),
-    lot_qty: qty("Lot quantity"),
-    due: date("Due date", "delivery date"),
-    entry_allowed: date("Entry allowed until"),
-    destination: text("Destination code"),
-    item_status: text("Item status", "Pending, Delivered, Closed or Cancelled"),
-    item_left_to_send: qty("Item left to send", "the whole item's, repeated on each of its lots: never add it up here"),
-    lot_value: money("Lot value", "lot quantity × rate, without GST"),
-    days_to_due: count("Days to due date", "negative when the date has passed"),
-    late: flag("Late", "the date has passed and the item is not sent in full"),
-    due_soon: flag("Due soon", "due within 7 days and not sent in full"),
-  },
-  ["order", "item", "lot", "description", "lot_qty", "due", "days_to_due", "item_left_to_send"],
-  async (db, today) =>
-    (await repo.allLots(db)).map((row) => {
-      const due = row.delyDate === null ? null : deliveryDue(row.delyDate, today, row.status);
-      return {
-        opens: { kind: "order", id: row.poId },
-        orderId: row.poId,
-        values: {
-          ...ofOrder(row),
-          ...ofItem(row),
-          lot: row.lotNo,
-          lot_qty: row.delyQty,
-          due: row.delyDate,
-          entry_allowed: row.entryAllowDate,
-          destination: row.destCode,
-          item_status: row.status,
-          item_left_to_send: row.balanceQty,
-          lot_value: qtyValue(row.delyQty, row.rate),
-          days_to_due: due?.daysToDue ?? null,
-          late: due?.overdue ?? false,
-          due_soon: due?.dueSoon ?? false,
-        },
-      };
-    }),
-);
+const packets = (rows: readonly { packets: number | null }[]) =>
+  rows.reduce((sum, row) => sum + linePackets(row.packets), 0);
 
 const receiptLines = dataset(
-  "One row per line of a BHEL receipt (SRV): what BHEL received, accepted and rejected. Count receipts by distinct `receipt`.",
+  "One row per line of a BHEL receipt (SRV): what BHEL received, accepted and rejected. Count receipts with `count_records`: their numbers repeat every year.",
   {
     receipt: text("Receipt", "SRV number"),
     receipt_date: date("Receipt date"),
     financial_year: FY,
     order: ORDER_FIELDS.order,
     order_in_app: flag("Order in app", "false when BHEL received against an order that was never uploaded"),
+    on_order_item: flag(
+      "On an order item",
+      "false when it matches no item of an order in the app; the orders and Home leave those lines out",
+    ),
     item: ITEM_FIELDS.item,
     lot: count("Lot"),
     material_code: ITEM_FIELDS.material_code,
     description: ITEM_FIELDS.description,
     unit: ITEM_FIELDS.unit,
     division: text("Division"),
-    received: qty("Received"),
+    received: qty("Received", "the app's totals add only lines with on_order_item true"),
     accepted: qty("Accepted"),
     rejected: qty("Rejected"),
     challan_qty: qty("Challan quantity", "as BHEL wrote it"),
@@ -307,6 +75,7 @@ const receiptLines = dataset(
           financial_year: row.financialYear,
           order: row.poNumber,
           order_in_app: row.poId !== null,
+          on_order_item: row.poItemId !== null,
           item: row.poItemNo,
           lot: row.lotNo,
           material_code: row.materialCode,
@@ -351,7 +120,7 @@ const challans = dataset(
     eway_bill: text("E-way bill"),
     remarks: text("Remarks"),
     lines: count("Items"),
-    packets: count("Packets"),
+    packets: count("Packets", "a line without a number counts as 1, as the invoice prints it"),
     value: money("Value", "sent × rate, without GST"),
     invoice: text("Invoice", "the invoice made from it in the app, else the number typed on it; empty when not billed"),
     billed_in_app: flag("Billed in app", "an invoice was made from this challan"),
@@ -392,7 +161,7 @@ const challanItems = dataset(
     ...CHALLAN_FIELDS,
     ...ITEM_FIELDS,
     sent: qty("Sent"),
-    packets: count("Packets"),
+    packets: count("Packets", "a line without a number counts as 1, as the invoice prints it"),
     rate,
     value: money("Value", "sent × rate, without GST"),
   },
@@ -410,7 +179,7 @@ const challanItems = dataset(
         department: row.departmentNo,
         ...ofItem(row),
         sent: row.dspQty,
-        packets: row.packets,
+        packets: linePackets(row.packets),
         rate: row.rate,
         value: qtyValue(row.dspQty, row.rate),
       },
@@ -476,7 +245,7 @@ const invoiceItems = dataset(
     ...ITEM_FIELDS,
     hsn: text("HSN"),
     quantity: qty("Quantity"),
-    packets: count("Packets"),
+    packets: count("Packets", "a line without a number counts as 1, as the invoice prints it"),
     rate,
     ...TAX_FIELDS,
   },
@@ -494,7 +263,7 @@ const invoiceItems = dataset(
         ...ofItem(row),
         hsn: row.hsn,
         quantity: row.qty,
-        packets: row.packets,
+        packets: linePackets(row.packets),
         rate: row.rate,
         ...ofTax(row),
       },

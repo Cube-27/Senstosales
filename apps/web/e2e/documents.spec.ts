@@ -69,7 +69,7 @@ test("uploads the PO and saves a DC over its pending quantity; the PO shows the 
   await createDc(page, poId, "17", "01/07/2023", "12");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/17/);
   await openPo(page);
-  await expect(page.getByText("Item 10: Sent more than ordered")).toBeVisible();
+  await expect(page.getByText("Item 10: 12 sent, but only 10 were ordered.")).toBeVisible();
 });
 
 test("downloads the DC and GC, then invoices the DC with its lines locked (INV-29, INV-41)", async ({ page }) => {

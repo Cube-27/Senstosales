@@ -1,7 +1,17 @@
 // SPEC-10 PR 2: manual PO create and edit (the legacy `/po/create` form) and PO delete, over HTTP on the full app.
 // Expected values are worked by hand from ARCHITECTURE §6.2, §6.4 and §6.7. Synthetic values only (C1).
 import type { Instant } from "@senstosales/db";
-import { dc, invoice, poItem, poLot, reconciliationIssue, srv, srvItem, supplier } from "@senstosales/db";
+import {
+  dc,
+  invoice,
+  poItem,
+  poLot,
+  reconciliationIssue,
+  sourceDocument,
+  srv,
+  srvItem,
+  supplier,
+} from "@senstosales/db";
 import type { Fy, GstPct, IsoDate, Money, Qty } from "@senstosales/domain";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
@@ -463,6 +473,25 @@ describe("DELETE /api/po/:id", () => {
     const id = await created();
     await remove(id);
     expect((await create()).status).toBe(200);
+  });
+
+  test("an order of a BHEL page, deleted and typed in by hand, is valued by its lines again (INV-115)", async () => {
+    const id = await created();
+    await app.db.batch([
+      app.db.build.insert(sourceDocument).values({
+        id: "01J9Z8Q4S5T6V7W8X9Y0Z1A2SD",
+        supplierId: await supplierId(),
+        kind: "po",
+        key: BODY.poNumber,
+        storageKey: "html/po/4500001.html",
+        sha256: "0",
+        ingestedAt: at("2025-04-10T00:00:00.000Z"),
+      }),
+    ]);
+    await remove(id);
+    const again = await created();
+    const res = await update(again, { ...BODY, version: 1, items: [{ ...LINE, ordQty: "20" }] });
+    expect(res.body).toMatchObject({ poValue: "2000" });
   });
 
   test("unknown PO -> 404", async () => {

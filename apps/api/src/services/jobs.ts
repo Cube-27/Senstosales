@@ -8,6 +8,7 @@ import type { Clock } from "../ports/clock.ts";
 import type { Jobs, JobStart } from "../ports/jobs.ts";
 import type { JobEventRow, JobRow } from "../repositories/jobs.ts";
 import {
+  activeJobs,
   cancelOrphan,
   findJob,
   isActive,
@@ -24,16 +25,40 @@ export function jobsService({ db, clock, jobs }: { db: Db; clock: Clock; jobs: J
     return row;
   }
 
+  /** Jobs being queued here, which no worker holds yet. */
+  const starting = new Set<string>();
+
+  /**
+   * A batch that ends every queued or running job that nothing runs: the app was closed, or the power went, while it ran (EC-28).
+   * Left alone, its row would refuse each later sync, import, backup and restore.
+   */
+  async function withoutOrphans(): Promise<WriteBatch> {
+    const orphans = (await activeJobs(db)).filter(({ id }) => !jobs.holds(id) && !starting.has(id));
+    return orphans.reduce((batch, row) => batch.add(cancelOrphan(db, row, clock.now())), new WriteBatch(db));
+  }
+
+  async function queue(id: string, start: JobStart): Promise<JobRow> {
+    const batch = await withoutOrphans();
+    await batch.add(queueIfIdle(db, { id, type: start.type, createdAt: clock.now() })).commit();
+    const row = await findJob(db, id);
+    if (row === null) {
+      throw new ConflictError("job-running", "Another job is running. Wait for it to finish, or cancel it.");
+    }
+    jobs.enqueue(id, start);
+    return row;
+  }
+
   return {
+    endOrphans: async () => (await withoutOrphans()).commit(),
+
     async start(start: JobStart): Promise<JobRow> {
       const id = newId();
-      await new WriteBatch(db).add(queueIfIdle(db, { id, type: start.type, createdAt: clock.now() })).commit();
-      const row = await findJob(db, id);
-      if (row === null) {
-        throw new ConflictError("job-running", "Another job is running. Wait for it to finish, or cancel it.");
+      starting.add(id);
+      try {
+        return await queue(id, start);
+      } finally {
+        starting.delete(id);
       }
-      jobs.enqueue(id, start);
-      return row;
     },
 
     list: (query: Parameters<typeof listJobs>[1]) => listJobs(db, query),

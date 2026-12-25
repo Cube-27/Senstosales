@@ -11,6 +11,7 @@ const REQUEST = {
   tools: [{ name: "query", description: "Search", input_schema: { type: "object" } }],
   messages: [{ role: "user", content: [{ type: "text", text: "hello" }] }],
   mayUseTools: true,
+  signal: new AbortController().signal,
 } as const;
 
 /** A `fetch` that gives these answers in turn and keeps what was sent. */
@@ -49,7 +50,7 @@ describe("Claude", () => {
     expect(String(init.body)).not.toContain(KEY);
     expect(JSON.parse(String(init.body))).toMatchObject({
       model: "claude-opus-5-6",
-      system: REQUEST.system,
+      system: [{ type: "text", text: REQUEST.system, cache_control: { type: "ephemeral" } }],
       tools: REQUEST.tools,
       tool_choice: { type: "auto" },
       messages: REQUEST.messages,
@@ -100,11 +101,77 @@ describe("Claude", () => {
     expect(sent).toHaveLength(1);
   });
 
-  it("no connection is offline, and the error does not carry the cause", async () => {
-    const { options } = fakeFetch(new TypeError(`fetch failed for ${KEY}`));
+  it("no connection is offline after one more try, and the error does not carry the cause", async () => {
+    const down = () => new TypeError(`fetch failed for ${KEY}`, { cause: { code: "ENOTFOUND" } });
+    const { sent, options } = fakeFetch(down(), down());
     const error = await failure(createClaude(options).reply(KEY, REQUEST));
     expect(error).toMatchObject({ problem: "offline" });
     expect(String(error)).not.toContain(KEY);
+    expect(String(error)).toContain("ENOTFOUND");
+    expect(sent).toHaveLength(2);
+  });
+
+  const DONE = () => answered(200, { stop_reason: "end_turn", content: [] });
+  const cutOff = () =>
+    new Response(
+      new ReadableStream({
+        start: (stream) => {
+          stream.enqueue(new TextEncoder().encode('{"stop_reason":'));
+          stream.error(new TypeError("terminated"));
+        },
+      }),
+    );
+
+  it("a connection cut while the reply arrives is tried once more", async () => {
+    const ok = fakeFetch(cutOff(), DONE());
+    expect((await createClaude(ok.options).reply(KEY, REQUEST)).stop).toBe("answer");
+    const never = fakeFetch(cutOff(), cutOff());
+    expect(await failure(createClaude(never.options).reply(KEY, REQUEST))).toMatchObject({ problem: "offline" });
+  });
+
+  it("a page that is not JSON is offline: the network wants a login first", async () => {
+    const page = () => new Response("<html>Log in</html>");
+    const { options } = fakeFetch(page(), page());
+    expect(await failure(createClaude(options).reply(KEY, REQUEST))).toMatchObject({ problem: "offline" });
+  });
+
+  it.each([
+    { stop_reason: "end_turn", content: "words" },
+    { stop_reason: "tool_use", content: [{ type: "tool_use" }] },
+    null,
+  ])("an answer of another shape is refused: %j", async (body) => {
+    const { options } = fakeFetch(answered(200, body));
+    expect(await failure(createClaude(options).reply(KEY, REQUEST))).toMatchObject({ problem: "other" });
+  });
+
+  it("too many requests is tried again when the service asks for a short wait", async () => {
+    const limited = (after: string) => {
+      const res = refused(429, "rate_limit_error", "slow down");
+      res.headers.set("retry-after", after);
+      return res;
+    };
+    const short = fakeFetch(limited("2"), DONE());
+    expect((await createClaude(short.options).reply(KEY, REQUEST)).stop).toBe("answer");
+    expect(short.waits).toEqual([2000]);
+    const long = fakeFetch(limited("60"));
+    expect(await failure(createClaude(long.options).reply(KEY, REQUEST))).toMatchObject({ problem: "limit" });
+  });
+
+  it("no reply in time is busy, not offline, and is not waited for again", async () => {
+    const { sent, options } = fakeFetch(new DOMException("timed out", "TimeoutError"));
+    expect(await failure(createClaude(options).reply(KEY, REQUEST))).toMatchObject({ problem: "busy" });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("a given up question ends its call", async () => {
+    const stop = new AbortController();
+    const hangs = ((_url: string, init: RequestInit) =>
+      new Promise((_, reject) =>
+        init.signal?.addEventListener("abort", () => reject(init.signal?.reason)),
+      )) as typeof fetch;
+    const reply = failure(createClaude({ fetch: hangs }).reply(KEY, { ...REQUEST, signal: stop.signal }));
+    stop.abort();
+    expect(await reply).toMatchObject({ problem: "stopped" });
   });
 });
 

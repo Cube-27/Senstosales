@@ -75,7 +75,7 @@ describe("mismatches (SPEC-17 PR 1)", () => {
       "4500001",
       "Receipt 7000001",
       "06/05/2025",
-      "Close",
+      "Mark as checked",
     ]);
     expect(cellTexts(second)).toEqual([
       "Sent too much",
@@ -83,19 +83,19 @@ describe("mismatches (SPEC-17 PR 1)", () => {
       "4500001",
       "—",
       "07/05/2025",
-      "Close",
+      "Mark as checked",
     ]);
     expect(within(first).getByRole("link", { name: "4500001" }).getAttribute("href")).toBe(`/po/${id("P1")}`);
     expect(within(first).getByRole("link", { name: "Receipt 7000001" }).getAttribute("href")).toBe(`/srv/${id("S1")}`);
   });
 
-  it("asks for open flags by default and for every flag with Show closed; Clear goes back", async () => {
+  it("asks for open flags by default and for every flag with Show checked; Clear goes back", async () => {
     const calls = deviationsApi();
     const { router } = renderApp("/deviations");
     await waitFor(() => expect(lists(calls)).toHaveLength(1));
     expect(lists(calls)[0]?.url.searchParams.get("status")).toBe("open");
 
-    await userEvent.click(screen.getByRole("checkbox", { name: "Show closed" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Show checked" }));
     await waitFor(() => expect(lists(calls)).toHaveLength(2));
     expect(lists(calls)[1]?.url.searchParams.get("status")).toBeNull();
     expect(router.state.location.search).toMatchObject({ resolved: true });
@@ -133,16 +133,16 @@ describe("mismatches (SPEC-17 PR 1)", () => {
     await waitFor(() => expect(lists(calls).at(-1)?.url.searchParams.get("q")).toBe("4500"));
   });
 
-  it("closes a flag with an optional note, then reads the list again (INV-59)", async () => {
+  it("marks a flag as checked with an optional note, then reads the list again (INV-59)", async () => {
     const calls = deviationsApi();
     renderApp("/deviations");
     await waitFor(() => expect(bodyRows()).toHaveLength(2));
-    await userEvent.click(within(bodyRows()[0] as HTMLElement).getByRole("button", { name: "Close" }));
-    const dialog = await screen.findByRole("dialog", { name: "Close this mismatch?" });
+    await userEvent.click(within(bodyRows()[0] as HTMLElement).getByRole("button", { name: "Mark as checked" }));
+    const dialog = await screen.findByRole("dialog", { name: "Mark this mismatch as checked?" });
     expect(within(dialog).getByText("The receipt says 5 were ordered. The order says 10.")).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: "Keep it open" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeTruthy();
     await userEvent.type(within(dialog).getByLabelText("Note (optional)"), "Checked on site");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Close mismatch" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Mark as checked" }));
     await waitFor(() => expect(lists(calls)).toHaveLength(2));
     expect(calls.filter((c) => c.route.startsWith("POST"))).toEqual([
       expect.objectContaining({ route: `POST /api/flags/${id("F1")}/acknowledge`, body: { note: "Checked on site" } }),
@@ -154,20 +154,20 @@ describe("mismatches (SPEC-17 PR 1)", () => {
     const calls = deviationsApi();
     renderApp("/deviations");
     await waitFor(() => expect(bodyRows()).toHaveLength(2));
-    await userEvent.click(within(bodyRows()[0] as HTMLElement).getByRole("button", { name: "Close" }));
-    const dialog = await screen.findByRole("dialog", { name: "Close this mismatch?" });
-    await userEvent.click(within(dialog).getByRole("button", { name: "Close mismatch" }));
+    await userEvent.click(within(bodyRows()[0] as HTMLElement).getByRole("button", { name: "Mark as checked" }));
+    const dialog = await screen.findByRole("dialog", { name: "Mark this mismatch as checked?" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Mark as checked" }));
     await waitFor(() =>
       expect(calls.filter((c) => c.route.startsWith("POST")).map((c) => c.body)).toEqual([{ note: null }]),
     );
   });
 
-  it("shows a closed flag as Closed, without a Close button", async () => {
+  it("shows a checked flag as Checked, without a button", async () => {
     deviationsApi([flag("1", { status: "acknowledged", acknowledgedAt: "2025-05-08T00:00:00.000Z" })]);
     renderApp("/deviations?resolved=true");
-    await screen.findByText("Closed");
+    await screen.findByText("Checked");
     const row = bodyRows()[0] as HTMLElement;
-    expect(cellTexts(row).at(-1)).toBe("Closed");
+    expect(cellTexts(row).at(-1)).toBe("Checked");
     expect(within(row).queryByRole("button")).toBeNull();
   });
 });

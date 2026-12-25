@@ -164,6 +164,31 @@ describe("asking", () => {
     expect(await within(panel).findByText("Two orders are late.")).toBeTruthy();
   });
 
+  it("shows a table as soon as it is ready, while the words are still being written", async () => {
+    let release = (): void => {};
+    const early = { ...working("Preparing the answer"), answer: answer({ text: "", blocks: [TABLE] }) };
+    const { panel } = await openPanel({
+      "POST /api/assistant/ask": early,
+      [NEXT]: () => new Promise((resolve) => (release = () => resolve(done({ blocks: [TABLE] })))),
+    });
+    await type("late?{Enter}");
+    expect(await within(panel).findByRole("table", { name: "Late orders" })).toBeTruthy();
+    expect(within(panel).getByText("Preparing the answer")).toBeTruthy();
+    await act(async () => release());
+    expect(await within(panel).findByText("Two orders are late.")).toBeTruthy();
+    expect(within(panel).getAllByRole("table")).toHaveLength(1);
+  });
+
+  it("a correction sent before the first reply takes the question along", async () => {
+    const { calls } = await openPanel({
+      "POST /api/assistant/ask": () => new Promise(() => {}),
+    });
+    await type("billed in March?{Enter}");
+    await type("I meant May{Enter}");
+    await waitFor(() => expect(calls.filter((c) => c.route === "POST /api/assistant/ask")).toHaveLength(2));
+    expect(calls.at(-1)?.body).toEqual({ conversationId: null, text: "billed in March?\nI meant May" });
+  });
+
   it("Stop drops an answer that arrives late", async () => {
     let release = (): void => {};
     const { panel } = await openPanel({
@@ -334,6 +359,29 @@ describe("speaking", () => {
     expect(await within(panel).findByText(/The microphone is blocked/)).toBeTruthy();
   });
 
+  it("says when another program has the microphone", async () => {
+    stubMicrophone(new DOMException("busy", "NotReadableError"));
+    const { panel } = await openPanel({});
+    await press(panel, "Speak");
+    expect(await within(panel).findByText(/Another program is using the microphone/)).toBeTruthy();
+  });
+
+  it("turns the microphone off when recording cannot start", async () => {
+    const { track } = stubMicrophone();
+    vi.stubGlobal(
+      "MediaRecorder",
+      class {
+        constructor() {
+          throw new Error("not supported");
+        }
+      },
+    );
+    const { panel } = await openPanel({});
+    await press(panel, "Speak");
+    expect(await within(panel).findByText(/The microphone did not start/)).toBeTruthy();
+    expect(track.stop).toHaveBeenCalled();
+  });
+
   it("closing the panel while the microphone is turning on leaves it off", async () => {
     let allow = (): void => {};
     const { track } = stubMicrophone(undefined, new Promise((resolve) => (allow = resolve)));
@@ -361,12 +409,14 @@ describe("speaking", () => {
     expect(calls.some((c) => c.route === "POST /api/assistant/ask")).toBe(false);
   });
 
-  it("closing the panel turns the microphone off and sends nothing", async () => {
+  it.each(["Close", "Ask"])("hiding the panel with %s turns the microphone off and sends nothing", async (name) => {
     const { track } = stubMicrophone();
     const { calls, panel } = await openPanel({});
     await press(panel, "Speak");
     await within(panel).findByRole("button", { name: "Done" });
-    await press(panel, "Close");
+    // The header's Ask button, which opened the panel, also hides it; the panel has one of the same name.
+    const button = screen.getAllByRole("button", { name }).find((one) => name === "Close" || !panel.contains(one));
+    await userEvent.click(button!);
     expect(track.stop).toHaveBeenCalled();
     expect(calls.some((c) => c.route.startsWith("POST /api/assistant"))).toBe(false);
   });

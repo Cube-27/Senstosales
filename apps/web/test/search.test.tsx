@@ -3,12 +3,13 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { kept } from "../src/lib/kept.ts";
 import { renderApp, signedIn, stubApi } from "./app.tsx";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  localStorage.clear();
+  for (const key of ["sensto_recent_searches", "sensto_saved_searches"]) document.cookie = `${key}=; max-age=0; path=/`;
 });
 
 const id = (tail: string): string => `01J${"0".repeat(23 - tail.length)}${tail}`;
@@ -254,9 +255,9 @@ describe("global search (SPEC-15 PR 5, INV-24)", () => {
     await userEvent.clear(searchBox(dialog));
     expect(await within(dialog).findByText("You searched for")).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: /^4500012/ })).toBeTruthy();
-    expect(
-      JSON.parse(localStorage.getItem("sensto_recent_searches") ?? "[]").map((r: { query: string }) => r.query),
-    ).toEqual(["4500012"]);
+    expect(JSON.parse(kept("sensto_recent_searches") ?? "[]").map((r: { query: string }) => r.query)).toEqual([
+      "4500012",
+    ]);
   });
 
   it("saves the filters under a name and loads them back from Saved filters", async () => {

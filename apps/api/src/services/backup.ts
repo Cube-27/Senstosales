@@ -83,8 +83,7 @@ export function backupHandlers({ clock, backups }: BackupDeps): JobHandlers {
 
 /**
  * Starts the `backup` job when today has no daily copy yet. Called once the server is up, so startup itself stays
- * read-only (C9). A job left queued or running by an earlier run (EC-28) blocks it; that, or any failure here, is logged and the
- * next launch tries again.
+ * read-only (C9). Any failure here is logged and the next launch tries again.
  */
 export async function startDailyBackup({
   clock,

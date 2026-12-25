@@ -1,4 +1,4 @@
-// Home's order progress: how much of the ordered quantity is sent, accepted and invoiced, as plain labelled bars.
+// Home's order progress: how much of the ordered quantity is sent, received and invoiced, as plain labelled bars.
 import { fmtQty, type RouteOutput } from "@senstosales/schemas";
 
 import { sharePct } from "./funnel.ts";
@@ -8,7 +8,7 @@ type Funnel = RouteOutput<"dashboard.summary">["funnel"];
 const STAGES = [
   { key: "ordQty", title: "Ordered" },
   { key: "dspQty", title: "Sent" },
-  { key: "rcdQty", title: "Accepted" },
+  { key: "rcdQty", title: "Received" },
   { key: "invoicedQty", title: "Invoiced" },
 ] as const;
 

@@ -4,8 +4,8 @@ export interface BackupFiles {
   /** The file names in `backups/`, sorted. */
   list(): Promise<string[]>;
   /** Copies the live database to `name` with the online backup API. A file of that name is replaced only by a
-   * complete copy. */
-  create(name: string): Promise<void>;
+   * complete copy. A damaged database is refused, except for the `safety` copy a restore makes first. */
+  create(name: string, safety?: "safety"): Promise<void>;
   delete(name: string): Promise<void>;
   /**
    * Copies backup `name` into the live database with the online backup API, then upgrades it if its schema is older
