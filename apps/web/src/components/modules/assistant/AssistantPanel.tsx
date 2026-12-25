@@ -177,13 +177,6 @@ function ExchangeView({ exchange, conversation, onOpen }: Readonly<ExchangeProps
   );
 }
 
-const MIC_WORDS = {
-  off: "Speak",
-  starting: "Speak",
-  listening: "Done",
-  reading: "Speak",
-} as const satisfies Record<Conversation["mic"], string>;
-
 /** What the microphone is doing or why it did not work, over the end of the answers so the box stays where it is (C8). */
 function MicLine({ mic, micProblem }: Readonly<Pick<Conversation, "mic" | "micProblem">>) {
   const words = { off: micProblem, starting: "Turning the microphone on...", reading: "Reading what you said..." };
@@ -263,7 +256,7 @@ function Composer({ conversation, full, onEscape, open, ready, missing, canSpeak
           >
             {mic === "listening" && <Stop aria-hidden />}
             {mic === "off" && <Mic aria-hidden />}
-            {MIC_WORDS[mic]}
+            {mic === "listening" ? "Done" : "Speak"}
           </Button>
           {working ? (
             <Button type="button" variant="outline" className="w-24" onClick={conversation.stop}>

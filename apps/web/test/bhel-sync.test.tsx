@@ -1,17 +1,12 @@
 // @vitest-environment jsdom
 // SPEC-19 PR 5: Get from BHEL over a fake API. The login, the captcha (asked again in place when wrong), the OTP, the
 // choice sent with the session, and the login over once the job ends (D-0379); a refused start shows its plain message.
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import { type FakeApi, renderApp, reply, signedIn, stubApi } from "./app.tsx";
 import { job } from "./wire-fixtures.ts";
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
 
 const SESSION = "01J00000000000000000000SES";
 const JOB = job({ type: "po.scrape" });

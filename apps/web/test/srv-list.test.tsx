@@ -1,17 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { renderApp, stubApi } from "./screens.tsx";
 
 vi.mock("../src/platform/index.ts", () => ({
   getPlatform: async () => ({ pickFiles: async () => null, pickFolder: async () => null }),
 }));
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
 
 const SRV_A = "01J00000000000000000000031";
 const SRV_B = "01J00000000000000000000032";

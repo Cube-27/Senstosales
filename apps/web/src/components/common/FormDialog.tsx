@@ -9,7 +9,6 @@ export interface FormDialogProps {
   readonly open: boolean;
   onClose(): void;
   readonly title: string;
-  readonly description?: string;
   /** The refused save's message; its slot is always there, so it moves nothing (C8). */
   readonly error: string | null;
   /** While saving: both buttons disabled and the dialog cannot be closed. */
@@ -25,7 +24,6 @@ export function FormDialog({
   open,
   onClose,
   title,
-  description,
   error,
   saving,
   onSave,
@@ -42,7 +40,7 @@ export function FormDialog({
       <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-[var(--modal-width-xl)]">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription className={description ? undefined : "sr-only"}>{description ?? title}</DialogDescription>
+          <DialogDescription className="sr-only">{title}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="flex min-h-0 flex-col gap-3">
           <div className="-mx-1 min-h-0 overflow-y-auto px-1">{children}</div>

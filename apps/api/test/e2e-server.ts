@@ -11,9 +11,9 @@ import { poPage } from "./po-pages.ts";
 import { srvPage } from "./srv-pages.ts";
 
 /** A 1×1 PNG, so the captcha image renders. */
-const PNG = Uint8Array.from(
-  atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="),
-  (ch) => ch.charCodeAt(0),
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64",
 );
 
 const scraper = createFakeScraper({

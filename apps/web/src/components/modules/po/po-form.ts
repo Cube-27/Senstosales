@@ -6,7 +6,7 @@ import type { RouteInput, RouteOutput } from "@senstosales/schemas";
 import { fmtDate, parseDateInput } from "@senstosales/schemas/formatters";
 
 import { moneyOf } from "../../../lib/search.ts";
-import { blankToNull } from "../../../lib/text.ts";
+import { blankToNull, byKey } from "../../../lib/text.ts";
 import { type RawField, rawValue, withRawValues } from "./header-fields.ts";
 
 type Detail = RouteOutput<"po.detail">;
@@ -55,10 +55,6 @@ export interface FormValues {
   readonly items: FormItem[];
 }
 
-/** The form's raw-header fields, each read by `get`. */
-const rawOf = (get: (field: FormRawField) => string) =>
-  Object.fromEntries(FORM_RAW_FIELDS.map((field) => [field, get(field)])) as Record<FormRawField, string>;
-
 /** A new sheet's empty item rows; the ones left empty are not saved. */
 const EMPTY_ROWS = 5;
 
@@ -71,7 +67,7 @@ export const emptyForm = (today: IsoDate | ""): FormValues => ({
   gemcNumber: "",
   gemcDate: "",
   remarks: "",
-  raw: rawOf(() => ""),
+  raw: byKey(FORM_RAW_FIELDS, () => ""),
   items: newItems(EMPTY_ROWS, []),
 });
 
@@ -124,7 +120,7 @@ export function formFromDetail({ po, items }: Detail): FormValues {
     gemcNumber: po.gemcNumber ?? "",
     gemcDate: parseDateInput(rawValue(po.rawHeader, "gemcDate")) ?? "",
     remarks: po.remarks ?? "",
-    raw: rawOf((field) => rawValue(po.rawHeader, field)),
+    raw: byKey(FORM_RAW_FIELDS, (field) => rawValue(po.rawHeader, field)),
     items: items
       .filter((item) => item.cancelledAt === null)
       .map((item) => ({
@@ -141,11 +137,10 @@ export function formFromDetail({ po, items }: Detail): FormValues {
 }
 
 /** A typed rate as money, or null when it is not an amount. */
-export const rateOf = moneyOf;
 
 /** An item's value, quantity × rate, as legacy showed it beside the line. */
 export const itemValue = (item: Pick<FormItem, "ordQty" | "rate">): Money =>
-  qtyValue(item.ordQty, rateOf(item.rate) ?? (0 as Money));
+  qtyValue(item.ordQty, moneyOf(item.rate) ?? (0 as Money));
 
 export const formTotal = (items: readonly FormItem[]): Money => sumMoney(items.map(itemValue));
 
@@ -155,7 +150,7 @@ function missingCell(item: FormItem) {
   if (item.materialCode.trim() === "") return ["materialCode", "material code"] as const;
   if (item.unit.trim() === "") return ["unit", "unit"] as const;
   if (item.ordQty <= 0) return ["ordQty", "quantity"] as const;
-  if ((rateOf(item.rate) ?? 0) <= 0) return ["rate", "rate"] as const;
+  if ((moneyOf(item.rate) ?? 0) <= 0) return ["rate", "rate"] as const;
   return null;
 }
 
@@ -201,7 +196,7 @@ export function formBody(values: FormValues, stored: Stored = NOTHING_STORED): B
       drawingNo: item.drawingNo,
       unit: blankToNull(item.unit),
       ordQty: item.ordQty,
-      rateSource: rateOf(item.rate) ?? (0 as Money),
+      rateSource: moneyOf(item.rate) ?? (0 as Money),
       lots: item.lots,
     })),
   };

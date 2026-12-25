@@ -15,12 +15,11 @@ export interface AutocompleteProps {
   readonly options: readonly AutocompleteOption[];
   /** The chosen option's value, or `""`. */
   readonly value: string;
-  onChange(value: string, option?: AutocompleteOption): void;
+  onChange(value: string): void;
   /** Called with the typed text, for options loaded by query. */
   onSearch?(query: string): void;
   readonly loading?: boolean;
   readonly placeholder?: string;
-  readonly disabled?: boolean;
   readonly id?: string;
   /** The cursor is here when the page opens. */
   readonly autoFocus?: boolean;
@@ -29,7 +28,6 @@ export interface AutocompleteProps {
   readonly "aria-describedby"?: string;
   readonly "aria-invalid"?: boolean;
   readonly "aria-required"?: boolean;
-  readonly className?: string;
 }
 
 /**
@@ -44,10 +42,8 @@ export function Autocomplete({
   onSearch,
   loading = false,
   placeholder = "Type to search",
-  disabled = false,
   id,
   "aria-label": ariaLabel,
-  className,
   ...field
 }: Readonly<AutocompleteProps>) {
   const listId = useId();
@@ -59,7 +55,7 @@ export function Autocomplete({
   const text = open ? query : (chosen?.label ?? value);
 
   const pick = (option: AutocompleteOption): void => {
-    onChange(option.value, option);
+    onChange(option.value);
     setQuery(option.label);
     setOpen(false);
   };
@@ -80,7 +76,7 @@ export function Autocomplete({
   };
 
   return (
-    <div className={cn("relative w-full", className)}>
+    <div className="relative w-full">
       <Input
         {...field}
         id={id}
@@ -91,7 +87,6 @@ export function Autocomplete({
         aria-autocomplete="list"
         aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
         autoComplete="off"
-        disabled={disabled}
         value={text}
         placeholder={placeholder}
         className="pr-8 pl-9"
@@ -115,7 +110,6 @@ export function Autocomplete({
       <Trailing
         loading={loading}
         hidden={text === ""}
-        disabled={disabled}
         onClear={() => {
           setQuery("");
           onChange("");
@@ -206,12 +200,11 @@ interface TrailingProps {
   readonly loading: boolean;
   /** Keeps the clear button's slot while there is nothing to clear (C8). */
   readonly hidden: boolean;
-  readonly disabled: boolean;
   onClear(): void;
 }
 
 /** The field's right end: a spinner while options load, else the clear button. */
-function Trailing({ loading, hidden, disabled, onClear }: Readonly<TrailingProps>) {
+function Trailing({ loading, hidden, onClear }: Readonly<TrailingProps>) {
   return (
     <span className="absolute top-1/2 right-1 flex size-6 -translate-y-1/2 items-center justify-center">
       {loading ? (
@@ -223,7 +216,6 @@ function Trailing({ loading, hidden, disabled, onClear }: Readonly<TrailingProps
           size="icon-sm"
           aria-label="Clear"
           className={cn("rounded-full", hidden && "invisible")}
-          disabled={disabled}
           onMouseDown={(e) => e.preventDefault()}
           onClick={onClear}
         >

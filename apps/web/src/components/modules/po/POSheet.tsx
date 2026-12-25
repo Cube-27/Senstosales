@@ -3,20 +3,19 @@ import { type Money, sumQty } from "@senstosales/domain";
 import { fmtMoney, fmtQty } from "@senstosales/schemas";
 import type { ClipboardEvent } from "react";
 import { flushSync } from "react-dom";
-import { Controller, type FieldPathByValue, useFieldArray, useFormContext } from "react-hook-form";
+import { type FieldPathByValue, useFieldArray, useFormContext } from "react-hook-form";
 
 import {
   Button,
   clipRows,
-  DatePicker,
   Input,
   type LineColumn,
-  QuantityInput,
   sheetCell,
   SheetField,
   SheetTable,
   SheetTextarea,
 } from "../../common/index.ts";
+import { DateCell, QtyInput } from "../sheet-cells.tsx";
 import { type FormValues, itemValue, newItems } from "./po-form.ts";
 
 /** The first rows of the sheet are its top cells; the items follow, then the cells under them. */
@@ -53,31 +52,6 @@ const COLUMNS: readonly (readonly (TextCell | readonly [DateName, string])[])[] 
 
 const isDate = (name: string): name is DateName => name === "poDate" || name === "gemcDate";
 
-function DateCell({
-  name,
-  label,
-  row,
-  col,
-}: {
-  readonly name: DateName;
-  readonly label: string;
-  readonly row: number;
-  readonly col: number;
-}) {
-  const { control } = useFormContext<FormValues>();
-  return (
-    <Controller
-      control={control}
-      name={name}
-      render={({ field }) => (
-        <SheetField label={label}>
-          <DatePicker ref={field.ref} value={field.value} onChange={field.onChange} {...sheetCell(row, col)} />
-        </SheetField>
-      )}
-    />
-  );
-}
-
 export function OrderCells() {
   const { register } = useFormContext<FormValues>();
   return (
@@ -111,7 +85,7 @@ const ITEM_COLUMNS: readonly LineColumn[] = [
 ];
 
 function ItemRow({ index, gemc, onRemove }: Readonly<{ index: number; gemc: boolean; onRemove(): void }>) {
-  const { register, control, watch } = useFormContext<FormValues>();
+  const { register, watch } = useFormContext<FormValues>();
   const item = watch(`items.${index}`);
   const row = ITEMS_ROW + index;
   const of = `of item ${item.poItemNo}`;
@@ -128,21 +102,7 @@ function ItemRow({ index, gemc, onRemove }: Readonly<{ index: number; gemc: bool
         <Input {...register(`items.${index}.unit`)} aria-label={`Unit ${of}`} {...sheetCell(row, 3)} />
       </SheetTable.Cell>
       <SheetTable.Cell input>
-        <Controller
-          control={control}
-          name={`items.${index}.ordQty`}
-          render={({ field }) => (
-            <QuantityInput
-              ref={field.ref}
-              value={field.value}
-              onChange={field.onChange}
-              className="text-right"
-              placeholder=""
-              aria-label={`Quantity ${of}`}
-              {...sheetCell(row, 4)}
-            />
-          )}
-        />
+        <QtyInput name={`items.${index}.ordQty`} label={`Quantity ${of}`} row={row} col={4} />
       </SheetTable.Cell>
       <SheetTable.Cell input>
         <Input

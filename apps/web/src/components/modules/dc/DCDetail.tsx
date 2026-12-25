@@ -1,4 +1,4 @@
-import { dcListTotals, qtyValue, sumQty } from "@senstosales/domain";
+import { citedInvoice, dcListTotals, qtyValue, sumQty } from "@senstosales/domain";
 import type { RouteOutput } from "@senstosales/schemas";
 import { fmtCount, fmtDate, fmtMoney, fmtQty, fmtRate } from "@senstosales/schemas";
 import { useQuery } from "@tanstack/react-query";
@@ -22,6 +22,7 @@ import {
 import { dcDeleteReason } from "../delete-reasons.ts";
 import { DeleteDocument } from "../DeleteDocument.tsx";
 import { LinkedSrvs } from "../doc-screens.tsx";
+import { OrderLink } from "../invoice/parties.tsx";
 import { DCHeaderEdit } from "./DCHeaderEdit.tsx";
 import { Remark } from "./DCSheet.tsx";
 
@@ -57,11 +58,9 @@ function dcTotals(lines: readonly Line[], poItems: readonly PoItem[] | undefined
   return { dspQty, value, rcdQty: poItems === undefined ? null : rcdQty };
 }
 
-/** The invoice the printed challan cites: the one the user filled in (EC-47), else the challan's own. */
-function citedInvoice({ dc, invoice }: Readonly<Pick<Detail, "dc" | "invoice">>): string | null {
-  const own = dc.invoiceNumber === null ? invoice : null;
-  const number = dc.invoiceNumber ?? own?.number ?? null;
-  const date = dc.invoiceDate ?? own?.date ?? null;
+/** The invoice the printed challan cites, with its date. */
+function citedText({ dc, invoice }: Readonly<Pick<Detail, "dc" | "invoice">>): string | null {
+  const { number, date } = citedInvoice({ number: dc.invoiceNumber, date: dc.invoiceDate }, invoice);
   if (number === null) return null;
   return date === null ? number : `${number}   Dt. ${fmtDate(date)}`;
 }
@@ -74,16 +73,11 @@ const remarkNotes = (remarks: string | null): string[] =>
     .filter((note) => note.trim() !== "");
 
 function SavedCells({ dc, po, invoice }: Readonly<Pick<Detail, "dc" | "po" | "invoice">>) {
-  const order = (
-    <Link to="/po/$id" params={{ id: po.id }} className="role-reference-link">
-      {po.poNumber}
-    </Link>
-  );
   return (
     <>
       <div className="grid grid-cols-2 divide-x divide-sheet-line">
         <div>
-          <SheetValue label="Your Order No." value={order} />
+          <SheetValue label="Your Order No." value={<OrderLink po={po} />} />
           <SheetValue label="Consignee" value={dc.consigneeName} />
           <SheetValue label="GC No." value={dc.gcNumber} />
           <SheetValue label="GC Date" value={fmtDate(dc.gcDate)} />
@@ -94,7 +88,7 @@ function SavedCells({ dc, po, invoice }: Readonly<Pick<Detail, "dc" | "po" | "in
           <SheetValue label="Date" value={fmtDate(dc.dcDate)} />
           <SheetValue label="Our Ref" value={dc.ourRef} />
           <SheetValue label="Lot No." value={dc.lotNo} />
-          <SheetValue label="GST Invoice No." value={citedInvoice({ dc, invoice }) ?? "Not made yet"} />
+          <SheetValue label="GST Invoice No." value={citedText({ dc, invoice }) ?? "Not made yet"} />
         </div>
       </div>
       <SheetValue label="Consignee Address" value={dc.consigneeAddress} />
@@ -127,7 +121,7 @@ function SavedGrid({ items, gemc }: { readonly items: readonly Line[]; readonly 
 
 /** The numbered remarks, as the challan prints them. */
 function SavedRemarks({ dc, invoice, value }: Pick<Detail, "dc" | "invoice"> & { readonly value: string }) {
-  const bill = citedInvoice({ dc, invoice }) ?? "(filled in when the invoice is made)";
+  const bill = citedText({ dc, invoice }) ?? "(filled in when the invoice is made)";
   return (
     <section aria-label="Remarks">
       <ul>

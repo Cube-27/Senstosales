@@ -1,7 +1,9 @@
 // The assistant over a scripted model and speech (A-30, INV-121..INV-123): it only reads, its figures come from the app's
 // data, a failed step can be tried again, and the keys never leave the API. Synthetic values only (C1).
+import { dc } from "@senstosales/db";
 import type { NodeDb } from "@senstosales/db/node";
 import { routes } from "@senstosales/schemas";
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -108,6 +110,13 @@ function assistantApp(...script: (ModelReply | Error | "hangs")[]) {
   return { asked, ask, client, logger, saveKeys, send };
 }
 
+/** The app with both keys saved. */
+async function readyApp(...script: Parameters<typeof assistantApp>) {
+  const app = assistantApp(...script);
+  await app.saveKeys();
+  return app;
+}
+
 const NOTE =
   "(From the app: today is 01/06/2025 in India, financial year 2025-26. Newest records: order 01/05/2025, challan 05/05/2025, invoice 06/05/2025, receipt 10/05/2025.)";
 
@@ -119,12 +128,11 @@ function toolAnswers(messages: readonly Message[]) {
 
 describe("answers from the app's data (INV-122)", () => {
   it("looks up, shows the stored figures, links the record and gives the Excel file", async () => {
-    const app = assistantApp(
+    const app = await readyApp(
       tools(use("query", { from: "invoices", columns: ["invoice", "order", "total"] })),
       tools(use("show", { result: "r1", title: "Bills", as: "table" })),
       says("One bill."),
     );
-    await app.saveKeys();
     const first = await app.client.request("assistant.ask", { body: { conversationId: null, text: "bills?" } });
     expect(first).toMatchObject({ state: "working", note: "Looking through invoices", answer: null });
 
@@ -158,11 +166,10 @@ describe("answers from the app's data (INV-122)", () => {
   });
 
   it("runs several lookups in one step and sends all their answers back together", async () => {
-    const app = assistantApp(
+    const app = await readyApp(
       tools(use("query", { from: "orders" }, "a"), use("query", { from: "lots" }, "b")),
       says("Done."),
     );
-    await app.saveKeys();
     await app.ask("both");
     expect(toolAnswers(app.asked[1]!.messages).map((r) => [r.tool_use_id, JSON.parse(r.content).result])).toEqual([
       ["a", "r1"],
@@ -171,8 +178,7 @@ describe("answers from the app's data (INV-122)", () => {
   });
 
   it("goes on in the same conversation, with fresh answers", async () => {
-    const app = assistantApp(says("First."), says("Second."));
-    await app.saveKeys();
+    const app = await readyApp(says("First."), says("Second."));
     const first = await app.ask("one");
     const second = await app.ask("two", first.conversationId);
     expect(second).toMatchObject({ conversationId: first.conversationId, answer: { text: "Second.", blocks: [] } });
@@ -187,8 +193,7 @@ describe("answers from the app's data (INV-122)", () => {
   });
 
   it("tells the new day when the app was left open overnight", async () => {
-    const app = assistantApp(says("First."), says("Second."));
-    await app.saveKeys();
+    const app = await readyApp(says("First."), says("Second."));
     const { conversationId } = await app.ask("one");
     const today = vi.spyOn(fixedClock, "today").mockReturnValue("2025-06-02" as never);
     try {
@@ -209,8 +214,7 @@ describe("answers from the app's data (INV-122)", () => {
   const say = (text: string, question: object = ORDERS_LEFT) => tools(use("query", { ...question, say: text }));
 
   it("answers in one step when the model wrote the sentence, with the app's own figures in it", async () => {
-    const app = assistantApp(say("{Orders} orders, {Left} left."), says("Next."));
-    await app.saveKeys();
+    const app = await readyApp(say("{Orders} orders, {Left} left."), says("Next."));
     const turn = await app.ask("pending?");
     expect(turn).toMatchObject({ state: "done", answer: { text: "2 orders, ₹800.00 left." } });
     expect(app.asked).toHaveLength(1);
@@ -223,14 +227,12 @@ describe("answers from the app's data (INV-122)", () => {
   it("shows a list with its sentence in one step, and the table while it goes on", async () => {
     const show = { title: "Orders", as: "table", columns: ["order"] };
     const list = { from: "orders", columns: ["order"], show };
-    const one = assistantApp(say("{rows} orders.", list));
-    await one.saveKeys();
+    const one = await readyApp(say("{rows} orders.", list));
     expect(await one.ask("orders?")).toMatchObject({
       answer: { text: "2 orders.", blocks: [{ title: "Orders", total: 2 }] },
     });
 
-    const two = assistantApp(tools(use("query", list)), says("Two."));
-    await two.saveKeys();
+    const two = await readyApp(tools(use("query", list)), says("Two."));
     const first = await two.client.request("assistant.ask", { body: { conversationId: null, text: "orders?" } });
     expect(first).toMatchObject({ state: "working", answer: { text: "", blocks: [{ title: "Orders" }] } });
   });
@@ -267,20 +269,18 @@ describe("answers from the app's data (INV-122)", () => {
       },
     ],
   ])("looks at the result first when %s", async (_, text, question) => {
-    const app = assistantApp(say(text, question), says("Looked."));
-    await app.saveKeys();
+    const app = await readyApp(say(text, question), says("Looked."));
     expect(await app.ask("orders?")).toMatchObject({ answer: { text: "Looked.", blocks: [] } });
   });
 
   it("sends back an answer with an amount no result has, once", async () => {
-    const app = assistantApp(
+    const app = await readyApp(
       tools(use("query", ORDERS_LEFT)),
       says("₹900.00 is left."),
       says("₹800.00 is left."),
       says("₹77.00 is left."),
       says("₹77.00 is left."),
     );
-    await app.saveKeys();
     const turn = await app.ask("left?");
     expect(turn.answer?.text).toBe("₹800.00 is left.");
     expect(JSON.stringify(app.asked[2]!.messages.at(-1))).toContain("no result has ₹900.00");
@@ -291,7 +291,7 @@ describe("answers from the app's data (INV-122)", () => {
 
   it("offers the close numbers for one that does not exist, and says when only its lines are missing", async () => {
     const where = (value: string) => [{ field: "order", op: "is", value }];
-    const app = assistantApp(
+    const app = await readyApp(
       tools(
         use("query", { from: "orders", where: where("4500091") }, "a"),
         use("query", { from: "challans", where: where("4500002") }, "b"),
@@ -299,7 +299,6 @@ describe("answers from the app's data (INV-122)", () => {
       ),
       says("Which one?"),
     );
-    await app.saveKeys();
     await app.ask("order 4500091");
     const [wrong, empty, right] = toolAnswers(app.asked[1]!.messages).map((r) => r.content);
     expect(wrong).toContain("No order has the number 4500091. Close ones: 4500001, 4500002.");
@@ -308,8 +307,7 @@ describe("answers from the app's data (INV-122)", () => {
   });
 
   it("a new question ends the one still being answered", async () => {
-    const app = assistantApp(tools(use("query", { from: "orders" })), "hangs", says("Second."));
-    await app.saveKeys();
+    const app = await readyApp(tools(use("query", { from: "orders" })), "hangs", says("Second."));
     const { conversationId } = await app.client.request("assistant.ask", {
       body: { conversationId: null, text: "one" },
     });
@@ -322,8 +320,7 @@ describe("answers from the app's data (INV-122)", () => {
   });
 
   it("a question replaced before its turn is not sent to the model", async () => {
-    const app = assistantApp(tools(use("query", { from: "orders" })), "hangs", says("Third."));
-    await app.saveKeys();
+    const app = await readyApp(tools(use("query", { from: "orders" })), "hangs", says("Third."));
     const { conversationId } = await app.client.request("assistant.ask", {
       body: { conversationId: null, text: "one" },
     });
@@ -337,7 +334,7 @@ describe("answers from the app's data (INV-122)", () => {
   });
 
   it("reads a record in full, offers the official files and opens screens", async () => {
-    const app = assistantApp(
+    const app = await readyApp(
       tools(use("record", { kind: "challan", number: "71" })),
       tools(
         use("download", { file: "certificate", number: "71" }, "a"),
@@ -346,7 +343,6 @@ describe("answers from the app's data (INV-122)", () => {
       ),
       says("Here."),
     );
-    await app.saveKeys();
     const { answer } = await app.ask("challan 71");
     const detail = JSON.parse(toolAnswers(app.asked[1]!.messages)[0]!.content) as { items: { dspQty: string }[] };
     expect(detail.items[0]?.dspQty).toBe("6");
@@ -360,12 +356,11 @@ describe("answers from the app's data (INV-122)", () => {
   });
 
   it("ends with the words said beside a shown table, without another reply", async () => {
-    const app = assistantApp(
+    const app = await readyApp(
       tools(use("query", { from: "orders", columns: ["order", "left_to_send_value"] })),
       tools({ type: "text", text: "In all ₹400." }, use("show", { result: "r1", title: "Orders", as: "table" })),
       says("Next."),
     );
-    await app.saveKeys();
     const first = await app.ask("orders?");
     expect(first).toMatchObject({ answer: { text: "In all ₹400.", blocks: [{ title: "Orders" }] } });
     expect(app.asked).toHaveLength(2);
@@ -381,13 +376,12 @@ describe("answers from the app's data (INV-122)", () => {
 
   it("goes on when a table beside the words could not be shown", async () => {
     const show = use("show", { result: "r9", title: "Orders", as: "table" });
-    const app = assistantApp(tools({ type: "text", text: "Here." }, show), says("No list."));
-    await app.saveKeys();
+    const app = await readyApp(tools({ type: "text", text: "Here." }, show), says("No list."));
     expect(await app.ask("orders?")).toMatchObject({ answer: { text: "No list.", blocks: [] } });
   });
 
   it("tells the model what was wrong with a lookup, and goes on", async () => {
-    const app = assistantApp(
+    const app = await readyApp(
       tools(
         use("query", { from: "payments" }, "a"),
         use("query", { from: "orders", limit: -1 }, "b"),
@@ -397,7 +391,6 @@ describe("answers from the app's data (INV-122)", () => {
       ),
       says("Sorry."),
     );
-    await app.saveKeys();
     expect(await app.ask("?")).toMatchObject({ state: "done" });
     const answers = toolAnswers(app.asked[1]!.messages);
     expect(answers.every((a) => a.is_error)).toBe(true);
@@ -478,6 +471,11 @@ describe("the datasets", () => {
     for (const name of ["invoice_items", "mismatches", "history"]) await load(name);
   });
 
+  it("name the invoice a challan prints: the one typed on it before the one made from it (D-0586)", async () => {
+    await db.batch([db.build.update(dc).set({ invoiceNumber: "75" }).where(eq(dc.id, DC1))]);
+    expect(await load("challans")).toMatchObject([{ challan: "71", invoice: "75", billed_in_app: true }]);
+  });
+
   it("tell goods sent but not billed from goods still on order, and time the first receipt", async () => {
     // 10 ordered, 6 sent, none on an invoice line: 6 sent and not billed, though 10 are left to bill.
     expect((await load("order_items"))[0]).toMatchObject({
@@ -533,19 +531,17 @@ describe("the datasets", () => {
 
 describe("it changes nothing (INV-121)", () => {
   it("has only the tools that read, show, download and open", async () => {
-    const app = assistantApp(says("Hello."));
-    await app.saveKeys();
+    const app = await readyApp(says("Hello."));
     await app.ask("hi");
     expect(app.asked[0]!.tools.map((t) => t.name)).toEqual(["query", "record", "show", "download", "open"]);
   });
 
   it("leaves the database as it was", async () => {
-    const app = assistantApp(
+    const app = await readyApp(
       tools(use("query", { from: "orders" }), use("record", { kind: "order", number: "4500001" })),
       tools(use("download", { file: "invoice", number: "81" })),
       says("Done."),
     );
-    await app.saveKeys();
     const written: unknown[] = [];
     const { batch } = db;
     db.batch = ((statements: Parameters<typeof batch>[0]) => {
@@ -565,12 +561,11 @@ describe("when a step fails", () => {
   } as const;
 
   it.each(Object.entries(PLAIN))("%s is said plainly and can be tried again", async (problem, note) => {
-    const app = assistantApp(
+    const app = await readyApp(
       tools(use("query", { from: "orders" })),
       new OutsideError(problem as keyof typeof PLAIN, "upstream words"),
       says("Two orders."),
     );
-    await app.saveKeys();
     const failed = await app.ask("orders?");
     expect(failed).toMatchObject({ state: "failed", note, answer: null });
     // The service's own words go to the log, not to the user.
@@ -587,8 +582,7 @@ describe("when a step fails", () => {
   it("a fault half way through a step leaves nothing in the answer to show twice", async () => {
     const show = use("show", { result: "r1", title: "Orders", as: "table" }, "a");
     const step = tools(show, use("query", { from: "lots" }, "b"));
-    const app = assistantApp(tools(use("query", { from: "orders" })), step, step, says("Done."));
-    await app.saveKeys();
+    const app = await readyApp(tools(use("query", { from: "orders" })), step, step, says("Done."));
     const { conversationId } = await app.client.request("assistant.ask", {
       body: { conversationId: null, text: "?" },
     });
@@ -606,8 +600,7 @@ describe("when a step fails", () => {
   });
 
   it("a new question after a failed one keeps the turns alternating", async () => {
-    const app = assistantApp(new OutsideError("busy", "busy"), says("Fine."));
-    await app.saveKeys();
+    const app = await readyApp(new OutsideError("busy", "busy"), says("Fine."));
     const { conversationId } = await app.ask("one");
     await app.ask("two", conversationId);
     expect(app.asked[1]!.messages).toEqual([
@@ -624,8 +617,7 @@ describe("when a step fails", () => {
 
   it("a refused or cut-off reply is not kept, and its lookups do not run", async () => {
     const cut: ModelReply = { stop: "cut-off", content: [use("query", { from: "orders" })] };
-    const app = assistantApp(cut, says("Fine."));
-    await app.saveKeys();
+    const app = await readyApp(cut, says("Fine."));
     const { conversationId, state } = await app.ask("one");
     expect(state).toBe("failed");
     await app.client.request("assistant.next", { params: { id: conversationId } });
@@ -633,18 +625,16 @@ describe("when a step fails", () => {
   });
 
   it("stops looking after 12 steps and answers with what it has", async () => {
-    const app = assistantApp(
+    const app = await readyApp(
       ...Array.from({ length: 11 }, () => tools(use("query", { from: "orders" }))),
       says("Enough."),
     );
-    await app.saveKeys();
     expect(await app.ask("loop")).toMatchObject({ state: "done", answer: { text: "Enough." } });
     expect(app.asked.map((r) => r.mayUseTools)).toEqual([...Array.from({ length: 11 }, () => true), false]);
   });
 
   it("an unknown conversation is a 404", async () => {
-    const app = assistantApp();
-    await app.saveKeys();
+    const app = await readyApp();
     const res = await app.send("/api/assistant/ask", json("POST", { conversationId: PO1, text: "hi" }));
     expect(res.status).toBe(404);
     expect(await res.json()).toMatchObject({ code: "conversation-not-found" });
@@ -690,8 +680,7 @@ describe("the keys (INV-81)", () => {
 
 describe("a recording", () => {
   it("becomes text", async () => {
-    const app = assistantApp();
-    await app.saveKeys();
+    const app = await readyApp();
     const body = { audio: "AQID", type: "audio/webm;codecs=opus" };
     expect(await app.client.request("assistant.hear", { body })).toEqual({ text: "heard 1,2,3" });
   });

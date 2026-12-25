@@ -1,14 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vite-plus/test";
 
 import { type Call, fail, renderApp, stubApi } from "./screens.tsx";
 import { dc, DC_ID, dcDetail, ITEM_A, ITEM_B, PO_ID, PO_REF, poDetail } from "./doc-fixtures.ts";
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
 
 const DEFAULTS = {
   ourRef: "REF-1",
@@ -129,6 +124,36 @@ describe("/dc/create (SPEC-18 PR 2)", () => {
       remarks: "Packed in two cases",
       items: [{ poItemId: ITEM_A, dspQty: "12", packets: 3 }],
     });
+  });
+
+  it("adds and removes note rows, saving only the ones left", async () => {
+    let body: unknown;
+    api({
+      "POST /api/dc": (call) => {
+        body = call.body;
+        return dc();
+      },
+    });
+    renderApp(`/dc/create?po=${PO_ID}`);
+    await fill("17");
+    fireEvent.change(screen.getByLabelText("Quantity of item 10"), { target: { value: "1" } });
+    // Three rows, as on the printed challan, and one more.
+    fireEvent.click(screen.getByRole("button", { name: "Add another note" }));
+    for (const [i, value] of ["A", "B", "C", "D"].entries()) {
+      fireEvent.change(screen.getByLabelText(`Note ${i + 1}`), { target: { value } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Remove note 2" }));
+    expect([1, 2, 3].map((n) => (screen.getByLabelText(`Note ${n}`) as HTMLInputElement).value)).toEqual([
+      "A",
+      "C",
+      "D",
+    ]);
+    expect(screen.queryByLabelText("Note 4")).toBeNull();
+    await waitFor(() =>
+      expect((screen.getByRole("button", { name: "Save challan" }) as HTMLButtonElement).disabled).toBe(false),
+    );
+    save();
+    await waitFor(() => expect(body).toMatchObject({ remarks: "A\n\nC\n\nD" }));
   });
 
   it("marks a taken number and keeps Save disabled while it is (INV-22)", async () => {

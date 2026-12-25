@@ -267,7 +267,7 @@ describe("Autocomplete", () => {
     fireEvent.keyDown(box, { key: "ArrowDown" });
     fireEvent.keyDown(box, { key: "ArrowDown" });
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(onChange.mock.calls).toEqual([["b", OPTIONS[1]]]);
+    expect(onChange.mock.calls).toEqual([["b"]]);
     expect(box.getAttribute("aria-expanded")).toBe("false");
   });
 
@@ -280,7 +280,7 @@ describe("Autocomplete", () => {
     const pressed = fireEvent.mouseDown(screen.getByRole("option", { name: /^Alpha/ }));
     expect([pressed, onChange.mock.calls, box.getAttribute("aria-expanded"), document.activeElement === box]).toEqual([
       false,
-      [["a", OPTIONS[0]]],
+      [["a"]],
       "false",
       true,
     ]);

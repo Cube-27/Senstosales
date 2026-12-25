@@ -6,31 +6,32 @@ import type { RouteOutput } from "@senstosales/schemas";
 
 import { mergeDefaults, sameValue } from "../../../lib/form-defaults.ts";
 import { packetsError } from "../packets.ts";
-import { blankToNull, countOrNull, isCountText } from "../../../lib/text.ts";
+import { blankToNull, byKey, countOrNull, isCountText } from "../../../lib/text.ts";
 
 export type Preview = RouteOutput<"invoice.previewPo">;
 type PreviewLine = Preview["lines"][number];
 
+const BUYER = ["buyerName", "buyerAddress", "buyerGstin", "buyerState", "buyerStateCode"] as const;
+const TEXT_KEYS = [
+  ...BUYER,
+  "gemcNumber",
+  "srvNo",
+  "paymentTerms",
+  "despatchDocNo",
+  "transporter",
+  "destination",
+  "vehicleNo",
+  "lrNo",
+  "termsOfDelivery",
+] as const;
+export type TextKey = (typeof TEXT_KEYS)[number];
+
 /** The header fields the form edits, as typed. */
-export interface InvoiceFormValues {
+export interface InvoiceFormValues extends Readonly<Record<TextKey, string>> {
   readonly number: string;
   readonly invoiceDate: IsoDate | "";
-  readonly buyerName: string;
-  readonly buyerAddress: string;
-  readonly buyerGstin: string;
-  readonly buyerState: string;
-  readonly buyerStateCode: string;
-  readonly gemcNumber: string;
   readonly gemcDate: IsoDate | "";
-  readonly srvNo: string;
   readonly srvDate: IsoDate | "";
-  readonly paymentTerms: string;
-  readonly despatchDocNo: string;
-  readonly transporter: string;
-  readonly destination: string;
-  readonly vehicleNo: string;
-  readonly lrNo: string;
-  readonly termsOfDelivery: string;
   /** PO-direct: the typed quantity per preview line, in its order. */
   readonly qty: readonly Qty[];
   /** Per preview line, as typed: the HSN (starting at the settings' default) and the packets. */
@@ -38,42 +39,20 @@ export interface InvoiceFormValues {
   readonly packets: readonly string[];
 }
 
-type TextKey = Exclude<
-  keyof InvoiceFormValues,
-  "number" | "invoiceDate" | "gemcDate" | "srvDate" | "qty" | "hsn" | "packets"
->;
-
 /** The form's start: the preview's header and no number (INV-27); PO-direct lines start at 0. */
 export function formDefaults(preview: Preview | null, today: IsoDate | ""): InvoiceFormValues {
   const h = preview?.header;
-  const text = (key: TextKey): string => h?.[key] ?? "";
-  const date = (key: "gemcDate" | "srvDate"): IsoDate | "" => h?.[key] ?? "";
   return {
     number: "",
     invoiceDate: today,
-    buyerName: text("buyerName"),
-    buyerAddress: text("buyerAddress"),
-    buyerGstin: text("buyerGstin"),
-    buyerState: text("buyerState"),
-    buyerStateCode: text("buyerStateCode"),
-    gemcNumber: text("gemcNumber"),
-    gemcDate: date("gemcDate"),
-    srvNo: text("srvNo"),
-    srvDate: date("srvDate"),
-    paymentTerms: text("paymentTerms"),
-    despatchDocNo: text("despatchDocNo"),
-    transporter: text("transporter"),
-    destination: text("destination"),
-    vehicleNo: text("vehicleNo"),
-    lrNo: text("lrNo"),
-    termsOfDelivery: text("termsOfDelivery"),
+    ...byKey(TEXT_KEYS, (key) => h?.[key] ?? ""),
+    gemcDate: h?.gemcDate ?? "",
+    srvDate: h?.srvDate ?? "",
     qty: (preview?.lines ?? []).map(() => sumQty([])),
     hsn: (preview?.lines ?? []).map((line) => line.hsn ?? ""),
     packets: (preview?.lines ?? []).map((line) => (line.packets === null ? "" : String(line.packets))),
   };
 }
-
-const BUYER = ["buyerName", "buyerAddress", "buyerGstin", "buyerState", "buyerStateCode"] as const;
 
 /**
  * The sheet's values once a challan or an order is picked: its header and lines, but for what is typed already. A buyer
@@ -83,8 +62,7 @@ export function withPreview(typed: InvoiceFormValues, preview: Preview, today: I
   const before = formDefaults(null, today);
   const merged = mergeDefaults(typed, before, formDefaults(preview, today));
   if (BUYER.every((key) => sameValue(typed[key], before[key]))) return merged;
-  const { buyerName, buyerAddress, buyerGstin, buyerState, buyerStateCode } = typed;
-  return { ...merged, buyerName, buyerAddress, buyerGstin, buyerState, buyerStateCode };
+  return { ...merged, ...byKey(BUYER, (key) => typed[key]) };
 }
 
 /** Each line's invoiced quantity: the DC's when DC-sourced (locked, INV-29), else the typed one. */
@@ -122,22 +100,9 @@ export function invoiceCreateBody(preview: Preview, v: InvoiceFormValues) {
     ...preview.header,
     number,
     invoiceDate: v.invoiceDate,
-    buyerName: blankToNull(v.buyerName),
-    buyerAddress: blankToNull(v.buyerAddress),
-    buyerGstin: blankToNull(v.buyerGstin),
-    buyerState: blankToNull(v.buyerState),
-    buyerStateCode: blankToNull(v.buyerStateCode),
-    gemcNumber: blankToNull(v.gemcNumber),
+    ...byKey(TEXT_KEYS, (key) => blankToNull(v[key])),
     gemcDate: v.gemcDate === "" ? null : v.gemcDate,
-    srvNo: blankToNull(v.srvNo),
     srvDate: v.srvDate === "" ? null : v.srvDate,
-    paymentTerms: blankToNull(v.paymentTerms),
-    despatchDocNo: blankToNull(v.despatchDocNo),
-    transporter: blankToNull(v.transporter),
-    destination: blankToNull(v.destination),
-    vehicleNo: blankToNull(v.vehicleNo),
-    lrNo: blankToNull(v.lrNo),
-    termsOfDelivery: blankToNull(v.termsOfDelivery),
   };
   const extras = (i: number) => ({ hsn: blankToNull(v.hsn[i] ?? ""), packets: countOrNull(v.packets[i]) });
   if (preview.dc !== null) {

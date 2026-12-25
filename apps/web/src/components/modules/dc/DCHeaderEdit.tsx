@@ -4,33 +4,27 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { api, useInvalidate } from "../../../lib/api.ts";
-import { blankToNull } from "../../../lib/text.ts";
+import { blankToNull, byKey } from "../../../lib/text.ts";
 import { DatePicker, FormDialog, FormField, Input, Textarea, useToast } from "../../common/index.ts";
 
 type Dc = RouteOutput<"dc.detail">["dc"];
 
-interface Values {
-  readonly departmentNo: string;
-  readonly gcNumber: string;
-  readonly gcDate: IsoDate | "";
-  readonly ourRef: string;
-  readonly consigneeName: string;
-  readonly consigneeAddress: string;
-  readonly invoiceNumber: string;
-  readonly invoiceDate: IsoDate | "";
-  readonly lotNo: string;
-}
+const TEXT_KEYS = [
+  "departmentNo",
+  "gcNumber",
+  "ourRef",
+  "consigneeName",
+  "consigneeAddress",
+  "invoiceNumber",
+  "lotNo",
+] as const;
+
+type Values = Record<(typeof TEXT_KEYS)[number], string> & Record<"gcDate" | "invoiceDate", IsoDate | "">;
 
 const valuesOf = (dc: Dc): Values => ({
-  departmentNo: dc.departmentNo ?? "",
-  gcNumber: dc.gcNumber,
+  ...byKey(TEXT_KEYS, (key) => dc[key] ?? ""),
   gcDate: dc.gcDate,
-  ourRef: dc.ourRef ?? "",
-  consigneeName: dc.consigneeName ?? "",
-  consigneeAddress: dc.consigneeAddress ?? "",
-  invoiceNumber: dc.invoiceNumber ?? "",
   invoiceDate: dc.invoiceDate ?? "",
-  lotNo: dc.lotNo ?? "",
 });
 
 /** The update body: the stored header with the edited fields, the DC's own number and date, and its version. */
@@ -40,16 +34,10 @@ function updateBody(dc: Dc, v: Values) {
     number: dc.number,
     dcDate: dc.dcDate,
     version: dc.version,
-    departmentNo: blankToNull(v.departmentNo),
-    ourRef: blankToNull(v.ourRef),
-    consigneeName: blankToNull(v.consigneeName),
-    consigneeAddress: blankToNull(v.consigneeAddress),
     // A cleared GC number or date takes the DC's (INV-26).
-    gcNumber: blankToNull(v.gcNumber),
+    ...byKey(TEXT_KEYS, (key) => blankToNull(v[key])),
     gcDate: v.gcDate === "" ? null : v.gcDate,
-    invoiceNumber: blankToNull(v.invoiceNumber),
     invoiceDate: v.invoiceDate === "" ? null : v.invoiceDate,
-    lotNo: blankToNull(v.lotNo),
   };
 }
 

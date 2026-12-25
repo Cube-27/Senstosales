@@ -14,7 +14,6 @@ import {
   type Recording,
   type Speech,
   type TextBlock,
-  type ToolCall,
   type ToolResult,
 } from "../../ports/assistant.ts";
 import type { Logger } from "../../ports/logger.ts";
@@ -76,9 +75,6 @@ const PROBLEMS: Readonly<Record<OutsideProblem, (name: string) => string>> = {
   stopped: () => "Stopped.",
   other: () => "The assistant could not answer. Try again.",
 };
-
-const isCall = (block: { readonly type: string }): block is ToolCall => block.type === "tool_use";
-const isText = (block: { readonly type: string }): block is TextBlock => block.type === "text";
 
 /** Adds to the conversation as the user; a question asked after a stopped one joins it, since turns must alternate. */
 function withUser(messages: readonly Message[], content: readonly (TextBlock | ToolResult)[]): readonly Message[] {
@@ -190,8 +186,8 @@ export function assistantService({
     if (reply.stop === "refused") return turn(conversation, "failed", "I cannot help with that. Ask in another way.");
     if (reply.stop === "cut-off") return turn(conversation, "failed", PROBLEMS.other(""));
     const said = { role: "assistant", content: reply.content } as const;
-    const calls = reply.stop === "tools" ? reply.content.filter(isCall) : [];
-    const text = reply.content.filter(isText).map((block) => block.text);
+    const calls = reply.stop === "tools" ? reply.content.filter((block) => block.type === "tool_use") : [];
+    const text = reply.content.filter((block) => block.type === "text").map((block) => block.text);
     const words = indianAmounts(text.join("\n").trim());
     if (calls.length === 0) {
       // An empty reply cannot be sent back as part of the conversation.

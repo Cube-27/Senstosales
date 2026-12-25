@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vite-plus/test";
 
 import { type Call, fail, renderApp, stubApi } from "./screens.tsx";
 import {
@@ -18,11 +18,6 @@ import {
   PO_ID,
   PO_REF,
 } from "./doc-fixtures.ts";
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
 
 const HEADER = INVOICE_HEADER;
 const BLANK_BUYER = { buyerName: null, buyerGstin: null, buyerAddress: null, buyerState: null, buyerStateCode: null };

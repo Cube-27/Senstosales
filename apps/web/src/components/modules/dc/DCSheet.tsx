@@ -2,7 +2,7 @@
 // numbered remarks.
 import { qtyValue, type Qty, sumMoney, sumQty } from "@senstosales/domain";
 import { fmtDate, fmtMoney, fmtQty } from "@senstosales/schemas";
-import { Controller, useFieldArray, useFormContext } from "react-hook-form";
+import { useFieldArray, useFormContext } from "react-hook-form";
 
 import {
   Button,
@@ -10,13 +10,13 @@ import {
   Input,
   type LineColumn,
   materialTitle,
-  QuantityInput,
   sheetCell,
   SheetField,
   SheetTable,
 } from "../../common/index.ts";
 import { isCountText } from "../../../lib/text.ts";
 import { DocPicker, type SearchHit } from "../DocPicker.tsx";
+import { DateCell, QtyInput } from "../sheet-cells.tsx";
 import type { DcFormValues, Dispatchable, DispatchItem } from "./dc-form.ts";
 
 /** The first rows of the sheet are its top cells; the items follow, then the remarks. */
@@ -65,7 +65,7 @@ function OrderCell({ data, onLink }: Readonly<Pick<ChallanCellsProps, "data" | "
 
 /** The sheet's top cells, placed as on the printed DC. The GC number and date show the DC's until typed (INV-26). */
 export function ChallanCells({ data, numberError, onLink }: Readonly<ChallanCellsProps>) {
-  const { register, control, watch, setValue } = useFormContext<DcFormValues>();
+  const { register, watch, setValue } = useFormContext<DcFormValues>();
   const [number, dcDate, gcNumber, gcDate] = watch(["number", "dcDate", "gcNumber", "gcDate"]);
   return (
     <div className="grid grid-cols-2 divide-x divide-sheet-line">
@@ -92,15 +92,7 @@ export function ChallanCells({ data, numberError, onLink }: Readonly<ChallanCell
           {/* The first cell to type once the order is known; else the order's box is. */}
           <Input {...register("number")} autoComplete="off" autoFocus={data !== null} {...sheetCell(0, 1)} />
         </SheetField>
-        <Controller
-          control={control}
-          name="dcDate"
-          render={({ field }) => (
-            <SheetField label="Date">
-              <DatePicker ref={field.ref} value={field.value} onChange={field.onChange} {...sheetCell(1, 1)} />
-            </SheetField>
-          )}
-        />
+        <DateCell name="dcDate" label="Date" row={1} col={1} />
         <SheetField label="Our Ref">
           <Input {...register("ourRef")} {...sheetCell(2, 1)} />
         </SheetField>
@@ -113,7 +105,7 @@ export function ChallanCells({ data, numberError, onLink }: Readonly<ChallanCell
 }
 
 function DispatchRow({ item, index, value }: Readonly<{ item: DispatchItem; index: number; value: string }>) {
-  const { control, register, watch } = useFormContext<DcFormValues>();
+  const { register, watch } = useFormContext<DcFormValues>();
   const row = ITEMS_ROW + index;
   return (
     <tr>
@@ -124,21 +116,7 @@ function DispatchRow({ item, index, value }: Readonly<{ item: DispatchItem; inde
       <SheetTable.Cell align="right">{fmtQty(item.ordQty)}</SheetTable.Cell>
       <SheetTable.Cell align="right">{fmtQty(item.balanceQty)}</SheetTable.Cell>
       <SheetTable.Cell input>
-        <Controller
-          control={control}
-          name={`qty.${index}`}
-          render={({ field }) => (
-            <QuantityInput
-              ref={field.ref}
-              value={field.value}
-              onChange={field.onChange}
-              className="text-right"
-              placeholder=""
-              aria-label={`Quantity of item ${item.poItemNo}`}
-              {...sheetCell(row, 4)}
-            />
-          )}
-        />
+        <QtyInput name={`qty.${index}`} label={`Quantity of item ${item.poItemNo}`} row={row} col={4} />
       </SheetTable.Cell>
       <SheetTable.Cell align="center">{item.unit ?? "—"}</SheetTable.Cell>
       <SheetTable.Cell input>
@@ -201,6 +179,11 @@ export function RemarkLines({ total }: { readonly total: string }) {
             <span className="w-16 shrink-0 text-center">{4 + i}</span>
             <span className="flex-1 border-l border-sheet-line sheet-input">
               <Input {...register(`notes.${i}.text`)} aria-label={`Note ${i + 1}`} {...sheetCell(NOTES_ROW + i, 0)} />
+            </span>
+            <span className="w-24 shrink-0 border-l border-sheet-line text-center">
+              <Button variant="ghost" size="sm" aria-label={`Remove note ${i + 1}`} onClick={() => notes.remove(i)}>
+                Remove
+              </Button>
             </span>
           </li>
         ))}

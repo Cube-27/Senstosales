@@ -1,15 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vite-plus/test";
 
 import { entryAllow } from "../src/components/modules/po/PODetailLots.tsx";
 import { fail, renderApp, stubApi } from "./screens.tsx";
 import { detail, flag, item, ITEM_A, po, PO_ID } from "./po-fixtures.ts";
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
 
 const DETAIL_PATH = `GET /api/po/${PO_ID}`;
 const table = (name: string) => within(screen.getByRole("region", { name }));

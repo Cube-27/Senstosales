@@ -2,7 +2,7 @@
 // of items (A-2, INV-69), laid out as the owner's DCs print (owner, 2026-10-15). Eight item rows fit the template;
 // more are inserted before its last, blank, item row.
 import type { IsoDate, Money } from "@senstosales/domain";
-import { qtyValue, sumMoney } from "@senstosales/domain";
+import { citedInvoice, qtyValue, sumMoney } from "@senstosales/domain";
 import { fmtDate, fmtPlain } from "@senstosales/schemas";
 import type ExcelJS from "exceljs";
 
@@ -58,11 +58,11 @@ const LINE_HEIGHT = 18;
 
 type Cited = { number: string; date: string };
 
-/** The invoice the sheet cites: the one the user filled in (EC-47), else the DC's own; no date prints none. */
-function citedInvoice({ dc, invoice }: DcDocument): Cited {
-  const own = dc.invoiceNumber === null ? invoice : null;
-  const date = dc.invoiceDate ?? own?.invoiceDate ?? null;
-  return { number: dc.invoiceNumber ?? own?.number ?? "", date: date === null ? "" : fmtDate(date) };
+/** The cited invoice as text; no date prints none. */
+function invoiceTexts({ dc, invoice }: DcDocument): Cited {
+  const made = invoice && { number: invoice.number, date: invoice.invoiceDate };
+  const { number, date } = citedInvoice({ number: dc.invoiceNumber, date: dc.invoiceDate }, made);
+  return { number: number ?? "", date: date === null ? "" : fmtDate(date) };
 }
 
 function writeHeader(ws: ExcelJS.Worksheet, { dc, po }: DcDocument, invoice: Cited): void {
@@ -134,7 +134,7 @@ export async function buildDcWorkbook(doc: DcDocument): Promise<Uint8Array> {
   const items = doc.items.toSorted((a, b) => a.poItemNo - b.poItemNo);
   const extra = Math.max(0, items.length - ITEM_SLOTS);
 
-  const invoice = citedInvoice(doc);
+  const invoice = invoiceTexts(doc);
   fillSupplier(ws, doc.supplier);
   writeHeader(ws, doc, invoice);
   insertRows(ws, BLANK_ROW, extra, BLANK_ROW - 1);

@@ -77,7 +77,6 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
           return (
             <div
               key={t.id}
-              role="status"
               className={cn(
                 "pointer-events-auto flex max-w-sm min-w-[320px] gap-4 rounded-lg border border-l-4 border-border bg-background px-4 py-4 shadow-lg",
                 rail,

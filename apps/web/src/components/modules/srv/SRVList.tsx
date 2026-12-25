@@ -129,10 +129,10 @@ function PoSrvs({ row, search }: { readonly row: PoRow; readonly search: SrvSear
   let body = <SrvRows rows={srvs.data?.items ?? []} />;
   if (srvs.isPending) {
     body = (
-      <div role="status" className="flex h-full items-center justify-center gap-2 role-helper-text">
+      <output className="flex h-full items-center justify-center gap-2 role-helper-text">
         <Loading className="size-4 animate-spin" aria-hidden />
         Loading...
-      </div>
+      </output>
     );
   } else if (srvs.isError) {
     body = (

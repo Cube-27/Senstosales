@@ -68,7 +68,7 @@ export const ofItem = (row: ItemRow) => ({
   unit: row.unit,
 });
 
-export function groupBy<T>(rows: readonly T[], key: (row: T) => string): (id: string) => readonly T[] {
+export function groupBy<T>(rows: readonly T[], key: (row: T) => string | null): (id: string) => readonly T[] {
   const by = Map.groupBy(rows, key);
   return (id) => by.get(id) ?? [];
 }

@@ -1,16 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import { apiQuery } from "../src/lib/api.ts";
 import { safeReturn } from "../src/lib/session.ts";
 import { renderApp, reply, signedIn, stubApi } from "./app.tsx";
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
 
 const SESSION = { authenticated: true, isDefaultPassword: false };
 

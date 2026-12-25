@@ -3,24 +3,31 @@
 import { contentDisposition } from "@senstosales/schemas";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { render, type RenderResult } from "@testing-library/react";
-import { vi } from "vite-plus/test";
+import { cleanup, render, type RenderResult } from "@testing-library/react";
+import { afterEach, vi } from "vite-plus/test";
 
 import { createApp } from "../src/app.ts";
 
 // jsdom has no scrolling (the router restores scroll positions) and no ResizeObserver (Radix measures controls).
 window.scrollTo = () => {};
 globalThis.ResizeObserver ??= class {
-  observe(): void {}
-  unobserve(): void {}
-  disconnect(): void {}
+  observe = () => {};
+  unobserve = () => {};
+  disconnect = () => {};
 };
 
 export interface Reply {
   readonly status: number;
   readonly body: unknown;
 }
-export type FakeApi = Record<string, unknown | ((body: unknown, url: URL) => unknown)>;
+// Each test file starts its next test with no screen and the real fetch.
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+/** Each route's answer, or a function `(body, url) => answer`. */
+export type FakeApi = Record<string, unknown>;
 
 /** A download: the file's name (sent as `Content-Disposition`) and text. */
 export interface FileReply {

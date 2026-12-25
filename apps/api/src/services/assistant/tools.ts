@@ -42,17 +42,15 @@ export interface Desk {
 
 export const emptyAnswer = (): Answer => ({ text: "", blocks: [], files: [], open: null });
 
-const zRecord = {
+const zRecordInput = z.strictObject({
   kind: z.enum(["order", "receipt", "challan", "invoice"]),
   number: z.string().describe("The document's own number."),
   financial_year: z
     .string()
     .optional()
     .describe("Such as 2025-26, when the same challan or invoice number exists in two years."),
-};
-
-const zRecordInput = z.strictObject(zRecord);
-const SHOW = {
+});
+const zShown = z.strictObject({
   title: z.string().describe("A short title in the language of the question."),
   as: z.enum(["table", "bars"]),
   columns: z.array(z.string()).optional().describe("For a table: which columns, in order. All when left out."),
@@ -61,9 +59,11 @@ const SHOW = {
     .optional()
     .describe("For bars: the columns that name each bar. The groups when left out."),
   value: z.string().optional().describe("For bars: the number column. The first when left out."),
-};
-const zShow = z.strictObject({ result: z.string().describe("A result's name from `query`, such as r1."), ...SHOW });
-const zShown = z.strictObject(SHOW);
+});
+const zShow = z.strictObject({
+  result: z.string().describe("A result's name from `query`, such as r1."),
+  ...zShown.shape,
+});
 const zQuery = zQuestion.extend({
   show: zShown.optional().describe("Puts this result on the person's screen, when it is the answer."),
   say: z
@@ -96,7 +96,7 @@ const zDownload = z.strictObject({
   result: z.string().optional().describe("For `result`: its name, such as r1."),
   title: z.string().optional().describe("For `result`: the file's name, without .xlsx."),
   number: z.string().optional().describe("For a challan, certificate (by its challan number) or invoice."),
-  financial_year: zRecord.financial_year,
+  financial_year: zRecordInput.shape.financial_year,
   from: z.iso.date().optional().describe("First date, for a register or report."),
   to: z.iso.date().optional(),
 });
@@ -138,12 +138,7 @@ function resultOf(desk: Desk, name: string | undefined): Result {
 /** The most of a record the model reads: an order of a few hundred items fits. */
 const RECORD_CHARS = 60_000;
 
-export interface ToolDeps {
-  readonly db: Db;
-  readonly records: RecordReaders;
-}
-
-export function assistantTools({ db, records }: ToolDeps) {
+export function assistantTools({ db, records }: { readonly db: Db; readonly records: RecordReaders }) {
   const rowsOf = (name: string, today: IsoDate) => {
     const dataset = Object.hasOwn(DATASETS, name) ? DATASETS[name] : undefined;
     if (dataset === undefined) {

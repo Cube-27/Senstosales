@@ -25,9 +25,7 @@ function noteOf(items: Dispatchable["items"], qty: readonly Qty[], taken: boolea
 }
 
 /** What is on the sheet in one line, how much of how many items, and what to look at. */
-function useSummary(data: Dispatchable | null, taken: boolean) {
-  const { watch } = useFormContext<DcFormValues>();
-  const qty = watch("qty");
+function summaryOf(data: Dispatchable | null, qty: readonly Qty[], taken: boolean) {
   const items = data?.items ?? [];
   const total = fmtMoney(lineValues(items, qty).total, { gemc: data?.po.isGemc ?? false });
   const filled = qty.filter((q) => q > 0).length;
@@ -64,12 +62,13 @@ function DCSheetForm({ data, onPick }: Readonly<DCSheetFormProps>) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const markStale = useMarkStale();
-  const { watch, getValues, reset, setFocus } = useFormContext<DcFormValues>();
-  const [number, dcDate] = watch(["number", "dcDate"]);
+  const form = useForm<DcFormValues>({ defaultValues: defaultsOf(data) });
+  const { watch, getValues, reset, setFocus } = form;
+  const [number, dcDate, qty] = watch(["number", "dcDate", "qty"]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const check = useNumberCheck("dc.numberCheck", number, dcDate);
-  const { total, text, note } = useSummary(data, check.taken);
+  const { total, text, note } = summaryOf(data, qty, check.taken);
   const pick = usePick();
 
   /** Fills the sheet from the picked order, but for what is typed already, and goes on to the challan number. */
@@ -113,45 +112,38 @@ function DCSheetForm({ data, onPick }: Readonly<DCSheetFormProps>) {
   }
 
   return (
-    <div ref={pick.sheet} className="flex flex-col gap-4">
-      <PageHeader
-        title="New delivery challan"
-        subtitle="Type in the yellow cells, as in Excel."
-        onBack={() => router.history.back()}
-        action={<FillAllButton data={data} />}
-      />
-      {/* The supplier's line is kept while it is empty, so picking the order moves nothing (C8). */}
-      <Sheet title="DELIVERY CHALLAN" heading={data?.defaults.supplierName || "\u00A0"} onEdit={() => setError(null)}>
-        <ChallanCells
-          data={data}
-          numberError={check.taken ? "Already used" : undefined}
-          onLink={(hit) => void linkOrder(hit)}
-        />
-        <DispatchGrid data={data} />
-        <RemarkLines total={total} />
-      </Sheet>
-      <SaveBar summary={data === null ? "Type the order number to begin." : text} note={note} error={error}>
-        <Button variant="outline" onClick={() => router.history.back()} disabled={saving}>
-          Cancel
-        </Button>
-        <Button onClick={() => void save()} loading={saving} disabled={data === null || check.taken}>
-          <Save aria-hidden />
-          Save challan
-        </Button>
-      </SaveBar>
-      <LeaveGuard
-        unsaved={() => isTyped(getValues(), data)}
-        warningText="This challan is not saved. If you leave now, what you typed is lost."
-      />
-    </div>
-  );
-}
-
-function DCFormView({ data, onPick }: Readonly<DCSheetFormProps>) {
-  const form = useForm<DcFormValues>({ defaultValues: defaultsOf(data) });
-  return (
     <FormProvider {...form}>
-      <DCSheetForm data={data} onPick={onPick} />
+      <div ref={pick.sheet} className="flex flex-col gap-4">
+        <PageHeader
+          title="New delivery challan"
+          subtitle="Type in the yellow cells, as in Excel."
+          onBack={() => router.history.back()}
+          action={<FillAllButton data={data} />}
+        />
+        {/* The supplier's line is kept while it is empty, so picking the order moves nothing (C8). */}
+        <Sheet title="DELIVERY CHALLAN" heading={data?.defaults.supplierName || "\u00A0"} onEdit={() => setError(null)}>
+          <ChallanCells
+            data={data}
+            numberError={check.taken ? "Already used" : undefined}
+            onLink={(hit) => void linkOrder(hit)}
+          />
+          <DispatchGrid data={data} />
+          <RemarkLines total={total} />
+        </Sheet>
+        <SaveBar summary={data === null ? "Type the order number to begin." : text} note={note} error={error}>
+          <Button variant="outline" onClick={() => router.history.back()} disabled={saving}>
+            Cancel
+          </Button>
+          <Button onClick={() => void save()} loading={saving} disabled={data === null || check.taken}>
+            <Save aria-hidden />
+            Save challan
+          </Button>
+        </SaveBar>
+        <LeaveGuard
+          unsaved={() => isTyped(getValues(), data)}
+          warningText="This challan is not saved. If you leave now, what you typed is lost."
+        />
+      </div>
     </FormProvider>
   );
 }
@@ -167,7 +159,7 @@ function DCOrder({ poId, onPick }: Readonly<DCFormProps & Pick<DCSheetFormProps,
     enabled: poId !== undefined,
   });
   if (poId !== undefined && !dispatchable.data) return <QueryState error={dispatchable.error} />;
-  return <DCFormView data={dispatchable.data ?? null} onPick={onPick} />;
+  return <DCSheetForm data={dispatchable.data ?? null} onPick={onPick} />;
 }
 
 /** `/dc/create` (SPEC-18 §2): find the order, type the DC number (no suggestion, INV-27) and any quantities. */

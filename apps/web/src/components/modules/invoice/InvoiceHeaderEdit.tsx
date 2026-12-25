@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Controller, type FieldPathByValue, useForm } from "react-hook-form";
 
 import { api, useInvalidate } from "../../../lib/api.ts";
-import { blankToNull } from "../../../lib/text.ts";
+import { blankToNull, byKey } from "../../../lib/text.ts";
 import { DatePicker, FormDialog, FormField, Input, Textarea, useToast } from "../../common/index.ts";
 
 type Invoice = RouteOutput<"invoice.detail">["invoice"];
@@ -22,32 +22,18 @@ const TEXT = [
   ["termsOfDelivery", "Terms of Delivery"],
 ] as const;
 
-type TextKey = (typeof TEXT)[number][0] | "buyerName" | "buyerAddress" | "buyerGstin" | "buyerState";
+const TEXT_KEYS = ["buyerName", "buyerAddress", "buyerGstin", "buyerState", ...TEXT.map(([key]) => key)] as const;
+type TextKey = (typeof TEXT_KEYS)[number];
 type DateKey = "invoiceDate" | "gemcDate" | "srvDate";
 
 type InvoiceEditValues = Record<TextKey, string> & Record<DateKey, IsoDate | "">;
 
-const orBlank = (s: string | null): string => s ?? "";
-function valuesOf(i: Invoice): InvoiceEditValues {
-  return {
-    invoiceDate: i.invoiceDate,
-    buyerName: orBlank(i.buyerName),
-    buyerAddress: orBlank(i.buyerAddress),
-    buyerGstin: orBlank(i.buyerGstin),
-    buyerState: orBlank(i.buyerState),
-    gemcNumber: orBlank(i.gemcNumber),
-    gemcDate: i.gemcDate ?? "",
-    srvNo: orBlank(i.srvNo),
-    srvDate: i.srvDate ?? "",
-    paymentTerms: orBlank(i.paymentTerms),
-    despatchDocNo: orBlank(i.despatchDocNo),
-    transporter: orBlank(i.transporter),
-    destination: orBlank(i.destination),
-    vehicleNo: orBlank(i.vehicleNo),
-    lrNo: orBlank(i.lrNo),
-    termsOfDelivery: orBlank(i.termsOfDelivery),
-  };
-}
+const valuesOf = (i: Invoice): InvoiceEditValues => ({
+  ...byKey(TEXT_KEYS, (key) => i[key] ?? ""),
+  invoiceDate: i.invoiceDate,
+  gemcDate: i.gemcDate ?? "",
+  srvDate: i.srvDate ?? "",
+});
 
 /** The legacy edit checks, in its order. */
 function invoiceEditError(v: InvoiceEditValues): string | null {
@@ -60,19 +46,7 @@ function invoiceEditError(v: InvoiceEditValues): string | null {
 function invoiceUpdateBody(invoice: Invoice, v: InvoiceEditValues, invoiceDate: IsoDate) {
   return {
     ...zInvoiceHeader.parse(invoice),
-    buyerName: blankToNull(v.buyerName),
-    buyerAddress: blankToNull(v.buyerAddress),
-    buyerGstin: blankToNull(v.buyerGstin),
-    buyerState: blankToNull(v.buyerState),
-    gemcNumber: blankToNull(v.gemcNumber),
-    srvNo: blankToNull(v.srvNo),
-    paymentTerms: blankToNull(v.paymentTerms),
-    despatchDocNo: blankToNull(v.despatchDocNo),
-    transporter: blankToNull(v.transporter),
-    destination: blankToNull(v.destination),
-    vehicleNo: blankToNull(v.vehicleNo),
-    lrNo: blankToNull(v.lrNo),
-    termsOfDelivery: blankToNull(v.termsOfDelivery),
+    ...byKey(TEXT_KEYS, (key) => blankToNull(v[key])),
     number: invoice.number,
     // A changed date moves the invoice to its new FY (INV-25).
     invoiceDate,

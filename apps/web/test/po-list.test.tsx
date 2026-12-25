@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { renderApp, stubApi } from "./screens.tsx";
 
@@ -8,11 +8,6 @@ const picked = vi.hoisted(() => ({ files: null as File[] | null }));
 vi.mock("../src/platform/index.ts", () => ({
   getPlatform: async () => ({ pickFiles: async () => picked.files, pickFolder: async () => picked.files }),
 }));
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
 
 const ID_A = "01J00000000000000000000001";
 const ID_B = "01J00000000000000000000002";

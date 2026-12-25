@@ -123,10 +123,10 @@ export function FileUploadModal({ run, onClose, title = "Add files" }: Readonly<
         </DialogHeader>
         <div className="space-y-2">
           <div className="flex justify-between gap-4 role-body-text">
-            <p role="status" className="flex min-h-12 items-center gap-2">
+            <output className="flex min-h-12 items-center gap-2">
               {uploading && <Loading className="size-4 shrink-0 animate-spin" aria-hidden />}
               {statusText(state)}
-            </p>
+            </output>
             <span className="shrink-0 self-center tabular-nums">
               {`${fmtCount(results.length)} of ${fmtCount(files.length)}`}
             </span>
