@@ -1,4 +1,3 @@
-import { fmtCount } from "@senstosales/schemas/formatters";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -9,6 +8,7 @@ import { pickHtmlFolder, stageFolder } from "../../lib/upload.ts";
 import { Button } from "../ui/button.tsx";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.tsx";
 import { JobProgress } from "./JobProgress.tsx";
+import { countOf } from "./results.ts";
 
 export interface FolderImportProps {
   readonly open: boolean;
@@ -27,8 +27,10 @@ type Run =
   | { readonly step: "error"; readonly message: string };
 
 const IDLE: Run = { step: "idle" };
-const LABEL: Record<Kind, string> = { po: "PO", srv: "SRV" };
-const STEP: Record<Kind, string> = { po: "1.", srv: "2." };
+const LABEL: Record<Kind, { title: string; things: string }> = {
+  po: { title: "1. Orders", things: "orders" },
+  srv: { title: "2. Store receipts", things: "store receipts" },
+};
 
 /** Whether the folder's import is under way: staging, or its job not yet ended (read from the job's own query). */
 function useRunning(run: Run): boolean {
@@ -42,20 +44,23 @@ async function startImport(kind: Kind, update: (run: Run) => void): Promise<void
     const files = await pickHtmlFolder();
     if (files === null) return;
     if (files.length === 0) {
-      update({ step: "error", message: "No HTML files found in this folder." });
+      update({ step: "error", message: "This folder has no saved BHEL pages (.html files). Choose another folder." });
       return;
     }
     update({ step: "staging", count: files.length });
     const staged = await stageFolder(kind, files);
     if (staged.stagingId === null) {
-      update({ step: "error", message: "None of the files could be uploaded: each is larger than 10 MB." });
+      update({ step: "error", message: "No files were added: each is larger than 10 MB." });
       return;
     }
     const type = kind === "po" ? "po.import-folder" : "srv.import-folder";
     const job = await api.request("jobs.start", { body: { type, stagingId: staged.stagingId } });
     update({ step: "job", jobId: job.id, tooLarge: staged.tooLarge });
   } catch (error) {
-    update({ step: "error", message: error instanceof Error ? error.message : "The import could not start." });
+    update({
+      step: "error",
+      message: error instanceof Error ? error.message : "The files could not be added. Try again.",
+    });
   }
 }
 
@@ -69,34 +74,39 @@ function FolderStep(
   }>,
 ) {
   const { kind, run } = props;
-  const label = LABEL[kind];
+  const { title, things } = LABEL[kind];
   return (
-    <section aria-label={`${label} folder`} className="flex flex-col gap-2 rounded-lg border border-border p-3">
-      <div className="flex items-center justify-between">
-        <h3 className="role-section-title">
-          {STEP[kind]} {label} folder
-        </h3>
-        <Button variant="outline" size="sm" disabled={props.disabled || props.running} onClick={props.onPick}>
-          <FolderOpen aria-hidden />
-          Choose {label} folder
-        </Button>
-      </div>
+    <section
+      aria-label={kind === "po" ? "Orders folder" : "Store receipts folder"}
+      className="flex min-w-0 flex-col gap-3 rounded-md border border-border p-3"
+    >
+      <h3 className="role-section-title">{title}</h3>
+      <Button
+        variant="outline"
+        size="sm"
+        className="self-start"
+        disabled={props.disabled || props.running}
+        onClick={props.onPick}
+      >
+        <FolderOpen aria-hidden />
+        Choose {things} folder
+      </Button>
       {/* Every step fills the same box, so moving between them moves nothing (C8). */}
       <div className="h-72">
         {run.step === "job" ? (
           <div className="flex h-full flex-col gap-1">
             <JobProgress key={run.jobId} jobId={run.jobId} />
             <p className="truncate role-helper-text text-warning" title={run.tooLarge.join(", ")}>
-              {run.tooLarge.length > 0 && `Not uploaded (larger than 10 MB): ${run.tooLarge.join(", ")}`}
+              {run.tooLarge.length > 0 && `Not added (larger than 10 MB): ${run.tooLarge.join(", ")}`}
             </p>
           </div>
         ) : (
-          <div className="flex h-full items-center justify-center gap-2 rounded-lg bg-surface-sunken/50 p-4 text-center">
+          <div className="flex h-full items-center justify-center gap-2 rounded-md bg-surface-sunken p-4 text-center">
             {run.step === "staging" && <Loading className="size-4 animate-spin" aria-hidden />}
             <p role={run.step === "error" ? "alert" : undefined} className="role-helper-text">
-              {run.step === "staging" && `Uploading ${fmtCount(run.count)} files...`}
+              {run.step === "staging" && `Reading ${countOf(run.count, "file")}...`}
               {run.step === "error" && <span className="text-error">{run.message}</span>}
-              {run.step === "idle" && `Choose the folder of saved BHEL ${label} pages.`}
+              {run.step === "idle" && `Choose the folder where you saved the BHEL pages of ${things}.`}
             </p>
           </div>
         )}
@@ -125,15 +135,14 @@ export function FolderImport({ open, onClose, onImported }: Readonly<FolderImpor
         onClose();
       }}
     >
-      <DialogContent className="max-w-[var(--modal-width-xl)] gap-0 overflow-hidden p-0">
-        <DialogHeader className="border-b border-border bg-surface-sunken/50 px-4 py-3">
-          <DialogTitle>
-            <FolderOpen className="size-4 text-accent" aria-hidden />
-            Import Folders
-          </DialogTitle>
-          <DialogDescription>Import POs first, then SRVs.</DialogDescription>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>Add files from folders</DialogTitle>
+          <DialogDescription>
+            Add the orders first, then the store receipts, so each receipt finds its order.
+          </DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {(["po", "srv"] as const).map((kind) => (
             <FolderStep
               key={kind}

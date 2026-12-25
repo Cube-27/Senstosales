@@ -115,9 +115,9 @@ describe("AppChrome", () => {
     renderAt(<AppChrome>body</AppChrome>);
     await screen.findByRole("banner");
     await userEvent.keyboard("{Control>}k{/Control}");
-    const dialog = await screen.findByRole("dialog", { name: "Quick Search" });
-    expect(within(dialog).getByPlaceholderText("Search POs, Challans, Invoices or SRVs...")).toBeTruthy();
-    expect(within(dialog).getByText("Type to search")).toBeTruthy();
+    const dialog = await screen.findByRole("dialog", { name: "Search" });
+    expect(within(dialog).getByPlaceholderText("Type an order, challan, invoice or receipt number")).toBeTruthy();
+    expect(within(dialog).getByText("Type a number, a material code or a name.")).toBeTruthy();
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
   });

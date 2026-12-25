@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// SPEC-21 PR 3: Backup now and Restore in Settings, System Defaults (§2, ARCHITECTURE §13.3).
+// SPEC-21 PR 3: Back up now and Bring back in Settings, Backup (§2, ARCHITECTURE §13.3).
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -37,18 +37,21 @@ function settingsApi(extra: FakeApi = {}): FakeApi {
 
 async function openBackups() {
   renderApp("/settings");
-  await userEvent.click(await screen.findByRole("button", { name: "System Defaults" }));
-  return screen.findByRole("region", { name: "Backups" });
+  await userEvent.click(await screen.findByRole("button", { name: "Backup" }));
+  return screen.findByRole("region", { name: "Backup" });
 }
 
-const names = (panel: HTMLElement) =>
+/** One column of the listed backups: 0 made on, 1 why, 2 the file. */
+const column = (panel: HTMLElement, index: number) =>
   within(panel)
     .getAllByRole("row")
     .slice(1)
-    .map((row) => within(row).queryAllByRole("cell")[0]?.textContent);
+    .map((row) => within(row).queryAllByRole("cell")[index]?.textContent)
+    .filter(Boolean);
+const names = (panel: HTMLElement) => column(panel, 2);
 
 describe("Settings backups (SPEC-21 PR 3)", () => {
-  it("lists the backups newest first with their kind in plain words", async () => {
+  it("lists the backups newest first, with when and why each was made in plain words", async () => {
     stubApi(settingsApi());
     const panel = await openBackups();
     await waitFor(() =>
@@ -58,14 +61,16 @@ describe("Settings backups (SPEC-21 PR 3)", () => {
         "pre-upgrade-3-20261001T030000Z.db",
       ]),
     );
-    const kinds = within(panel)
-      .getAllByRole("row")
-      .slice(1, 4)
-      .map((row) => within(row).getAllByRole("cell")[1]?.textContent);
-    expect(kinds).toEqual(["Before restore", "Daily", "Before upgrade"]);
+    expect(column(panel, 1)).toEqual([
+      "Before bringing back a backup",
+      "Made by the app each day",
+      "Before an app update",
+    ]);
+    // The stamps are UTC; the user reads Indian time.
+    expect(column(panel, 0)).toEqual(["15/10/2026, 09:30:00 IST", "14/10/2026", "01/10/2026, 08:30:00 IST"]);
   });
 
-  it("Backup now starts a manual backup job, waits for it and lists the new copy", async () => {
+  it("Back up now starts a manual backup job, waits for it and lists the new copy", async () => {
     let listed = BACKUPS;
     const calls = stubApi(
       settingsApi({
@@ -78,7 +83,7 @@ describe("Settings backups (SPEC-21 PR 3)", () => {
       }),
     );
     const panel = await openBackups();
-    await userEvent.click(within(panel).getByRole("button", { name: "Backup now" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "Back up now" }));
     await waitFor(() => expect(within(panel).getByRole("status").textContent).toBe("Backup saved."));
     expect(calls.find((c) => c.route === "POST /api/jobs")?.body).toEqual({ type: "backup", manual: true });
     await waitFor(() => expect(names(panel)[0]).toBe("daily-2026-10-15.db"));
@@ -94,7 +99,7 @@ describe("Settings backups (SPEC-21 PR 3)", () => {
       }),
     );
     const panel = await openBackups();
-    await userEvent.click(within(panel).getByRole("button", { name: "Backup now" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "Back up now" }));
     await waitFor(() =>
       expect(within(panel).getByRole("status").textContent).toBe("Another job is running. Wait for it to finish."),
     );
@@ -108,12 +113,12 @@ describe("Settings backups (SPEC-21 PR 3)", () => {
       }),
     );
     const panel = await openBackups();
-    await userEvent.click(within(panel).getByRole("button", { name: "Backup now" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "Back up now" }));
     await waitFor(() => expect(within(panel).getByRole("status").textContent).toBe("This job was not found."));
-    expect(within(panel).getByRole("button", { name: "Backup now" }).hasAttribute("disabled")).toBe(false);
+    expect(within(panel).getByRole("button", { name: "Back up now" }).hasAttribute("disabled")).toBe(false);
   });
 
-  it("Restore asks first in plain words, restores the chosen backup and reloads the app", async () => {
+  it("Bring back asks first in plain words, restores the chosen backup and reloads the app", async () => {
     const calls = stubApi(
       settingsApi({
         "POST /api/backups/restore": { restored: "daily-2026-10-14.db", safety: "safety-20261015T050000Z.db" },
@@ -121,14 +126,13 @@ describe("Settings backups (SPEC-21 PR 3)", () => {
     );
     const panel = await openBackups();
     const row = (await within(panel).findByText("daily-2026-10-14.db")).closest("tr");
-    await userEvent.click(within(row as HTMLElement).getByRole("button", { name: "Restore" }));
+    await userEvent.click(within(row as HTMLElement).getByRole("button", { name: "Bring back" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("heading").textContent).toBe("Restore this backup?");
-    expect(dialog.textContent).toContain(
-      "Your current data will be replaced by daily-2026-10-14.db. A copy of your current data is saved first.",
-    );
+    expect(within(dialog).getByRole("heading").textContent).toBe("Bring back this backup?");
+    expect(dialog.textContent).toContain("Everything goes back to how it was in daily-2026-10-14.db.");
+    expect(dialog.textContent).toContain("A copy of what you have now is saved first.");
     expect(calls.some((c) => c.route === "POST /api/backups/restore")).toBe(false);
-    await userEvent.click(within(dialog).getByRole("button", { name: "Restore" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Bring back" }));
     await waitFor(() => expect(reloadApp).toHaveBeenCalledTimes(1));
     expect(calls.find((c) => c.route === "POST /api/backups/restore")?.body).toEqual({ name: "daily-2026-10-14.db" });
   });
@@ -144,8 +148,8 @@ describe("Settings backups (SPEC-21 PR 3)", () => {
     );
     const panel = await openBackups();
     const row = (await within(panel).findByText("daily-2026-10-14.db")).closest("tr");
-    await userEvent.click(within(row as HTMLElement).getByRole("button", { name: "Restore" }));
-    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Restore" }));
+    await userEvent.click(within(row as HTMLElement).getByRole("button", { name: "Bring back" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Bring back" }));
     await waitFor(() =>
       expect(within(panel).getByRole("status").textContent).toBe(
         "A job is running. Wait for it to finish, then restore.",

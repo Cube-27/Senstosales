@@ -24,7 +24,7 @@ type Step = RouteOutput<"bhel.otp">;
 
 const IDLE: Login = { step: "idle" };
 const message = (error: unknown): string =>
-  error instanceof Error ? error.message : "Could not reach the BHEL portal. Check your network connection.";
+  error instanceof Error ? error.message : "Could not open the BHEL website. Check the internet and try again.";
 
 /** The next state after the API answered a captcha or an OTP for `sessionId`. */
 function afterStep(sessionId: string, answer: Step): Login {

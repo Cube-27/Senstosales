@@ -303,9 +303,9 @@ describe("Autocomplete", () => {
     render(<Autocomplete aria-label="Buyer" options={[]} value="" onChange={() => {}} />);
     const box = screen.getByRole("combobox", { name: "Buyer" });
     fireEvent.focus(box);
-    expect(screen.getByRole("listbox").textContent).toBe("Type to search...");
+    expect(screen.getByRole("listbox").textContent).toBe("Type to search");
     fireEvent.change(box, { target: { value: "zz" } });
-    expect(screen.getByRole("listbox").textContent).toBe("No results found.");
+    expect(screen.getByRole("listbox").textContent).toBe("Nothing found. Check what you typed.");
   });
 });
 
@@ -361,17 +361,13 @@ describe("FileUploadModal", () => {
         />,
       );
     });
-    const dialog = await screen.findByRole("dialog", { name: "Upload Files" });
-    await within(dialog).findByText("Upload Complete");
+    const dialog = await screen.findByRole("dialog", { name: "Add files" });
+    await within(dialog).findByText("1 file added, 1 already had a newer copy, 1 could not be read");
     expect(onUpload.mock.calls.map(([f]) => f.name)).toEqual(["a.html", "b.html", "c.html"]);
-    expect(within(dialog).getByText("3 / 3").textContent).toBe("3 / 3");
+    expect(within(dialog).getByText("3 of 3")).toBeTruthy();
     expect(within(dialog).getByRole("progressbar").getAttribute("aria-valuenow")).toBe("100");
-    const counts = ["Success", "Skipped", "Failed"].map(
-      (label) => within(dialog).getByText(label).previousElementSibling?.textContent,
-    );
-    expect(counts).toEqual(["1", "1", "1"]);
     expect(
-      within(within(dialog).getByRole("list", { name: "Files not uploaded" }))
+      within(within(dialog).getByRole("list", { name: "Not added" }))
         .getAllByRole("listitem")
         .map((li) => li.textContent),
     ).toEqual(["b.htmlOlder than the stored version", "c.htmlNot a BHEL PO page"]);
@@ -383,7 +379,7 @@ describe("FileUploadModal", () => {
     render(<FileUploadModal run={startUpload([], vi.fn())} onClose={onClose} />);
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(await within(dialog).findByRole("button", { name: "Done" }));
-    expect([within(dialog).getByText("0 / 0").textContent, onClose.mock.calls.length]).toEqual(["0 / 0", 1]);
+    expect([within(dialog).getByText("0 of 0").textContent, onClose.mock.calls.length]).toEqual(["0 of 0", 1]);
   });
 
   it("stops after the file in flight when cancelled", async () => {
@@ -391,10 +387,10 @@ describe("FileUploadModal", () => {
     const onUpload = vi.fn(() => new Promise<UploadOutcome>((resolve) => (release = resolve)));
     render(<FileUploadModal run={startUpload([file("a.html"), file("b.html")], onUpload)} onClose={() => {}} />);
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Stop" }));
     await act(async () => release({ status: "accepted", reason: null }));
-    await within(dialog).findByText("Cancelled");
-    expect([onUpload.mock.calls.length, within(dialog).getByText("1 / 2").textContent]).toEqual([1, "1 / 2"]);
+    await within(dialog).findByText("Stopped. 1 file added");
+    expect([onUpload.mock.calls.length, within(dialog).getByText("1 of 2").textContent]).toEqual([1, "1 of 2"]);
   });
 
   it("stops after the file in flight when the screen showing it closes", async () => {

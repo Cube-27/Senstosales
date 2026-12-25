@@ -71,10 +71,14 @@ function searchApi(answer: (url: URL) => unknown = () => HITS) {
   return { calls, urls };
 }
 
+const OPEN = "Search any number or name";
+
 async function openSearch(): Promise<HTMLElement> {
-  await userEvent.click(await screen.findByRole("button", { name: /Search\.\.\./ }));
-  return screen.findByRole("dialog", { name: "Quick Search" });
+  await userEvent.click(await screen.findByRole("button", { name: new RegExp(OPEN) }));
+  return screen.findByRole("dialog", { name: "Search" });
 }
+
+const searchBox = (dialog: HTMLElement) => within(dialog).getByRole("textbox", { name: "What to find" });
 
 const optionTexts = (dialog: HTMLElement): string[] =>
   within(dialog)
@@ -82,35 +86,54 @@ const optionTexts = (dialog: HTMLElement): string[] =>
     .map((o) => o.textContent ?? "");
 
 describe("global search (SPEC-15 PR 5, INV-24)", () => {
-  it("finds PO, DC, invoice and SRV numbers; DC and invoice hits carry their FY", async () => {
+  it("finds orders, challans, invoices and receipts; challan and invoice hits carry their FY", async () => {
     const { urls } = searchApi();
     renderApp("/");
     const dialog = await openSearch();
-    await userEvent.type(within(dialog).getByRole("textbox", { name: /Search POs/ }), "12");
+    await userEvent.type(searchBox(dialog), "12");
     await waitFor(() =>
       expect(optionTexts(dialog)).toEqual([
-        "PO 4500012",
-        "DC 12 · FY 2025-26",
+        "Order 4500012",
+        "Challan 12 · FY 2025-26",
         "Invoice 12 · FY 2025-26",
-        "SRV 800012",
+        "Store receipt 800012",
       ]),
     );
     expect(urls.map((u) => u.search)).toEqual(["?q=12"]);
   });
 
-  it("previews the chosen hit: status, discrepancies, quantity, value and linked documents with FY", async () => {
+  it("groups the hits by kind, the best hit's kind first, and the arrow keys follow that order", async () => {
+    const second = hit({ type: "dc", id: id("DC2"), number: "120", match: "120", financialYear: "2025-26" });
+    searchApi(() => [HITS[1], HITS[0], second]);
+    renderApp("/");
+    const dialog = await openSearch();
+    await userEvent.type(searchBox(dialog), "12");
+    await within(dialog).findAllByRole("option");
+    const groups = within(dialog)
+      .getAllByRole("group")
+      .map((group) => [group.getAttribute("aria-label"), optionTexts(group)]);
+    expect(groups).toEqual([
+      ["Delivery challans", ["Challan 12 · FY 2025-26", "Challan 120 · FY 2025-26"]],
+      ["Purchase orders", ["Order 4500012"]],
+    ]);
+    await userEvent.keyboard("{ArrowDown}");
+    expect(within(dialog).getByRole("option", { selected: true }).textContent).toBe("Challan 120 · FY 2025-26");
+  });
+
+  it("previews the chosen hit: status, mismatch, quantity, value and linked documents with FY", async () => {
     searchApi();
     renderApp("/");
     const dialog = await openSearch();
-    await userEvent.type(within(dialog).getByRole("textbox", { name: /Search POs/ }), "4500012");
-    expect(await within(dialog).findByRole("heading", { name: "PO 4500012" })).toBeTruthy();
+    await userEvent.type(searchBox(dialog), "4500012");
+    expect(await within(dialog).findByRole("heading", { name: "Order 4500012" })).toBeTruthy();
     expect(within(dialog).getByText("10/04/2025")).toBeTruthy();
     expect(within(dialog).getByText("Pending")).toBeTruthy();
-    expect(within(dialog).getByText("Has discrepancies")).toBeTruthy();
+    expect(within(dialog).getByText("Has a mismatch")).toBeTruthy();
     expect(within(dialog).getByText("1,200")).toBeTruthy();
-    expect(within(dialog).getByText("₹2.50L")).toBeTruthy();
+    // The whole amount, not a shortened one.
+    expect(within(dialog).getByText("₹2,50,000.00")).toBeTruthy();
     expect(
-      ["DC #12 · FY 2025-26", "INV #12 · FY 2025-26", "SRV #800012"].map(
+      ["Challan 12 · FY 2025-26", "Invoice 12 · FY 2025-26", "Store receipt 800012"].map(
         (name) => within(dialog).getByRole("button", { name }) !== null,
       ),
     ).toEqual([true, true, true]);
@@ -120,11 +143,10 @@ describe("global search (SPEC-15 PR 5, INV-24)", () => {
     searchApi();
     const { router } = renderApp("/");
     const dialog = await openSearch();
-    const box = within(dialog).getByRole("textbox", { name: /Search POs/ });
-    await userEvent.type(box, "12");
+    await userEvent.type(searchBox(dialog), "12");
     await within(dialog).findAllByRole("option");
     await userEvent.keyboard("{ArrowDown}");
-    expect(within(dialog).getByRole("option", { selected: true }).textContent).toBe("DC 12 · FY 2025-26");
+    expect(within(dialog).getByRole("option", { selected: true }).textContent).toBe("Challan 12 · FY 2025-26");
     await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(router.state.location.pathname).toBe(`/dc/${id("DC1")}`));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -134,7 +156,7 @@ describe("global search (SPEC-15 PR 5, INV-24)", () => {
     searchApi();
     const { router } = renderApp("/");
     const dialog = await openSearch();
-    await userEvent.type(within(dialog).getByRole("textbox", { name: /Search POs/ }), "12");
+    await userEvent.type(searchBox(dialog), "12");
     const options = await within(dialog).findAllByRole("option");
     options[1]?.focus();
     await userEvent.keyboard("{Enter}");
@@ -146,8 +168,8 @@ describe("global search (SPEC-15 PR 5, INV-24)", () => {
     searchApi();
     const { router } = renderApp("/");
     const dialog = await openSearch();
-    await userEvent.type(within(dialog).getByRole("textbox", { name: /Search POs/ }), "4500012");
-    await userEvent.click(await within(dialog).findByRole("button", { name: "SRV #800012" }));
+    await userEvent.type(searchBox(dialog), "4500012");
+    await userEvent.click(await within(dialog).findByRole("button", { name: "Store receipt 800012" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/srv/${id("SV1")}`));
   });
 
@@ -155,20 +177,20 @@ describe("global search (SPEC-15 PR 5, INV-24)", () => {
     searchApi(() => []);
     renderApp("/");
     const dialog = await openSearch();
-    await userEvent.type(within(dialog).getByRole("textbox", { name: /Search POs/ }), "999");
-    expect(await within(dialog).findByText("No results found")).toBeTruthy();
+    await userEvent.type(searchBox(dialog), "999");
+    expect(await within(dialog).findByText("Nothing found. Check the number, or type less of it.")).toBeTruthy();
   });
 
-  it("filters by document type; the Filters toggle stays pressed while a filter is set", async () => {
+  it("filters by document type; Filters stays pressed while a filter is set", async () => {
     const { urls } = searchApi();
     renderApp("/");
     const dialog = await openSearch();
-    const toggle = within(dialog).getByRole("button", { name: "Toggle filters" });
+    const toggle = within(dialog).getByRole("button", { name: "Filters" });
     await userEvent.click(toggle);
-    for (const name of ["Purchase Orders", "Invoices", "SRVs"]) {
+    for (const name of ["Purchase orders", "Invoices", "Store receipts (SRV)"]) {
       await userEvent.click(within(dialog).getByRole("button", { name }));
     }
-    await userEvent.type(within(dialog).getByRole("textbox", { name: /Search POs/ }), "12");
+    await userEvent.type(searchBox(dialog), "12");
     await waitFor(() => expect(urls.at(-1)?.search).toBe("?q=12&types=dc"));
     await userEvent.click(toggle);
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
@@ -182,22 +204,21 @@ describe("global search (SPEC-15 PR 5, INV-24)", () => {
     renderApp("/");
     const dialog = await openSearch();
     expect(within(dialog).queryByLabelText("Searching")).toBeNull();
-    const box = within(dialog).getByRole("textbox", { name: /Search POs/ });
-    await userEvent.type(box, "12");
+    await userEvent.type(searchBox(dialog), "12");
     await waitFor(() => expect(optionTexts(dialog)).toHaveLength(4));
-    await userEvent.type(box, "3");
+    await userEvent.type(searchBox(dialog), "3");
     await waitFor(() => expect(within(dialog).getByLabelText("Searching")).toBeTruthy());
     expect(optionTexts(dialog)).toHaveLength(4);
     release();
-    await waitFor(() => expect(optionTexts(dialog)).toEqual(["SRV 800012"]));
+    await waitFor(() => expect(optionTexts(dialog)).toEqual(["Store receipt 800012"]));
   });
 
   it("Ctrl+K opens the dialog anywhere and closes it again", async () => {
     searchApi();
     renderApp("/");
-    await screen.findByRole("button", { name: /Search.../ });
+    await screen.findByRole("button", { name: new RegExp(OPEN) });
     await userEvent.keyboard("{Control>}k{/Control}");
-    expect((await screen.findByRole("dialog", { name: "Quick Search" })).textContent).toContain("SenstoSearch");
+    expect(await screen.findByRole("dialog", { name: "Search" })).toBeTruthy();
     await userEvent.keyboard("{Control>}k{/Control}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
@@ -206,43 +227,42 @@ describe("global search (SPEC-15 PR 5, INV-24)", () => {
     searchApi((url) => (url.searchParams.get("q") === "12" ? HITS : HITS.slice(1)));
     renderApp("/");
     const dialog = await openSearch();
-    const box = within(dialog).getByRole("textbox", { name: /Search POs/ });
-    await userEvent.type(box, "12");
+    await userEvent.type(searchBox(dialog), "12");
     await within(dialog).findAllByRole("option");
     await userEvent.keyboard("{ArrowDown}{ArrowDown}");
     expect(within(dialog).getByRole("option", { selected: true }).textContent).toBe("Invoice 12 · FY 2025-26");
-    await userEvent.type(box, "3");
+    await userEvent.type(searchBox(dialog), "3");
     await waitFor(() => expect(optionTexts(dialog)).toHaveLength(3));
-    expect(within(dialog).getByRole("option", { selected: true }).textContent).toBe("DC 12 · FY 2025-26");
+    expect(within(dialog).getByRole("option", { selected: true }).textContent).toBe("Challan 12 · FY 2025-26");
   });
 
   it("remembers answered searches and offers them when the box is empty", async () => {
     searchApi();
     renderApp("/");
     const dialog = await openSearch();
-    const box = within(dialog).getByRole("textbox", { name: /Search POs/ });
-    await userEvent.type(box, "4500012");
+    await userEvent.type(searchBox(dialog), "4500012");
     await within(dialog).findAllByRole("option");
-    await userEvent.clear(box);
-    expect(await within(dialog).findByText("Recent Searches")).toBeTruthy();
+    await userEvent.clear(searchBox(dialog));
+    expect(await within(dialog).findByText("You searched for")).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: /^4500012/ })).toBeTruthy();
     expect(
       JSON.parse(localStorage.getItem("sensto_recent_searches") ?? "[]").map((r: { query: string }) => r.query),
     ).toEqual(["4500012"]);
   });
 
-  it("saves the filters under a name and loads them back from Saved searches", async () => {
+  it("saves the filters under a name and loads them back from Saved filters", async () => {
     const { urls } = searchApi();
     renderApp("/");
     const dialog = await openSearch();
-    await userEvent.click(within(dialog).getByRole("button", { name: "Toggle filters" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "SRVs" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "Save Search" }));
-    await userEvent.type(within(dialog).getByRole("textbox", { name: "Search name" }), "No SRVs");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "Clear all" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "Saved searches" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "No SRVs" }));
+    const press = (name: string) => userEvent.click(within(dialog).getByRole("button", { name }));
+    await press("Filters");
+    await press("Store receipts (SRV)");
+    await press("Save these filters");
+    await userEvent.type(within(dialog).getByRole("textbox", { name: "Name" }), "No receipts");
+    await press("Save");
+    await press("Clear filters");
+    await press("Saved filters");
+    await press("No receipts");
     await waitFor(() => expect(urls.at(-1)?.search).toBe("?q=&types=po&types=dc&types=invoice"));
   });
 });
