@@ -25,6 +25,9 @@ export interface ListSearchApi<S extends ListSearch> {
   };
 }
 
+/** Whether a list query's filters narrow the list, so an empty list can say why it is empty. */
+export const isFiltered = (filters: object): boolean => Object.values(filters).some((value) => value !== undefined);
+
 /** The page that keeps the first row on screen when the page size changes, as the legacy table did. */
 export const pageForSize = (page: number, from: number, to: number): number => Math.floor(((page - 1) * from) / to) + 1;
 

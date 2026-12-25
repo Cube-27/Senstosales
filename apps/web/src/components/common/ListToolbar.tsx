@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from "react";
 
 import { cn } from "../../lib/cn.ts";
+import { Search } from "../../lib/icons.ts";
 
 export interface ListToolbarProps {
   /** The list's search box; omitted on lists without one. */
@@ -20,7 +21,8 @@ export function ListToolbar({ search, children }: ListToolbarProps) {
   return (
     <div className="flex min-w-0 items-center gap-3 border-b border-border bg-surface-sunken/20 px-4 py-3">
       {search && (
-        <div className="min-w-0 flex-1">
+        <div className="relative min-w-0 flex-1">
+          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
           <input
             ref={search.inputRef}
             type="text"
@@ -28,7 +30,7 @@ export function ListToolbar({ search, children }: ListToolbarProps) {
             onChange={(e) => search.onChange(e.target.value)}
             placeholder={search.placeholder ?? "Search..."}
             aria-label={search.placeholder ?? "Search"}
-            className="h-8 w-full rounded-md border border-border bg-surface-sunken px-3 role-body-text placeholder:text-placeholder hover:border-border-strong focus:border-primary"
+            className="h-9 w-full rounded-sm border border-border bg-surface pr-3 pl-9 role-body-text placeholder:text-placeholder hover:border-border-strong focus:border-primary"
           />
         </div>
       )}
