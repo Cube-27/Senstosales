@@ -110,8 +110,9 @@ describe("Toast", () => {
       </ToastProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "raise" }));
+    expect(screen.getByText("Save failed")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close message" }));
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText("Save failed")).toBeNull();
   });
 });
 
