@@ -95,69 +95,71 @@ test("writes a PO dated today and a DC over its item 10, which raises an over-di
   expect(flags.items.map((f) => f.type)).toEqual(["OVER_DISPATCH"]);
 });
 
-test("deviations: Show resolved moves nothing; resolving with a note marks the flag resolved", async ({ page }) => {
+test("mismatches: Show closed moves nothing; closing with a note marks the mismatch closed", async ({ page }) => {
   await page.goto(`/deviations?q=${PO_NUMBER}`);
-  const row = page.getByRole("row").filter({ hasText: "OVER DISPATCH" });
+  const row = page.getByRole("row").filter({ hasText: "Sent too much" });
   await expect(row).toContainText(PO_NUMBER);
-  await expect(row).toContainText("Open");
+  await expect(row).toContainText("12 sent, but only 10 were ordered.");
   // CSS locators: the open dialog hides the page from role queries.
   const around = {
     header: page.locator("h1"),
     table: page.locator("table"),
     pager: page.locator("nav[aria-label=Pagination]"),
   };
-  const showResolved = page.getByRole("checkbox", { name: "Show resolved" });
-  await expectNoLayoutShift(page, around, () => showResolved.click());
-  await showResolved.click();
+  const showClosed = page.getByRole("checkbox", { name: "Show closed" });
+  await expectNoLayoutShift(page, around, () => showClosed.click());
+  await showClosed.click();
 
-  await row.getByRole("button", { name: "Resolve" }).click();
-  const dialog = page.getByRole("dialog", { name: "Resolve deviation?" });
+  await row.getByRole("button", { name: "Close" }).click();
+  const dialog = page.getByRole("dialog", { name: "Close this mismatch?" });
   await dialog.getByLabel("Note (optional)").fill("Extra sent as spares");
   await expectNoLayoutShift(page, around, async () => {
-    await dialog.getByRole("button", { name: "Resolve" }).click();
-    await expect(page.getByText("No deviations found for the current filters")).toBeVisible();
+    await dialog.getByRole("button", { name: "Close mismatch" }).click();
+    await expect(page.getByText("Nothing matches. Press Clear to see every mismatch.")).toBeVisible();
   });
-  await showResolved.click();
-  await expect(page.getByRole("row").filter({ hasText: "OVER DISPATCH" })).toContainText("Resolved");
+  await showClosed.click();
+  await expect(page.getByRole("row").filter({ hasText: "Sent too much" })).toContainText("Closed");
 });
 
-test("ledger: lists the audit rows of the earlier writes, filters by module, and has no delete control", async ({
+test("history: lists the earlier writes as sentences, filters by what they are about, and has no delete control", async ({
   page,
 }) => {
   await page.goto("/system/ledger");
   // Newest first: this spec's writes head the list.
-  for (const event of ["Po Create", "Dc Create", "Flag Acknowledge"]) {
+  for (const event of [`You added order ${PO_NUMBER}`, "You made challan E2E-1", "You closed a mismatch"]) {
     await expect(page.getByRole("cell", { name: event, exact: true }).first()).toBeVisible();
   }
   await expect(page.getByRole("button", { name: /reset|delete|prune/i })).toHaveCount(0);
   const around = { table: page.locator("table"), pager: page.getByRole("navigation", { name: "Pagination" }) };
   await expectNoLayoutShift(page, around, async () => {
-    await page.getByRole("combobox", { name: "Module" }).click();
-    await page.getByRole("option", { name: "Dispatch (DC)" }).click();
-    await expect(page.getByRole("cell", { name: "Po Create", exact: true })).toHaveCount(0);
+    await page.getByRole("combobox", { name: "About" }).click();
+    await page.getByRole("option", { name: "Challans" }).click();
+    await expect(page.getByRole("cell", { name: `You added order ${PO_NUMBER}`, exact: true })).toHaveCount(0);
   });
-  await page.getByRole("cell", { name: "Dc Create", exact: true }).first().click();
-  await expect(page.getByRole("dialog", { name: "Log Details" })).toContainText("dc.create");
+  await page.getByRole("cell", { name: "You made challan E2E-1", exact: true }).first().click();
+  await expect(page.getByRole("dialog", { name: "You made challan E2E-1" })).toContainText("Challan date");
 });
 
-test("delivery tracker: cards and chips move nothing; Download saves the tracker workbook", async ({ page }) => {
+test("delivery tracker: counts and quick filters move nothing; Download saves the tracker workbook", async ({
+  page,
+}) => {
   await page.goto(`/delivery-tracker?q=${PO_NUMBER}`);
-  await expect(page.getByRole("cell", { name: "3d overdue" }).first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: "3 days late" }).first()).toBeVisible();
   const around = {
     summary: page.getByRole("region", { name: "Page summary" }),
     table: page.locator("table"),
     pager: page.getByRole("navigation", { name: "Pagination" }),
-    download: page.getByRole("button", { name: "Download" }),
+    download: page.getByRole("button", { name: "Download Excel" }),
   };
-  await expectNoLayoutShift(page, around, () => page.getByRole("button", { name: /Overdue/ }).click());
-  await expectNoLayoutShift(page, around, () => page.getByRole("button", { name: "This Week", exact: true }).click());
-  await expectNoLayoutShift(page, around, () => page.getByRole("button", { name: "High Value ₹1L+" }).click());
-  await expectNoLayoutShift(page, around, () => page.getByRole("button", { name: "Clear all" }).click());
-  await expectNoLayoutShift(page, around, () => page.getByRole("button", { name: "More Filters" }).click());
+  await expectNoLayoutShift(page, around, () => page.getByRole("button", { name: /^Late/ }).click());
+  await expectNoLayoutShift(page, around, () => page.getByRole("button", { name: "Next 7 days", exact: true }).click());
+  await expectNoLayoutShift(page, around, () => page.getByRole("button", { name: "₹1 lakh or more" }).click());
+  await expectNoLayoutShift(page, around, () => page.getByRole("button", { name: "Show all" }).click());
+  await expectNoLayoutShift(page, around, () => page.getByRole("button", { name: "More filters" }).click());
   await page.keyboard.press("Escape");
 
   const saved = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download" }).click();
+  await page.getByRole("button", { name: "Download Excel" }).click();
   expect((await saved).suggestedFilename()).toMatch(/^Delivery_Tracker_\d{8}_\d{4}\.xlsx$/);
 });
 
@@ -165,40 +167,40 @@ test("reports: tabs move nothing; Download saves the tab's workbook and a select
   page,
 }) => {
   await page.goto(`/reports?q=${PO_NUMBER}`);
-  await expect(page.getByRole("button", { name: "Daily Dispatch" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Goods sent" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Synthetic part 20" })).toBeVisible();
   const around = {
     header: page.getByRole("heading", { level: 1, name: "Daily Reports" }),
     tabs: page.getByRole("group", { name: "Report" }),
     table: page.locator("table"),
     pager: page.getByRole("navigation", { name: "Pagination" }),
-    download: page.getByRole("button", { name: "Download" }),
+    download: page.getByRole("button", { name: "Download Excel" }),
   };
   await expectNoLayoutShift(page, around, async () => {
-    await page.getByRole("button", { name: "Audit Ledger" }).click();
+    await page.getByRole("button", { name: "Ordered and received" }).click();
     await expect(page.getByRole("columnheader", { name: "Rejected" })).toBeVisible();
   });
 
   let saved = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download" }).click();
+  await page.getByRole("button", { name: "Download Excel" }).click();
   expect((await saved).suggestedFilename()).toBe("PO_Reconciliation_Report.xlsx");
 
-  await page.getByRole("button", { name: "Items Summary" }).click();
+  await page.getByRole("button", { name: "Items left to send" }).click();
   saved = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download" }).click();
+  await page.getByRole("button", { name: "Download Excel" }).click();
   expect((await saved).suggestedFilename()).toBe(`Items_Summary_${fyStart()}_to_${istDate()}.xlsx`);
 
   await page.getByRole("checkbox", { name: "Select row 1" }).click();
   saved = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download (1)" }).click();
+  await page.getByRole("button", { name: "Download Excel (1)" }).click();
   expect((await saved).suggestedFilename()).toBe("PO_Reconciliation_Report.xlsx");
-  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download Excel", exact: true })).toBeVisible();
 });
 
 // SPEC-17 §7: light and dark screenshots of the four screens, as review artefacts (CI uploads `test-results/`).
 const SCREENS = [
-  { name: "deviations", path: "/deviations?resolved=true", heading: "Deviations" },
-  { name: "ledger", path: "/system/ledger", heading: "System Audit Ledger" },
+  { name: "deviations", path: "/deviations?resolved=true", heading: "Mismatches" },
+  { name: "ledger", path: "/system/ledger", heading: "History" },
   { name: "delivery-tracker", path: "/delivery-tracker", heading: "Delivery Tracker" },
   { name: "reports", path: "/reports", heading: "Daily Reports" },
 ] as const;

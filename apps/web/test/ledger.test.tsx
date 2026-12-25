@@ -50,19 +50,18 @@ function ledgerApi() {
 const lists = (calls: Call[]) => calls.filter((c) => c.route === "GET /api/audit");
 const bodyRows = () => within(screen.getAllByRole("rowgroup")[1] as HTMLElement).getAllByRole("row");
 
-describe("system ledger (SPEC-17 PR 2)", () => {
-  it("lists the audit rows newest first with the legacy columns", async () => {
+describe("history (SPEC-17 PR 2)", () => {
+  it("lists the audit rows newest first, each a sentence of what was done", async () => {
     const calls = ledgerApi();
     renderApp("/system/ledger");
-    expect(await screen.findByRole("heading", { level: 1, name: "System Audit Ledger" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "History" })).toBeTruthy();
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
-      "Timestamp",
-      "Module",
-      "Event / Summary",
-      "Entity",
+      "When",
+      "What happened",
+      "About",
       "",
     ]);
-    await screen.findByText("Dc Create");
+    await screen.findByText("You made challan 12");
     expect(
       bodyRows().map((r) =>
         within(r)
@@ -70,8 +69,8 @@ describe("system ledger (SPEC-17 PR 2)", () => {
           .map((c) => c.textContent),
       ),
     ).toEqual([
-      ["03/05/2025, 09:30:00 IST", "Dispatch (DC)", "Dc Create", id("D1"), ""],
-      ["01/05/2025, 23:30:00 IST", "Deviations", "Flag Acknowledge", id("F1"), ""],
+      ["03/05/2025, 09:30:00 IST", "You made challan 12", "Challans", "Details"],
+      ["01/05/2025, 23:30:00 IST", "You closed a mismatch", "Mismatches", "Details"],
     ]);
     expect(lists(calls)[0]?.url.searchParams.get("sort")).toBeNull();
   });
@@ -79,40 +78,40 @@ describe("system ledger (SPEC-17 PR 2)", () => {
   it("has no control that deletes or resets the ledger (INV-83)", async () => {
     ledgerApi();
     renderApp("/system/ledger");
-    await screen.findByText("Dc Create");
+    await screen.findByText("You made challan 12");
     expect(screen.queryByRole("button", { name: /reset|delete|clear|prune/i })).toBeNull();
   });
 
-  it("filters by module and by search text", async () => {
+  it("filters by what it is about and by search text", async () => {
     const calls = ledgerApi();
     renderApp("/system/ledger");
-    await screen.findByText("Dc Create");
-    await userEvent.click(screen.getByRole("combobox", { name: "Module" }));
-    await userEvent.click(await screen.findByRole("option", { name: "Invoicing" }));
+    await screen.findByText("You made challan 12");
+    await userEvent.click(screen.getByRole("combobox", { name: "About" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Invoices" }));
     await waitFor(() => expect(lists(calls).at(-1)?.url.searchParams.get("entityType")).toBe("invoice"));
-    await userEvent.type(screen.getByRole("textbox", { name: "Search audit trail..." }), "dc");
+    await userEvent.type(screen.getByRole("textbox", { name: "Search history" }), "dc");
     await waitFor(() => expect(lists(calls).at(-1)?.url.searchParams.get("q")).toBe("dc"));
     expect(lists(calls).at(-1)?.url.searchParams.get("entityType")).toBe("invoice");
   });
 
-  it("sorts by timestamp from its header", async () => {
+  it("sorts by time from its header", async () => {
     const calls = ledgerApi();
     renderApp("/system/ledger");
-    await screen.findByText("Dc Create");
-    await userEvent.click(screen.getByRole("button", { name: "Timestamp" }));
+    await screen.findByText("You made challan 12");
+    await userEvent.click(screen.getByRole("button", { name: "When" }));
     await waitFor(() => expect(lists(calls).at(-1)?.url.searchParams.get("sort")).toBe("at"));
   });
 
   it("opens a row's details with the changed values", async () => {
     ledgerApi();
     renderApp("/system/ledger");
-    await screen.findByText("Flag Acknowledge");
-    await userEvent.click(screen.getByText("Flag Acknowledge"));
-    const dialog = await screen.findByRole("dialog", { name: "Log Details" });
-    expect(within(dialog).getByText("flag.acknowledge")).toBeTruthy();
+    await screen.findByText("You closed a mismatch");
+    await userEvent.click(screen.getByText("You closed a mismatch"));
+    const dialog = await screen.findByRole("dialog", { name: "You closed a mismatch" });
     expect(within(dialog).getByText("01/05/2025, 23:30:00 IST")).toBeTruthy();
-    expect(within(dialog).getByText("admin")).toBeTruthy();
     expect(JSON.parse(within(dialog).getByTestId("payload").textContent ?? "")).toEqual({
+      action: "flag.acknowledge",
+      actor: "admin",
       entityType: "reconciliation_issue",
       entityId: id("F1"),
       before: { status: "open" },
@@ -121,11 +120,19 @@ describe("system ledger (SPEC-17 PR 2)", () => {
     });
   });
 
-  it("opens the details from the row's view button too", async () => {
+  it("opens the details from the row's Details button, with the saved values by name", async () => {
     ledgerApi();
     renderApp("/system/ledger");
-    await screen.findByText("Dc Create");
-    await userEvent.click(within(bodyRows()[0] as HTMLElement).getByRole("button", { name: "View log details" }));
-    expect(await screen.findByRole("dialog", { name: "Log Details" })).toBeTruthy();
+    await screen.findByText("You made challan 12");
+    await userEvent.click(within(bodyRows()[0] as HTMLElement).getByRole("button", { name: "Details" }));
+    const dialog = await screen.findByRole("dialog", { name: "You made challan 12" });
+    expect(
+      within(dialog)
+        .getAllByRole("row")
+        .map((r) => Array.from(r.children, (c) => c.textContent)),
+    ).toEqual([
+      ["What", "Before", "After"],
+      ["Number", "—", "12"],
+    ]);
   });
 });

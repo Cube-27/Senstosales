@@ -2,16 +2,16 @@ import { useState } from "react";
 
 import { useInvalidate, api } from "../../../lib/api.ts";
 import { ConfirmDialog, FormField, Textarea, useToast } from "../../common/index.ts";
-import type { FlagRow } from "./issue.ts";
+import { type FlagRow, whatIsWrong } from "./issue.ts";
 
 export interface ResolveDialogProps {
-  /** The flag to resolve; the dialog is closed while null. */
+  /** The mismatch to close; the dialog is closed while null. */
   readonly flag: FlagRow | null;
   onClose(): void;
 }
 
 /**
- * Resolve (acknowledge) one flag with an optional note (SPEC-17 §2, INV-59): the flag is marked resolved and nothing
+ * Close (acknowledge) one mismatch with an optional note (SPEC-17 §2, INV-59): it is marked closed and nothing
  * else changes. The list is read again afterwards; a failure keeps the dialog open with the server's message.
  */
 export function ResolveDialog({ flag, onClose }: Readonly<ResolveDialogProps>) {
@@ -27,16 +27,16 @@ export function ResolveDialog({ flag, onClose }: Readonly<ResolveDialogProps>) {
     onClose();
   };
 
-  async function resolve(target: FlagRow) {
+  async function closeFlag(target: FlagRow) {
     setBusy(true);
     setError(null);
     try {
       await api.request("flags.acknowledge", { params: { id: target.id }, body: { note: note.trim() || null } });
-      toast("Deviation resolved", `The flag on PO ${target.poNumber} is marked resolved.`, "success");
+      toast("Mismatch closed", `Order ${target.poNumber}`, "success");
       close();
       await invalidate("flags", "dashboard");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Try again.");
+      setError(e instanceof Error ? e.message : "It could not be closed. Try again.");
     } finally {
       setBusy(false);
     }
@@ -46,10 +46,12 @@ export function ResolveDialog({ flag, onClose }: Readonly<ResolveDialogProps>) {
     <ConfirmDialog
       open={flag !== null}
       onClose={close}
-      onConfirm={() => flag && void resolve(flag)}
-      title="Resolve deviation?"
+      onConfirm={() => flag && void closeFlag(flag)}
+      title="Close this mismatch?"
+      {...(flag && { subtitle: whatIsWrong(flag) })}
       variant="info"
-      confirmLabel="Resolve"
+      confirmLabel="Close mismatch"
+      cancelLabel="Keep it open"
       loading={busy}
       message={
         <FormField label="Note (optional)" error={error ?? undefined} className="text-left">

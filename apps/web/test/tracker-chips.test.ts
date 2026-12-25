@@ -18,7 +18,7 @@ const chip = (id: string) => {
   return found;
 };
 
-describe("tracker smart chips", () => {
+describe("tracker quick filters", () => {
   it.each([
     ["today", "2025-12-28", "2025-12-28"],
     ["tomorrow", "2025-12-29", "2025-12-29"],

@@ -54,104 +54,133 @@ const cards = (): Array<[string, string]> =>
     return [label ?? "", value ?? ""];
   });
 
-describe("dashboard (SPEC-15 PR 4)", () => {
-  it("shows the legacy stat cards for the current FY", async () => {
+const work = () => screen.getByRole("region", { name: "Work waiting for you" });
+const jobs = () =>
+  within(work())
+    .getAllByRole("listitem")
+    .map((row) => [
+      ...Array.from(row.querySelectorAll("p"), (p) => p.textContent),
+      within(row).getByRole("link").textContent,
+      within(row).getByRole("link").getAttribute("href"),
+    ]);
+
+describe("home (SPEC-15 PR 4)", () => {
+  it("leads with the waiting work: its count, why it matters and its button (INV-60)", async () => {
     dashboardApi();
     renderApp("/");
     // The file's first render loads the whole app (about 1.2 s cold), past waitFor's 1 s default (#89 follow-up).
-    await waitFor(
-      () =>
-        expect(cards()).toEqual([
-          ["PO Value", "₹ rupees 15.00L"],
-          ["Invoiced", "₹ rupees 84,001"],
-          ["Lead Time", "12d"],
-          ["Overdue", "3"],
-        ]),
-      { timeout: 5000 },
-    );
-    expect(screen.getByText("Supply chain overview - This FY")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Overdue/ }).getAttribute("href")).toBe("/delivery-tracker");
+    await screen.findByText("3 deliveries are late", undefined, { timeout: 5000 });
+    expect(screen.getByRole("heading", { level: 1, name: "Home" })).toBeTruthy();
+    expect(jobs()).toEqual([
+      [
+        "3 deliveries are late",
+        "The due date has passed and the goods are not all sent.",
+        "Check",
+        "/delivery-tracker?status=overdue",
+      ],
+      ["1 challan has no invoice", "The goods are sent but not billed yet.", "Make invoice", "/invoice/create"],
+      ["Goods worth ₹2.50L are left to send", "Make a challan each time goods go out.", "Make challan", "/dc/create"],
+      ["2 mismatches to check", "Some numbers on the papers do not agree.", "Check", "/deviations"],
+    ]);
   });
 
-  it("shows the action rows with the uninvoiced-DC and open-flag counts (INV-60)", async () => {
+  it("lists only the jobs that exist", async () => {
+    dashboardApi(() => ({ ...SUMMARY, overdueCount: 0, uninvoicedDcCount: 2, pendingDispatchValue: "0" }));
+    renderApp("/");
+    await screen.findByText("2 challans have no invoice");
+    expect(jobs().map(([title]) => title)).toEqual(["2 challans have no invoice", "2 mismatches to check"]);
+  });
+
+  it("says when nothing is waiting", async () => {
+    dashboardApi(() => ({
+      ...SUMMARY,
+      overdueCount: 0,
+      uninvoicedDcCount: 0,
+      openFlagCount: 0,
+      pendingDispatchValue: "0",
+    }));
+    renderApp("/");
+    await screen.findByText("Nothing is waiting");
+    expect(within(work()).queryAllByRole("listitem")).toEqual([]);
+    expect(within(work()).getByRole("link", { name: "Get orders from BHEL" }).getAttribute("href")).toBe(
+      "/po/ingest-bhel",
+    );
+  });
+
+  it("shows four figures for the current FY", async () => {
     dashboardApi();
     renderApp("/");
-    const invoice = await screen.findByRole("link", { name: /DCs await invoice creation/ });
-    await waitFor(() =>
-      expect(invoice.textContent).toBe("DCs await invoice creation1 challan pending billingCreate Invoice"),
-    );
-    expect(invoice.getAttribute("href")).toBe("/invoice/create");
-    expect(screen.getByRole("link", { name: /SRVs with deviations detected/ }).textContent).toBe(
-      "SRVs with deviations detected2 items need reviewReview",
-    );
-    expect(screen.getByRole("link", { name: /POs have items ready to dispatch/ }).textContent).toBe(
-      "POs have items ready to dispatch₹2.50L value pendingCreate DC",
-    );
+    await screen.findByText("12 days");
+    expect(cards()).toEqual([
+      ["Value of orders", "₹ rupees 15.00L"],
+      ["Invoiced", "₹ rupees 84,001"],
+      ["Left to send", "₹ rupees 2.50L"],
+      ["Average time, order to receipt", "12 days"],
+    ]);
+    expect(screen.getByRole("button", { name: "This financial year" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("lists recent documents with their dates, linked by id", async () => {
     dashboardApi();
     renderApp("/");
-    const po = await screen.findByRole("link", { name: /PO 4500001/ });
-    expect(po.textContent).toBe("PO 450000105/01/2025");
+    const po = await screen.findByRole("link", { name: /Order 4500001/ });
+    expect(po.textContent).toBe("Order 450000105/01/2025");
     expect(po.getAttribute("href")).toBe("/po/01J00000000000000000000PA1");
-    expect(screen.getByRole("link", { name: /DC 12/ }).textContent).toBe("DC 12N/A");
+    expect(screen.getByRole("link", { name: /Challan 12/ }).textContent).toBe("Challan 12No date");
     expect(screen.getByRole("link", { name: /Invoice 7/ }).getAttribute("href")).toBe(
       "/invoice/01J00000000000000000000NV1",
     );
   });
 
-  it("shows the funnel stages with their share of the ordered quantity and the pending dispatch", async () => {
+  it("shows ordered, sent, accepted and invoiced with their share of the ordered quantity, and what is left", async () => {
     dashboardApi();
     renderApp("/");
-    const funnel = await screen.findByRole("region", { name: "Supply Chain Funnel" });
-    await waitFor(() =>
-      expect(within(funnel).getByText("Ordered").closest("div.px-4")?.textContent).toBe(
-        "OrderedTotal PO quantity1,000",
-      ),
-    );
-    expect(within(funnel).getByText("Dispatched").closest("div.px-4")?.textContent).toBe(
-      "DispatchedVia Delivery Challans40040.0%",
-    );
-    expect(within(funnel).getByText("Accepted").closest("div.px-4")?.textContent).toBe(
-      "AcceptedConfirmed via SRV333.433.3%",
-    );
-    expect(within(funnel).getByText("Pending Dispatch").parentElement?.textContent).toBe(
-      "Pending Dispatch550 units(55.0%)",
-    );
+    const progress = await screen.findByRole("region", { name: "From order to invoice" });
+    await within(progress).findByText("1,000");
+    expect(
+      within(progress)
+        .getAllByRole("term")
+        .map((t) => t.parentElement?.textContent),
+    ).toEqual(["Ordered1,000", "Sent40040.0%", "Accepted333.433.3%", "Invoiced25025.0%"]);
+    expect(within(progress).getByText(/Left to send/).textContent).toBe("Left to send: 550");
   });
 
-  it("switching the period asks for that period and keeps the cards on screen meanwhile", async () => {
+  it("switching the period changes the figures and leaves the waiting work, which covers all time", async () => {
     const ranges: string[] = [];
     dashboardApi((url) => {
-      ranges.push(url.searchParams.get("range") ?? "");
-      return url.searchParams.get("range") === "all" ? { ...SUMMARY, overdueCount: 9 } : SUMMARY;
+      const range = url.searchParams.get("range") ?? "";
+      ranges.push(range);
+      return range === "month" ? { ...SUMMARY, avgLeadTimeDays: 1, overdueCount: 9 } : SUMMARY;
     });
     renderApp("/");
-    await waitFor(() => expect(cards()[3]).toEqual(["Overdue", "3"]));
-    await userEvent.click(screen.getByRole("button", { name: "All" }));
-    expect(screen.getByText("Supply chain overview - All")).toBeTruthy();
-    await waitFor(() => expect(cards()[3]).toEqual(["Overdue", "9"]));
-    expect(ranges).toEqual(["fy", "all"]);
+    await waitFor(() => expect(cards()[3]?.[1]).toBe("12 days"));
+    await userEvent.click(screen.getByRole("button", { name: "This month" }));
+    // The previous period stays on screen while the next loads.
+    expect(cards()[3]?.[1]).not.toBe("—");
+    await waitFor(() => expect(cards()[3]?.[1]).toBe("1 day"));
+    expect(within(work()).getByText("3 deliveries are late")).toBeTruthy();
+    expect(ranges.toSorted()).toEqual(["all", "fy", "month"]);
   });
 
-  it("recent activity keeps four row slots whether loading, short or empty (C8)", async () => {
+  it("recent documents keep four row slots whether loading, short or empty (C8)", async () => {
     stubApi({ ...signedIn(true), "GET /api/dashboard/summary": SUMMARY, "GET /api/dashboard/activity": [] });
     renderApp("/");
-    const section = await screen.findByRole("region", { name: "Recent Activity" });
-    await screen.findByText("No recent activity");
-    const slots = Array.from(section.querySelectorAll('[class~="h-[61px]"]'));
-    expect(slots).toHaveLength(4);
+    const section = await screen.findByRole("region", { name: "Recent documents" });
+    await screen.findByText("Nothing yet. Your first order will show here.");
+    const slots = Array.from(section.querySelectorAll('[class~="h-12"]'));
     expect(slots.map((s) => s.getAttribute("aria-hidden"))).toEqual([null, "true", "true", "true"]);
   });
 
-  it("says when the summary fails to load, and keeps every value at 0", async () => {
+  it('says when the summary cannot be read, and shows no figure and no "nothing is waiting"', async () => {
     dashboardApi(() => reply(500, { code: "internal", message: "The database is not reachable." }));
     renderApp("/");
-    const toast = await screen.findByRole("status");
-    expect([toast.textContent, cards()[3]]).toEqual([
-      "Failed to load summaryThe database is not reachable.",
-      ["Overdue", "0"],
-    ]);
+    await waitFor(() =>
+      expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual([
+        "Your work could not be read. The database is not reachable.",
+        "The figures could not be read. The database is not reachable.",
+      ]),
+    );
+    expect(cards().map(([, value]) => value)).toEqual(["—", "—", "—", "—"]);
+    expect(screen.queryByText("Nothing is waiting")).toBeNull();
   });
 });

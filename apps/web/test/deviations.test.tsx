@@ -54,57 +54,48 @@ const cellTexts = (row: HTMLElement) =>
     .getAllByRole("cell")
     .map((c) => c.textContent);
 
-describe("deviations (SPEC-17 PR 1)", () => {
-  it("lists the open flags with the legacy columns, plain type labels and links to the PO and SRV", async () => {
+describe("mismatches (SPEC-17 PR 1)", () => {
+  it("says what is wrong and what to do for each open flag, with links to its order and receipt", async () => {
     deviationsApi();
     renderApp("/deviations");
-    expect(await screen.findByRole("heading", { level: 1, name: "Deviations" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Mismatches" })).toBeTruthy();
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
-      "Type",
-      "PO",
+      "Mismatch",
+      "What is wrong, and what to do",
+      "Order",
       "Document",
-      "Issue",
-      "Expected",
-      "Actual",
-      "Detected",
-      "Status",
+      "Found on",
       "",
     ]);
     await waitFor(() => expect(bodyRows()).toHaveLength(2));
     const [first, second] = bodyRows() as [HTMLElement, HTMLElement];
     expect(cellTexts(first)).toEqual([
-      "QTY MISMATCH",
+      "Quantity differs",
+      "The receipt says 5 were ordered. The order says 10.Check the order. If BHEL changed it, get it again.",
       "4500001",
-      "SRV 7000001",
-      "Ordered qty mismatch: 5 actual vs 10 expected",
-      "10",
-      "5",
-      "06/05/2025, 05:30:00 IST",
-      "Open",
-      "Resolve",
+      "Receipt 7000001",
+      "06/05/2025",
+      "Close",
     ]);
     expect(cellTexts(second)).toEqual([
-      "OVER DISPATCH",
+      "Sent too much",
+      "12.5 sent, but only 10 were ordered.Check the quantities on this order's challans.",
       "4500001",
-      "PO item",
-      "Dsp Qty mismatch",
-      "10",
-      "12.5",
-      "07/05/2025, 15:45:30 IST",
-      "Open",
-      "Resolve",
+      "—",
+      "07/05/2025",
+      "Close",
     ]);
     expect(within(first).getByRole("link", { name: "4500001" }).getAttribute("href")).toBe(`/po/${id("P1")}`);
-    expect(within(first).getByRole("link", { name: "SRV 7000001" }).getAttribute("href")).toBe(`/srv/${id("S1")}`);
+    expect(within(first).getByRole("link", { name: "Receipt 7000001" }).getAttribute("href")).toBe(`/srv/${id("S1")}`);
   });
 
-  it("asks for open flags by default and for every flag with Show resolved; Clear goes back", async () => {
+  it("asks for open flags by default and for every flag with Show closed; Clear goes back", async () => {
     const calls = deviationsApi();
     const { router } = renderApp("/deviations");
     await waitFor(() => expect(lists(calls)).toHaveLength(1));
     expect(lists(calls)[0]?.url.searchParams.get("status")).toBe("open");
 
-    await userEvent.click(screen.getByRole("checkbox", { name: "Show resolved" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Show closed" }));
     await waitFor(() => expect(lists(calls)).toHaveLength(2));
     expect(lists(calls)[1]?.url.searchParams.get("status")).toBeNull();
     expect(router.state.location.search).toMatchObject({ resolved: true });
@@ -126,21 +117,32 @@ describe("deviations (SPEC-17 PR 1)", () => {
     ]);
   });
 
+  it("Clear undoes the order and type a link narrowed the list to", async () => {
+    const calls = deviationsApi();
+    renderApp(`/deviations?type=OVER_DISPATCH&poId=${id("P1")}`);
+    await userEvent.click(await screen.findByRole("button", { name: "Clear" }));
+    await waitFor(() => expect(lists(calls)).toHaveLength(2));
+    const params = lists(calls)[1]?.url.searchParams;
+    expect([params?.get("type"), params?.get("poId"), params?.get("status")]).toEqual([null, null, "open"]);
+  });
+
   it("searches by PO number once typing pauses", async () => {
     const calls = deviationsApi();
     renderApp("/deviations");
-    await userEvent.type(await screen.findByRole("textbox", { name: "Search PO, SRV, type, qty..." }), "4500");
+    await userEvent.type(await screen.findByRole("textbox", { name: "Search order or receipt number" }), "4500");
     await waitFor(() => expect(lists(calls).at(-1)?.url.searchParams.get("q")).toBe("4500"));
   });
 
-  it("resolves a flag with an optional note, then reads the list again (INV-59)", async () => {
+  it("closes a flag with an optional note, then reads the list again (INV-59)", async () => {
     const calls = deviationsApi();
     renderApp("/deviations");
     await waitFor(() => expect(bodyRows()).toHaveLength(2));
-    await userEvent.click(within(bodyRows()[0] as HTMLElement).getByRole("button", { name: "Resolve" }));
-    const dialog = await screen.findByRole("dialog", { name: "Resolve deviation?" });
+    await userEvent.click(within(bodyRows()[0] as HTMLElement).getByRole("button", { name: "Close" }));
+    const dialog = await screen.findByRole("dialog", { name: "Close this mismatch?" });
+    expect(within(dialog).getByText("The receipt says 5 were ordered. The order says 10.")).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Keep it open" })).toBeTruthy();
     await userEvent.type(within(dialog).getByLabelText("Note (optional)"), "Checked on site");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Resolve" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Close mismatch" }));
     await waitFor(() => expect(lists(calls)).toHaveLength(2));
     expect(calls.filter((c) => c.route.startsWith("POST"))).toEqual([
       expect.objectContaining({ route: `POST /api/flags/${id("F1")}/acknowledge`, body: { note: "Checked on site" } }),
@@ -152,20 +154,20 @@ describe("deviations (SPEC-17 PR 1)", () => {
     const calls = deviationsApi();
     renderApp("/deviations");
     await waitFor(() => expect(bodyRows()).toHaveLength(2));
-    await userEvent.click(within(bodyRows()[0] as HTMLElement).getByRole("button", { name: "Resolve" }));
-    const dialog = await screen.findByRole("dialog", { name: "Resolve deviation?" });
-    await userEvent.click(within(dialog).getByRole("button", { name: "Resolve" }));
+    await userEvent.click(within(bodyRows()[0] as HTMLElement).getByRole("button", { name: "Close" }));
+    const dialog = await screen.findByRole("dialog", { name: "Close this mismatch?" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Close mismatch" }));
     await waitFor(() =>
       expect(calls.filter((c) => c.route.startsWith("POST")).map((c) => c.body)).toEqual([{ note: null }]),
     );
   });
 
-  it("shows a resolved flag as Resolved, without a Resolve button", async () => {
+  it("shows a closed flag as Closed, without a Close button", async () => {
     deviationsApi([flag("1", { status: "acknowledged", acknowledgedAt: "2025-05-08T00:00:00.000Z" })]);
     renderApp("/deviations?resolved=true");
-    await screen.findByText("Resolved");
+    await screen.findByText("Closed");
     const row = bodyRows()[0] as HTMLElement;
-    expect(cellTexts(row).slice(-2)).toEqual(["Resolved", ""]);
+    expect(cellTexts(row).at(-1)).toBe("Closed");
     expect(within(row).queryByRole("button")).toBeNull();
   });
 });
