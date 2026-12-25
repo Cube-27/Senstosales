@@ -18,7 +18,7 @@ import {
   QueryState,
 } from "../../common/index.ts";
 import { DeleteDocument, ItemsHeading, MismatchTag } from "../document-parts.tsx";
-import { mismatchName } from "../mismatch-text.ts";
+import { mismatchName } from "../deviations/issue.ts";
 import { PoRef } from "./SRVList.tsx";
 
 type Detail = RouteOutput<"srv.detail">;
@@ -69,7 +69,7 @@ function columns(flagsOf: (id: string) => readonly Flag[]): Column<Row>[] {
       width: "98px",
       render: (r) => {
         const flags = flagsOf(r.id);
-        return <MismatchTag count={flags.length} title={flags.map(mismatchName).join(", ")} />;
+        return <MismatchTag count={flags.length} title={flags.map((f) => mismatchName(f.type)).join(", ")} />;
       },
     },
   ];

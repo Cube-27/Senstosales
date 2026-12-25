@@ -26,7 +26,7 @@ const DID: Readonly<Record<string, string>> = {
   "invoice.delete": "deleted invoice {}",
   "srv.ingest": "saved store receipt {} from its BHEL page",
   "srv.delete": "deleted store receipt {}",
-  "flag.acknowledge": "closed a mismatch",
+  "flag.acknowledge": "checked a mismatch",
   "source_document.store": "kept a copy of BHEL page {}",
   "buyer.create": "added buyer {}",
   "buyer.update": "changed buyer {}",

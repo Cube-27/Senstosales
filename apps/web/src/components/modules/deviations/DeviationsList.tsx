@@ -34,12 +34,12 @@ function DocumentCell({ flag }: { readonly flag: FlagRow }) {
 }
 
 /** Every number and date shows whole at 1366; the sentence takes what is left, with its full text in the title. */
-function columns(onClose: (flag: FlagRow) => void): Column<FlagRow>[] {
+function columns(onCheck: (flag: FlagRow) => void): Column<FlagRow>[] {
   return [
     {
       key: "type",
       header: "Mismatch",
-      width: "160px",
+      width: "144px",
       title: (f) => mismatchName(f.type),
       render: (f) => <Badge color="warning">{mismatchName(f.type)}</Badge>,
     },
@@ -60,7 +60,7 @@ function columns(onClose: (flag: FlagRow) => void): Column<FlagRow>[] {
     {
       key: "poNumber",
       header: "Order",
-      width: "128px",
+      width: "116px",
       title: (f) => f.poNumber,
       render: (f) => (
         <Link to="/po/$id" params={{ id: f.poId }} className="role-reference-link">
@@ -68,7 +68,7 @@ function columns(onClose: (flag: FlagRow) => void): Column<FlagRow>[] {
         </Link>
       ),
     },
-    { key: "document", header: "Document", width: "160px", render: (f) => <DocumentCell flag={f} /> },
+    { key: "document", header: "Document", width: "152px", render: (f) => <DocumentCell flag={f} /> },
     {
       key: "openedAt",
       header: "Found on",
@@ -77,25 +77,25 @@ function columns(onClose: (flag: FlagRow) => void): Column<FlagRow>[] {
       render: (f) => fmtInstantDate(f.openedAt),
     },
     {
-      key: "close",
+      key: "check",
       header: "",
-      width: "100px",
+      width: "148px",
       align: "right",
       render: (f) =>
         f.status === "open" ? (
-          <Button variant="outline" size="sm" onClick={() => onClose(f)}>
-            Close
+          <Button variant="outline" size="sm" onClick={() => onCheck(f)}>
+            Mark as checked
           </Button>
         ) : (
-          <Badge color="success">Closed</Badge>
+          <Badge color="success">Checked</Badge>
         ),
     },
   ];
 }
 
 /**
- * `/deviations` (SPEC-17 §2): the reconciliation flags, open ones unless Show closed is ticked, each saying in plain
- * words what is wrong and what to do (INV-58), with links to its order and document, and Close (acknowledge, INV-59).
+ * `/deviations` (SPEC-17 §2): the reconciliation flags, open ones unless Show checked is ticked, each saying in plain
+ * words what is wrong and what to do (INV-58), with links to its order and document, and Mark as checked (acknowledge, INV-59).
  */
 export function DeviationsList() {
   const list = useListSearch<DeviationsSearch>();
@@ -111,15 +111,15 @@ export function DeviationsList() {
   };
   const flags = useQuery(apiQuery("flags.list", { query }));
   const searchBox = useSearchText(search.q, (q) => setFilters({ q }));
-  const [closing, setClosing] = useState<FlagRow | null>(null);
-  const cols = useMemo(() => columns(setClosing), []);
+  const [checking, setChecking] = useState<FlagRow | null>(null);
+  const cols = useMemo(() => columns(setChecking), []);
   const narrowed = [search.q, search.type, search.poId].some((filter) => filter !== undefined);
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Mismatches"
-        subtitle="Which numbers do not agree? Check each one, then close it. Closing changes no order, challan or invoice."
+        subtitle="Which numbers do not agree? Check each one, then mark it as checked. That changes no order, challan or invoice."
       />
       <div className="overflow-hidden rounded-md border border-border bg-surface">
         <ListToolbar search={{ ...searchBox, placeholder: "Search order or receipt number" }}>
@@ -129,7 +129,7 @@ export function DeviationsList() {
               onCheckedChange={(checked) => setFilters({ resolved: checked === true || undefined })}
               className="size-4"
             />
-            Show closed
+            Show checked
           </label>
           <Button variant="outline" size="sm" onClick={() => void flags.refetch()}>
             <Refresh className={cn(flags.isFetching && "animate-spin")} aria-hidden />
@@ -157,7 +157,7 @@ export function DeviationsList() {
           rowHighlight={(f) => f.status === "open"}
         />
       </div>
-      <ResolveDialog flag={closing} onClose={() => setClosing(null)} />
+      <ResolveDialog flag={checking} onClose={() => setChecking(null)} />
     </div>
   );
 }

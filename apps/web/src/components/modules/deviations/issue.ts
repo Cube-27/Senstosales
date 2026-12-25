@@ -1,4 +1,4 @@
-// What a mismatch says on screen: its plain name, one sentence on what is wrong, and one on what to do (INV-58).
+// What a mismatch says on every screen: its plain name, one sentence on what is wrong, and one on what to do (INV-58).
 import { type FlagType, parseQty } from "@senstosales/domain";
 import { fmtQty, type RouteOutput } from "@senstosales/schemas";
 
@@ -21,20 +21,23 @@ interface Words {
 const paper = ({ scopeType, details }: Content): "invoice" | "challan" =>
   scopeType === "invoice_item" || details.field === "invoice_no" ? "invoice" : "challan";
 
+/** "only 77 were", "only 1 was". */
+const were = (text: string | null): string => `${qty(text)} ${qty(text) === "1" ? "was" : "were"}`;
+
 const WORDS: Record<FlagType, Words> = {
   QTY_MISMATCH: {
     name: "Quantity differs",
-    wrong: ({ details: d }) => `The receipt says ${qty(d.actual)} were ordered. The order says ${qty(d.expected)}.`,
+    wrong: ({ details: d }) => `The receipt says ${were(d.actual)} ordered. The order says ${qty(d.expected)}.`,
     todo: () => "Check the order. If BHEL changed it, get it again.",
   },
   OVER_DISPATCH: {
     name: "Sent too much",
-    wrong: ({ details: d }) => `${qty(d.actual)} sent, but only ${qty(d.expected)} were ordered.`,
+    wrong: ({ details: d }) => `${qty(d.actual)} sent, but only ${were(d.expected)} ordered.`,
     todo: () => "Check the quantities on this order's challans.",
   },
   OVER_INVOICE: {
     name: "Invoiced too much",
-    wrong: ({ details: d }) => `${qty(d.actual)} invoiced, but only ${qty(d.expected)} were ordered.`,
+    wrong: ({ details: d }) => `${qty(d.actual)} invoiced, but only ${were(d.expected)} ordered.`,
     todo: () => "Check the quantities on this order's invoices.",
   },
   DOC_ON_CANCELLED_ITEM: {
@@ -73,7 +76,11 @@ const WORDS: Record<FlagType, Words> = {
 };
 
 export const mismatchName = (type: FlagType): string => WORDS[type].name;
-export const whatIsWrong = (flag: Content): string => WORDS[flag.type].wrong(flag);
+/** What does not agree, with the numbers; `itemNo` is the order item, where the screen knows it. */
+export function whatIsWrong(flag: Content, itemNo?: string): string {
+  const wrong = WORDS[flag.type].wrong(flag);
+  return itemNo === undefined ? wrong : `Item ${itemNo}: ${wrong}`;
+}
 export const whatToDo = (flag: Content): string => WORDS[flag.type].todo(flag);
 
 interface DocumentLink {

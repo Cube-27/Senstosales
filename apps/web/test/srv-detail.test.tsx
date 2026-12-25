@@ -148,7 +148,7 @@ describe("/srv/:id (SPEC-16 PR 4)", () => {
     renderApp(`/srv/${SRV_ID}`);
     const [row] = (await rowsOf("Items")) as [HTMLElement];
     expect(row.hasAttribute("data-highlighted")).toBe(true);
-    expect(within(row).getByTitle("Ordered quantity is different").textContent).toBe("Mismatch");
+    expect(within(row).getByTitle("Quantity differs").textContent).toBe("Mismatch");
   });
 
   it("deletes after a confirmation, never blocked (INV-35); a failure keeps the dialog with the reason", async () => {

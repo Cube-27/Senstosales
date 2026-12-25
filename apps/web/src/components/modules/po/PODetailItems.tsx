@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useClientPage } from "../../../hooks/useClientPage.ts";
 import { type Column, DataTable, MaterialCell, materialTitle, qtyColumn } from "../../common/index.ts";
 import { ItemsHeading, MismatchTag } from "../document-parts.tsx";
-import { mismatchName } from "../mismatch-text.ts";
+import { mismatchName } from "../deviations/issue.ts";
 import { ManualQtyCell } from "./ManualQtyCell.tsx";
 import { StatusCell } from "./status.tsx";
 
@@ -50,7 +50,7 @@ function columns(poId: string, flagsOf: (id: string) => readonly Flag[]): Column
         return (
           <span className="inline-flex items-center gap-1.5">
             <StatusCell status={item.status} />
-            <MismatchTag count={flags.length} title={flags.map(mismatchName).join(", ")} />
+            <MismatchTag count={flags.length} title={flags.map((f) => mismatchName(f.type)).join(", ")} />
           </span>
         );
       },

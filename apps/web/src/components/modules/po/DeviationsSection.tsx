@@ -5,7 +5,7 @@ import { useState } from "react";
 import { api, useInvalidate } from "../../../lib/api.ts";
 import { Check, CheckCircle } from "../../../lib/icons.ts";
 import { Button, useToast } from "../../common/index.ts";
-import { mismatchName, mismatchText } from "../mismatch-text.ts";
+import { mismatchName, whatIsWrong, whatToDo } from "../deviations/issue.ts";
 
 type Flag = RouteOutput<"po.detail">["flags"][number];
 
@@ -51,12 +51,9 @@ export function DeviationsSection({ flags, itemNo }: DeviationsSectionProps) {
           return (
             <li key={flag.id} className="flex items-center justify-between gap-4 px-4 py-3">
               <div className="min-w-0">
-                <p className="role-field-value">
-                  {item && `Item ${item}: `}
-                  {mismatchName(flag)}
-                </p>
+                <p className="role-field-value">{mismatchName(flag.type)}</p>
                 <p className="role-helper-text">
-                  {mismatchText(flag)} Found on {fmtInstantDate(flag.openedAt)}.
+                  {whatIsWrong(flag, item)} {whatToDo(flag)} Found on {fmtInstantDate(flag.openedAt)}.
                 </p>
               </div>
               <div className="flex h-9 w-44 shrink-0 items-center justify-end">
