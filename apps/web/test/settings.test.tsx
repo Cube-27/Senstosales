@@ -379,6 +379,18 @@ describe("the assistant's keys (A-30, INV-81)", () => {
     expect(section.getByLabelText<HTMLInputElement>("Groq key").value).toBe("");
   });
 
+  it("asks for a key that was copied with a stray character to be copied again, and sends nothing", async () => {
+    const calls = stubApi(settingsApi(ONE_SAVED));
+    renderApp("/settings");
+    await openSection("Assistant");
+    const section = within(screen.getByRole("region", { name: "Assistant" }));
+    await userEvent.click(section.getByRole("button", { name: "Change" }));
+    await userEvent.type(section.getByLabelText("Claude key"), "\u201ctest-key-2\u201d");
+    await userEvent.click(section.getByRole("button", { name: "Save keys" }));
+    expect(await section.findByText(/not copied correctly/)).toBeTruthy();
+    expect(calls.some((c) => c.route === PATH)).toBe(false);
+  });
+
   it("says why a key was not saved and keeps the form open", async () => {
     stubApi(settingsApi({ ...ONE_SAVED, [PATH]: reply(500, { code: "internal", message: "Something went wrong." }) }));
     renderApp("/settings");

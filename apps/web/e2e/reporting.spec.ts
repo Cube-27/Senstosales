@@ -208,7 +208,7 @@ const SCREENS = [
 for (const theme of ["light", "dark"] as const) {
   for (const screen of SCREENS) {
     test(`${screen.name} ${theme} screenshot for review`, async ({ page }) => {
-      await page.addInitScript((t) => localStorage.setItem("theme", t), theme);
+      await page.addInitScript((t) => void (document.cookie = `theme=${t}; path=/`), theme);
       await page.goto(screen.path);
       await expect(page.getByRole("heading", { level: 1, name: screen.heading, exact: true })).toBeVisible();
       await expect(page.locator("tbody tr").first()).not.toContainText("Loading...");

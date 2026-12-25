@@ -1,9 +1,9 @@
-// Recent and saved searches (legacy): kept in this browser only, under the legacy keys. Storage can be missing or
-// refuse writes (private windows); the dialog then works without them.
+// Recent and saved searches (legacy): kept on this PC only, under the legacy keys.
 import { zIsoDate } from "@senstosales/schemas";
 import { useCallback, useState } from "react";
 import { z } from "zod";
 
+import { keep, kept } from "../../../lib/kept.ts";
 import { DOC_TYPES, type Filters, NO_FILTERS } from "./filters.ts";
 
 export interface RecentSearch {
@@ -46,7 +46,7 @@ const zSaved = z.object({ id: z.string(), name: z.string(), createdAt: z.string(
 /** The readable entries stored under `key`; anything else is skipped. */
 function read<T>(key: string, schema: z.ZodType<T>): T[] {
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    const raw: unknown = JSON.parse(kept(key) ?? "[]");
     if (!Array.isArray(raw)) return [];
     return raw.flatMap((item: unknown) => {
       const parsed = schema.safeParse(item);
@@ -57,13 +57,7 @@ function read<T>(key: string, schema: z.ZodType<T>): T[] {
   }
 }
 
-function write(key: string, value: unknown): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Storage refused: the list lives until the page closes.
-  }
-}
+const write = (key: string, value: unknown): void => keep(key, JSON.stringify(value));
 
 /** The calendar day of a stored timestamp, for the recent-search line; null when unreadable. */
 export function dayOf(timestamp: string) {

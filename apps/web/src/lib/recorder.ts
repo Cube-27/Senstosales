@@ -19,7 +19,9 @@ const BITS_PER_SECOND = 32_000;
 /** A question takes seconds; a recording left on by mistake ends by itself. */
 const LONGEST_MS = 60_000;
 
-const BLOCKED = "The microphone is blocked. Allow it for this app and try again.";
+const BLOCKED =
+  "The microphone is blocked. Open Windows Settings, then Privacy, then Microphone, and let desktop apps use it.";
+const IN_USE = "Another program is using the microphone. Close it and try again.";
 const MISSING = "No microphone was found. Connect one and try again.";
 
 /** Base64 without the `data:` prefix. */
@@ -32,15 +34,34 @@ function toBase64(blob: Blob): Promise<string> {
   });
 }
 
+function reasonFor(error: unknown): string {
+  const name = error instanceof DOMException ? error.name : "";
+  if (name === "NotAllowedError") return BLOCKED;
+  return name === "NotReadableError" ? IN_USE : MISSING;
+}
+
+function release(stream: MediaStream): void {
+  for (const track of stream.getTracks()) track.stop();
+}
+
 /** Turns the microphone on. `onLimit` runs when the longest recording is reached: the caller then stops it. */
 export async function startRecording(onLimit: () => void): Promise<Recording> {
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch (error) {
-    const blocked = error instanceof DOMException && error.name === "NotAllowedError";
-    throw new Error(blocked ? BLOCKED : MISSING, { cause: error });
+    throw new Error(reasonFor(error), { cause: error });
   }
+  try {
+    return record(stream, onLimit);
+  } catch (error) {
+    // The microphone is on by now, and nothing else would turn it off.
+    release(stream);
+    throw new Error("The microphone did not start. Try again.", { cause: error });
+  }
+}
+
+function record(stream: MediaStream, onLimit: () => void): Recording {
   const recorder = new MediaRecorder(stream, { audioBitsPerSecond: BITS_PER_SECOND });
   const parts: Blob[] = [];
   recorder.addEventListener("dataavailable", ({ data }) => parts.push(data));
@@ -49,7 +70,7 @@ export async function startRecording(onLimit: () => void): Promise<Recording> {
   const off = (): void => {
     clearTimeout(limit);
     if (recorder.state !== "inactive") recorder.stop();
-    for (const track of stream.getTracks()) track.stop();
+    release(stream);
   };
   recorder.start();
   return {

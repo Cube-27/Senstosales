@@ -5,13 +5,14 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ListToolbar, PageHeader, StatCard, StatCardRow, useToast } from "../src/components/common/index.ts";
 import { ThemeToggle } from "../src/components/common/ThemeToggle.tsx";
 import { ToastProvider } from "../src/components/common/Toast.tsx";
+import { keep, kept } from "../src/lib/kept.ts";
 import { renderAt } from "./render.tsx";
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
   document.documentElement.className = "";
-  localStorage.clear();
+  document.cookie = "theme=; max-age=0; path=/";
 });
 
 describe("PageHeader", () => {
@@ -118,20 +119,14 @@ describe("ThemeToggle", () => {
     const toggle = screen.getByRole("button", { name: "Dark mode" });
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(toggle);
-    expect([document.documentElement.classList.contains("dark"), localStorage.getItem("theme")]).toEqual([
-      true,
-      "dark",
-    ]);
+    expect([document.documentElement.classList.contains("dark"), kept("theme")]).toEqual([true, "dark"]);
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(toggle);
-    expect([document.documentElement.classList.contains("dark"), localStorage.getItem("theme")]).toEqual([
-      false,
-      "light",
-    ]);
+    expect([document.documentElement.classList.contains("dark"), kept("theme")]).toEqual([false, "light"]);
   });
 
   it("starts from the remembered theme", () => {
-    localStorage.setItem("theme", "dark");
+    keep("theme", "dark");
     render(<ThemeToggle />);
     expect(screen.getByRole("button", { name: "Dark mode" }).getAttribute("aria-pressed")).toBe("true");
   });

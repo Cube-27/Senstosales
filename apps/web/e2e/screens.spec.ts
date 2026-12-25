@@ -12,7 +12,7 @@ const SCREENS = [
 for (const theme of ["light", "dark"] as const) {
   for (const screen of SCREENS) {
     test(`${screen.name} ${theme} screenshot for review`, async ({ page }) => {
-      await page.addInitScript((t) => localStorage.setItem("theme", t), theme);
+      await page.addInitScript((t) => void (document.cookie = `theme=${t}; path=/`), theme);
       if (screen.signedIn) await signIn(page);
       await page.goto(screen.path);
       await expect(page.getByRole("heading", { name: screen.heading, exact: true })).toBeVisible();

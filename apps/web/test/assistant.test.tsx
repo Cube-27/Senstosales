@@ -334,6 +334,29 @@ describe("speaking", () => {
     expect(await within(panel).findByText(/The microphone is blocked/)).toBeTruthy();
   });
 
+  it("says when another program has the microphone", async () => {
+    stubMicrophone(new DOMException("busy", "NotReadableError"));
+    const { panel } = await openPanel({});
+    await press(panel, "Speak");
+    expect(await within(panel).findByText(/Another program is using the microphone/)).toBeTruthy();
+  });
+
+  it("turns the microphone off when recording cannot start", async () => {
+    const { track } = stubMicrophone();
+    vi.stubGlobal(
+      "MediaRecorder",
+      class {
+        constructor() {
+          throw new Error("not supported");
+        }
+      },
+    );
+    const { panel } = await openPanel({});
+    await press(panel, "Speak");
+    expect(await within(panel).findByText(/The microphone did not start/)).toBeTruthy();
+    expect(track.stop).toHaveBeenCalled();
+  });
+
   it("closing the panel while the microphone is turning on leaves it off", async () => {
     let allow = (): void => {};
     const { track } = stubMicrophone(undefined, new Promise((resolve) => (allow = resolve)));
