@@ -141,7 +141,7 @@ describe("home (SPEC-15 PR 4)", () => {
       within(progress)
         .getAllByRole("term")
         .map((t) => t.parentElement?.textContent),
-    ).toEqual(["Ordered1,000", "Sent40040.0%", "Accepted333.433.3%", "Invoiced25025.0%"]);
+    ).toEqual(["Ordered1,000", "Sent40040.0%", "Received333.433.3%", "Invoiced25025.0%"]);
     expect(within(progress).getByText(/Left to send/).textContent).toBe("Left to send: 550");
   });
 
