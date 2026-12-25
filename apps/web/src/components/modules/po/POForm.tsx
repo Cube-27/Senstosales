@@ -1,3 +1,4 @@
+import { gemcNumberOf, isGstInRate } from "@senstosales/domain";
 import type { RouteOutput } from "@senstosales/schemas";
 import { fmtCount, fmtMoney } from "@senstosales/schemas";
 import { useQuery } from "@tanstack/react-query";
@@ -38,7 +39,7 @@ function POFormView({ detail }: POFormProps) {
   const values = form.watch();
   const used = usedItems(values.items, storedItemNos);
   const total = formTotal(used);
-  const gemc = values.gemcNumber.trim() !== "";
+  const gemc = isGstInRate(gemcNumberOf(values.gemcNumber, values.remarks), values.remarks);
 
   /** Rows left empty are not work to lose. */
   const withoutEmptyRows = (v: FormValues) => ({ ...v, items: usedItems(v.items, storedItemNos) });

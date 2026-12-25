@@ -1,15 +1,7 @@
 // Dashboard summary and recent activity (SPEC-10 §2): the legacy cards, funnel and activity plus the open-flag count
 // (INV-60); no insights or forecast (INV-87). Values, the period and lead time come from the domain (C2).
 import type { Db } from "@senstosales/db";
-import {
-  averageLeadTimeDays,
-  pendingDispatchQty,
-  qtyValue,
-  rangeStart,
-  srvLineShown,
-  sumMoney,
-  sumQty,
-} from "@senstosales/domain";
+import { averageLeadTimeDays, qtyValue, rangeStart, srvLineShown, sumMoney, sumQty } from "@senstosales/domain";
 import type { routes } from "@senstosales/schemas";
 import type { z } from "zod";
 
@@ -28,7 +20,7 @@ export function dashboardService({ db, clock, tracker }: { db: Db; clock: Clock;
     /** Values and the funnel cover the chosen period; the overdue, uninvoiced-DC and flag counts are as of today. */
     async summary({ range }: Query) {
       const start = rangeStart(range, clock.today());
-      const [pos, invoiced, invoicedQty, srvLines, balances, leadTimes, overdueCount, uninvoicedDcs, openFlags] =
+      const [pos, invoiced, invoicedQty, srvLines, balances, leadTimes, overdue, uninvoicedDcs, openFlags] =
         await Promise.all([
           repo.poTotals(db, start),
           repo.invoicedValue(db, start),
@@ -36,7 +28,7 @@ export function dashboardService({ db, clock, tracker }: { db: Db; clock: Clock;
           repo.srvLinesFrom(db, start),
           repo.itemBalances(db, start),
           repo.firstSrvDates(db, start),
-          tracker.overdueCount(),
+          tracker.overdue(),
           repo.uninvoicedDcCount(db),
           repo.openFlagCount(db),
         ]);
@@ -48,7 +40,8 @@ export function dashboardService({ db, clock, tracker }: { db: Db; clock: Clock;
             poDate === null || firstSrvDate === null ? [] : [{ poDate, firstSrvDate }],
           ),
         ),
-        overdueCount,
+        overdueCount: overdue.lots,
+        overduePoCount: overdue.pos,
         uninvoicedDcCount: uninvoicedDcs.count,
         openFlagCount: openFlags.count,
         pendingDispatchValue: sumMoney(balances.map((i) => qtyValue(i.balanceQty, i.rate))),
@@ -57,7 +50,8 @@ export function dashboardService({ db, clock, tracker }: { db: Db; clock: Clock;
           dspQty: pos.dspQty,
           invoicedQty: invoicedQty.qty,
           rcdQty: sumQty(srvLines.map((line) => srvLineShown(line).rcdQty)),
-          pendingQty: pendingDispatchQty(balances),
+          // The same balance as the value beside it (INV-114).
+          pendingQty: sumQty(balances.map((i) => i.balanceQty)),
         },
       };
     },

@@ -14,12 +14,14 @@ export const zDashboardSummary = z.object({
   invoicedValue: zMoney,
   /** Whole days; `null` with nothing delivered yet. */
   avgLeadTimeDays: z.int().nonnegative().nullable(),
+  /** Lots past their date, and the POs they are on. */
   overdueCount: zCount,
+  overduePoCount: zCount,
   /** DCs that wait for an invoice. */
   uninvoicedDcCount: zCount,
   openFlagCount: zCount,
   pendingDispatchValue: zMoney,
-  /** `pendingQty`: ordered minus dispatched, never below 0 (A-22). */
+  /** `pendingQty`: the items' balance, as `pendingDispatchValue` values it (INV-114). */
   funnel: z.object({ ordQty: zQty, dspQty: zQty, invoicedQty: zQty, rcdQty: zQty, pendingQty: zQty }),
 });
 

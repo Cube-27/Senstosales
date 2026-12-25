@@ -8,6 +8,7 @@ import {
   gemcNumberOf,
   gemcSourceRate,
   invoiceGemcNumber,
+  isGstInRate,
   moneyToString,
 } from "../src/index.ts";
 import { money } from "./unwrap.ts";
@@ -121,5 +122,28 @@ describe("invoiceGemcNumber", () => {
     [null, null, null],
   ])("entered %j, PO %j -> %j", (entered, po, expected) => {
     expect(invoiceGemcNumber(entered, po)).toBe(expected);
+  });
+});
+
+describe("INV-19: whether a PO's rates hold GST already", () => {
+  it.each([
+    ["5116", null, true],
+    [null, null, false],
+    [null, "(3). ITEM'S RATE IS INCLUSIVE OF GST. (4). BG NOT APPLICABLE.", true],
+    [null, "ALL RATES ARE INCLUSIVE OF GST", true],
+    [null, "2. PO PRICE IS INCLUSIVE OF GST.", true],
+    [null, "(2). PO VALUE INCLUDES GST18%.", true],
+    [null, "[7] ITEM RATE ARE INCLUSIVE OF ALL TAXES [GST @ 18%].", true],
+    [null, "[7] item rate are\n inclusive of all taxes [GST].", true],
+    // The traps: the opposite, an amended column's name, and words about something else.
+    [null, "AS PO RATE IS NOT INCLUSIVE OF GST, HENCE PO IS AMENDED", false],
+    [null, "TO CHANGE PO RATE INCLUDING GST COLUMN TO 'N'", false],
+    [null, "RATE DOES NOT INCLUDE GST", false],
+    [null, "GST EXTRA AS APPLICABLE.", false],
+    [null, "INVOICES WITH A NET AMOUNT (INCLUDING TAXES)", false],
+    [null, "ALL RATES ARE INCLUSIVE OF ALL TAXES", false],
+    [null, "PAYMENT AS PER GEM RULE", false],
+  ])("(%j, %j) -> %s", (gemcNumber, remarks, expected) => {
+    expect(isGstInRate(gemcNumber, remarks)).toBe(expected);
   });
 });

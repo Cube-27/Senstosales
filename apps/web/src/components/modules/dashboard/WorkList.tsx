@@ -34,7 +34,7 @@ const jobsOf = (s: Summary): readonly Job[] => [
     waiting: s.overdueCount > 0,
     icon: Clock,
     tone: "text-error",
-    title: count(s.overdueCount, "delivery is late", "deliveries are late"),
+    title: `${count(s.overdueCount, "delivery is late", "deliveries are late")} on ${count(s.overduePoCount, "order", "orders")}`,
     why: "The due date has passed and the goods are not all sent.",
     action: "Check",
     link: lateLink,

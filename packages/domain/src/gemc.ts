@@ -25,6 +25,17 @@ export function gemcNumberOf(entered: string | null, remarks: string | null): st
   return entered?.trim() || (remarks === null ? null : extractGemcNumber(remarks));
 }
 
+// A new amendment's "PO RATE IS NOT INCLUSIVE OF GST" and "PO RATE INCLUDING GST COLUMN" must not match.
+const GST_IN_RATE =
+  /\b(?:RATES?|VALUES?|PRICES?)\s+(?:(?:IS|ARE)\s+)?(?:INCLUSIVE\s+OF|INCLUDES?)\s+(?:ALL\s+TAXES\W{1,4})?GST/i;
+
+/**
+ * INV-19: whether a PO's rates hold GST already, so they are treated as GEMC rates: it has a GEMC number, or its
+ * remarks say so in words. `(null, "ITEM'S RATE IS INCLUSIVE OF GST") -> true`.
+ */
+export const isGstInRate = (gemcNumber: string | null, remarks: string | null): boolean =>
+  gemcNumber !== null || (remarks !== null && GST_IN_RATE.test(remarks));
+
 /**
  * An invoice's GEMC number: the one entered as typed, else its PO's, which the create form starts from (E2E round 2,
  * SCN-GEMC-04). `(" ", "5116") -> "5116"`.

@@ -10,6 +10,7 @@ import {
   computeReceipt,
   detectFlags,
   diffFlags,
+  isShortClosed,
   itemStatus,
   poStatus,
   sumQty,
@@ -38,7 +39,12 @@ export interface RecomputeDeps {
  * changes to it, and passes the result to `recomputeStatements`: reading back inside a batch is impossible (C4).
  */
 export interface PoSnapshot {
-  readonly po: { readonly id: string; readonly supplierId: string; readonly poDate: IsoDate };
+  readonly po: {
+    readonly id: string;
+    readonly supplierId: string;
+    readonly poDate: IsoDate;
+    readonly bhelStatusCode: string | null;
+  };
   readonly items: Awaited<ReturnType<typeof poItemsOf>>;
   readonly dcLines: Awaited<ReturnType<typeof dcLinesOfPo>>;
   readonly invoiceLines: Awaited<ReturnType<typeof invoiceLinesOfPo>>;
@@ -142,7 +148,7 @@ export function recomputeStatements({ db, clock }: RecomputeDeps, snapshot: PoSn
   return statements;
 }
 
-/** INV-03..INV-05, INV-07, INV-08, INV-10..INV-13, INV-62, INV-63 for one item. */
+/** INV-03..INV-05, INV-07, INV-08, INV-10..INV-13, INV-62, INV-63, INV-124 for one item. */
 function deriveItem(item: Item, snapshot: PoSnapshot) {
   const onItem = <T extends { poItemId: string | null }>(lines: readonly T[]) =>
     lines.filter((line) => line.poItemId === item.id);
@@ -150,6 +156,7 @@ function deriveItem(item: Item, snapshot: PoSnapshot) {
   const invoiceLines = onItem(snapshot.invoiceLines);
   const invoiceQty = (kind: "dc" | "direct") => invoiceLines.filter((l) => l.kind === kind).map((l) => l.qty);
   const cancelled = item.cancelledAt !== null;
+  const shortClosed = isShortClosed(snapshot.po.bhelStatusCode);
   // Every SRV line on the item decides the date winner and is summed (D-0026).
   const receipt = computeReceipt({
     poDate: snapshot.po.poDate,
@@ -160,13 +167,14 @@ function deriveItem(item: Item, snapshot: PoSnapshot) {
   const { dspQty, balanceQty, uninvoicedQty } = computeItemQuantities({
     ordQty: item.ordQty,
     cancelled,
+    shortClosed,
     dcDispatch: dcLines.map((l) => l.dspQty),
     directInvoiceQty: invoiceQty("direct"),
     dcInvoiceQty: invoiceQty("dc"),
     manualDispatchedQty: item.manualDispatchedQty,
     rcdQty: receipt.rcd,
   });
-  const status = itemStatus({ ordQty: item.ordQty, dspQty, rcdQty: receipt.rcd, cancelled });
+  const status = itemStatus({ ordQty: item.ordQty, dspQty, rcdQty: receipt.rcd, cancelled, shortClosed });
   return {
     item,
     cancelled,

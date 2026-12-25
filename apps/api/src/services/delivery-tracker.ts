@@ -120,9 +120,14 @@ export function deliveryTrackerService({ db, clock }: { db: Db; clock: Clock }) 
       };
     },
 
-    /** The dashboard's overdue card: overdue lots without filters. */
-    /** Only lots due before today can be overdue, so the query reads no others. */
-    overdueCount: async () => (await rows({ dueTo: addDays(clock.today(), -1) })).filter((r) => r.due.overdue).length,
+    /**
+     * Home's late line: the overdue lots and how many POs they are on, without filters. Only lots due before today can
+     * be overdue, so the query reads no others.
+     */
+    async overdue() {
+      const late = (await rows({ dueTo: addDays(clock.today(), -1) })).filter((r) => r.due.overdue);
+      return { lots: late.length, pos: new Set(late.map((r) => r.poId)).size };
+    },
   };
 }
 

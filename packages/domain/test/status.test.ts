@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ItemStatus, ItemStatusInput, Qty } from "../src/index.ts";
-import { itemStatus, poStatus } from "../src/index.ts";
+import { isShortClosed, itemStatus, poStatus } from "../src/index.ts";
 import { qty } from "./unwrap.ts";
 
 const active = (ord: string, dsp: string, rcd: string): ItemStatusInput => ({
@@ -10,6 +10,7 @@ const active = (ord: string, dsp: string, rcd: string): ItemStatusInput => ({
   dspQty: qty(dsp),
   rcdQty: qty(rcd),
   cancelled: false,
+  shortClosed: false,
 });
 
 describe("INV-62: item status by tolerance; Closed over Delivered over Pending", () => {
@@ -33,12 +34,13 @@ describe("INV-62: item status by tolerance; Closed over Delivered over Pending",
   it("is monotone in dsp and rcd", () => {
     fc.assert(
       fc.property(milli, milli, milli, milli, milli, (ord, dsp, rcd, dDsp, dRcd) => {
-        const base = itemStatus({ ordQty: ord, dspQty: dsp, rcdQty: rcd, cancelled: false });
+        const base = itemStatus({ ordQty: ord, dspQty: dsp, rcdQty: rcd, cancelled: false, shortClosed: false });
         const more = itemStatus({
           ordQty: ord,
           dspQty: (dsp + dDsp) as Qty,
           rcdQty: (rcd + dRcd) as Qty,
           cancelled: false,
+          shortClosed: false,
         });
         expect(order[more]).toBeGreaterThanOrEqual(order[base]);
       }),
@@ -53,6 +55,23 @@ describe("INV-63: an amended-out item is Cancelled regardless of quantities", ()
     ["(10, 10, 10)", "10", "10", "10"],
   ])("cancelled %s -> Cancelled", (_, ord, dsp, rcd) => {
     expect(itemStatus({ ...active(ord, dsp, rcd), cancelled: true })).toBe("Cancelled");
+  });
+});
+
+describe("INV-124: a PO that BHEL closed early", () => {
+  it.each([
+    ["2", true],
+    [" 2 ", true],
+    ["0", false],
+    ["12", false],
+    [null, false],
+  ])("PO STATUS %j -> %s", (code, expected) => {
+    expect(isShortClosed(code)).toBe(expected);
+  });
+
+  it("closes each item, except a cancelled one", () => {
+    expect(itemStatus({ ...active("10", "2", "3"), shortClosed: true })).toBe("Closed");
+    expect(itemStatus({ ...active("10", "0", "0"), shortClosed: true, cancelled: true })).toBe("Cancelled");
   });
 });
 

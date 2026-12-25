@@ -33,7 +33,7 @@ export {
 } from "./quantities.ts";
 export { meanOf, meanTenths, shareTenths } from "./figures.ts";
 export type { ItemStatus, ItemStatusInput, PoStatus } from "./status.ts";
-export { itemStatus, poStatus } from "./status.ts";
+export { isShortClosed, itemStatus, poStatus } from "./status.ts";
 export type { DocKey, Fy } from "./fy.ts";
 export { docKey, fyOf, fyStartOf, parseFy } from "./fy.ts";
 export { defaultGc } from "./gc.ts";
@@ -41,7 +41,14 @@ export { matchSrvItem, resolveDocLink } from "./links.ts";
 export type { LineTax, LineTaxInput } from "./tax.ts";
 export { invoiceLineTax, invoiceTotals } from "./tax.ts";
 export type { GemcSourceRate } from "./gemc.ts";
-export { extractGemcNumber, gemcNetRate, gemcNumberOf, gemcSourceRate, invoiceGemcNumber } from "./gemc.ts";
+export {
+  extractGemcNumber,
+  gemcNetRate,
+  gemcNumberOf,
+  gemcSourceRate,
+  invoiceGemcNumber,
+  isGstInRate,
+} from "./gemc.ts";
 export type { DeleteBlockReason, DeleteLinks, Issue, IssueCode } from "./guards.ts";
 export {
   acceptIncoming,
@@ -57,4 +64,4 @@ export { deliveryDue, pendingValueOfItems, TRACKED_STATUSES } from "./tracker.ts
 export type { ListProgress } from "./list-exports.ts";
 export { dcListProgress, dcListTotals, invoiceListProgress } from "./list-exports.ts";
 export type { DashboardRange } from "./dashboard.ts";
-export { averageLeadTimeDays, defaultReportRange, leadTimeDays, pendingDispatchQty, rangeStart } from "./dashboard.ts";
+export { averageLeadTimeDays, defaultReportRange, leadTimeDays, rangeStart } from "./dashboard.ts";

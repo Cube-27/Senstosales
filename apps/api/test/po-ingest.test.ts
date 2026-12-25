@@ -115,6 +115,18 @@ describe("a new PO", () => {
   });
 });
 
+describe("a PO that BHEL closed early (INV-124)", () => {
+  test("has nothing left to send and is Closed, and is open again if BHEL opens it", async () => {
+    await uploadOne(APRIL);
+    await uploadOne({ ...APRIL, amend: 1, status: "2" });
+    expect(await poRow()).toMatchObject({ status: "Closed", ordQty: 15000, balanceQty: 0 });
+    expect((await itemCols()).map((i) => i.status)).toEqual(["Closed", "Closed"]);
+
+    await uploadOne({ ...APRIL, amend: 2 });
+    expect(await poRow()).toMatchObject({ status: "Pending", balanceQty: 15000 });
+  });
+});
+
 describe("a page in the current layout (E2E fixes 2026-10-15)", () => {
   test("stores the remarks from below their label, GEMC from them, MTRL CAT, ITEM VALUE and every lot row", async () => {
     const html = readFileSync(
@@ -161,6 +173,23 @@ describe("GEMC rates (INV-16, INV-17)", () => {
     await db.batch([db.build.update(po).set({ gemcNumber: "7788", isGemc: true })]);
     await uploadOne(page);
     expect(await poRow()).toMatchObject({ isGemc: true, gemcNumber: "7788" });
+    expect((await items()).map((i) => i.rate)).toEqual([71_927_966]);
+  });
+
+  test("treats rates as GEMC rates when only the words say that GST is in them (INV-19)", async () => {
+    await uploadOne({ ...GEMC, remarks: "(3). ITEM'S RATE IS INCLUSIVE OF GST." });
+    expect(await poRow()).toMatchObject({ isGemc: true, gemcNumber: null });
+    expect((await items()).map((i) => [i.rateSource, i.rate])).toEqual([[84_875_000, 71_927_966]]);
+  });
+
+  test("a page read again corrects an order stored before the words counted", async () => {
+    const page = { ...GEMC, remarks: "ALL RATES ARE INCLUSIVE OF GST" };
+    await uploadOne(page);
+    await db.batch([
+      db.build.update(po).set({ isGemc: false }),
+      db.build.update(poItem).set({ rate: 84_875_000 as never }),
+    ]);
+    await uploadOne(page);
     expect((await items()).map((i) => i.rate)).toEqual([71_927_966]);
   });
 

@@ -176,9 +176,9 @@ describe("node executor", () => {
       cache_size: await read("cache_size"),
       temp_store: await read("temp_store"),
     }).toEqual({
-      // synchronous NORMAL = 1, temp_store MEMORY = 2
+      // synchronous FULL = 2, temp_store MEMORY = 2
       journal_mode: "wal",
-      synchronous: 1,
+      synchronous: 2,
       foreign_keys: 1,
       busy_timeout: 30000,
       cache_size: -32000,

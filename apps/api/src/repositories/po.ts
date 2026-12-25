@@ -10,7 +10,10 @@ export const isDuplicatePoNumber = (err: unknown): boolean =>
 /** The PO header fields recompute needs, or `undefined` when there is no such PO. */
 export async function findPo(db: Db, poId: string) {
   const rows = await db.query(
-    db.build.select({ id: po.id, supplierId: po.supplierId, poDate: po.poDate }).from(po).where(eq(po.id, poId)),
+    db.build
+      .select({ id: po.id, supplierId: po.supplierId, poDate: po.poDate, bhelStatusCode: po.bhelStatusCode })
+      .from(po)
+      .where(eq(po.id, poId)),
   );
   return rows[0];
 }

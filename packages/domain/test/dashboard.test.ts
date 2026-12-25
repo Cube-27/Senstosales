@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { DashboardRange } from "../src/index.ts";
-import { averageLeadTimeDays, defaultReportRange, fyStartOf, pendingDispatchQty, rangeStart } from "../src/index.ts";
-import { date, qty } from "./unwrap.ts";
+import { averageLeadTimeDays, defaultReportRange, fyStartOf, rangeStart } from "../src/index.ts";
+import { date } from "./unwrap.ts";
 
 // SPEC-10 §2: the legacy dashboard's period and lead time; the current FY is the default (owner, 2026-10-15).
 describe("rangeStart", () => {
@@ -59,28 +59,5 @@ describe("fyStartOf", () => {
     ["2025-12-31", "2025-04-01"],
   ])("%s -> %s", (day, expected) => {
     expect(fyStartOf(date(day))).toBe(expected);
-  });
-});
-
-// A-22: the funnel's Pending Dispatch, in milli-units: ordered minus dispatched, clamped per item as the pending
-// value is (owner, 2026-10-15); a cancelled item has nothing pending (INV-07).
-describe("pendingDispatchQty (INV-114)", () => {
-  const item = (ordQty: string, dspQty: string, cancelled = false) => ({
-    ordQty: qty(ordQty),
-    dspQty: qty(dspQty),
-    cancelled,
-  });
-
-  it.each([
-    ["one item", [item("10", "4")], 6000],
-    ["over-dispatched", [item("4", "10")], 0],
-    ["dispatched in full", [item("10", "10")], 0],
-    ["nothing", [], 0],
-    ["fractions", [item("2.5", "0.75")], 1750],
-    // Over-dispatch on one item does not cancel another item's pending quantity: 6 + 0, not 14 - 12.
-    ["clamped per item", [item("10", "4"), item("4", "8")], 6000],
-    ["a cancelled item", [item("10", "4", true), item("3", "1")], 2000],
-  ])("%s -> %i", (_, items, expected) => {
-    expect(pendingDispatchQty(items)).toBe(expected);
   });
 });

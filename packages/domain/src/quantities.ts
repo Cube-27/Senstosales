@@ -5,6 +5,8 @@ import { qtyValue, sumMoney, sumQty, type Money, type Qty } from "./units.ts";
 export type ItemQuantityInput = {
   ordQty: Qty;
   cancelled: boolean;
+  /** Its PO is short closed: nothing is left to send (INV-124). */
+  shortClosed: boolean;
   /** Every DC line on the item. */
   dcDispatch: readonly Qty[];
   /** PO-direct invoice lines on the item. */
@@ -20,11 +22,12 @@ export type ItemQuantityInput = {
 /** `uninvoicedQty` may be negative (INV-05). */
 export type ItemQuantities = { dspQty: Qty; balanceQty: Qty; uninvoicedQty: Qty };
 
-/** INV-03, INV-04, INV-05, INV-07, INV-08. */
+/** INV-03, INV-04, INV-05, INV-07, INV-08, INV-124. */
 export function computeItemQuantities(input: ItemQuantityInput): ItemQuantities {
   const directQty = sumQty(input.directInvoiceQty);
   const dspQty = (sumQty(input.dcDispatch) + directQty + input.manualDispatchedQty) as Qty;
-  const balanceQty = (input.cancelled ? 0 : Math.max(0, input.ordQty - Math.max(input.rcdQty, dspQty))) as Qty;
+  const done = input.cancelled || input.shortClosed;
+  const balanceQty = (done ? 0 : Math.max(0, input.ordQty - Math.max(input.rcdQty, dspQty))) as Qty;
   const uninvoicedQty = (input.ordQty - sumQty(input.dcInvoiceQty) - directQty) as Qty;
   return { dspQty, balanceQty, uninvoicedQty };
 }

@@ -16,6 +16,8 @@ export interface PageSpec {
   readonly date: string;
   readonly amend?: number;
   readonly remarks?: string;
+  /** BHEL's PO STATUS code. */
+  readonly status?: string;
   readonly items: readonly PageItem[];
 }
 
@@ -43,8 +45,26 @@ const itemRow = (item: PageItem) => {
   ]);
 };
 
-export function poPage({ number = "4500001", date, amend = 0, remarks = "Synthetic order", items }: PageSpec): string {
-  const header = tr(["PURCHASE ORDER", number, "PO DATE", date, "AMEND NO", String(amend), "REMARKS", remarks]);
+export function poPage({
+  number = "4500001",
+  date,
+  amend = 0,
+  remarks = "Synthetic order",
+  status = "0",
+  items,
+}: PageSpec): string {
+  const header = tr([
+    "PURCHASE ORDER",
+    number,
+    "PO DATE",
+    date,
+    "AMEND NO",
+    String(amend),
+    "PO STATUS",
+    status,
+    "REMARKS",
+    remarks,
+  ]);
   return `<html><body><table>${header}</table><table>${tr([...COLUMNS, ...LOT_COLUMNS])}${items
     .map(itemRow)
     .join("")}</table></body></html>`;
