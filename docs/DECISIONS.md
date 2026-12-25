@@ -296,3 +296,11 @@ Cross-cutting, process and owner items.
 - Alternatives: Take any order that names GEM as GST-inclusive (some such orders do not say it); correct stored orders in a migration (data changes are not allowed there): an order is corrected when its page is read again.
 - Why: Owner, 2026-12-25: "yes to all", to these questions from the audit.
 - Reversible: yes.
+
+### D-0675 — No pager under a table of ten rows or fewer
+
+- Date: 2026-12-25 · Spec/PR: §12.3 · Status: decided (owner)
+- Decision: The pager shows only when a table has more than ten rows, the smallest page, or is on a later page. A list keeps the empty place, since a filter can bring the pager back (C8); the table of a document's own lines ends without it.
+- Alternatives: Remove the place in lists too (the table would change height as a filter is typed).
+- Why: Owner: "we dont need to show this unless there is enough data".
+- Reversible: yes.
