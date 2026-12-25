@@ -1,7 +1,6 @@
 import { fmtCount } from "@senstosales/schemas/formatters";
 import { PAGE_SIZES } from "@senstosales/schemas/paging";
 
-import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight } from "../../lib/icons.ts";
 import { cn } from "../../lib/cn.ts";
 import { Button } from "../ui/button.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select.tsx";
@@ -17,28 +16,22 @@ export interface PaginationProps {
 
 interface NavProps {
   readonly label: string;
-  readonly icon: typeof ChevronFirst;
+  /** The word on the button; the label starts with it. */
+  readonly word: string;
   readonly disabled: boolean;
   onClick(): void;
 }
 
-function Nav({ label, icon: Icon, disabled, onClick }: Readonly<NavProps>) {
+function Nav({ label, word, disabled, onClick }: Readonly<NavProps>) {
   return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      className="size-6 text-tertiary hover:text-foreground"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      <Icon aria-hidden />
+    <Button variant="ghost" size="sm" className="h-7 px-2" aria-label={label} disabled={disabled} onClick={onClick}>
+      {word}
     </Button>
   );
 }
 
 /**
- * The legacy pager: the row range, the page-size select and first/previous/next/last around "page / pages". The
+ * The pager: the row range, the page-size select and First, Previous, Next, Last around "page / pages". The
  * range and page text sit in fixed-width `tabular-nums` slots, so no page moves a control (C8, INV-70).
  */
 export function Pagination({ page, pageSize, total, onPage, onPageSize, className }: Readonly<PaginationProps>) {
@@ -58,6 +51,9 @@ export function Pagination({ page, pageSize, total, onPage, onPageSize, classNam
         <span className="role-pagination-number">{fmtCount(total)}</span>
       </p>
       <div className="flex items-center gap-3">
+        <span className="role-pagination-text" aria-hidden>
+          Rows per page
+        </span>
         <Select value={String(pageSize)} onValueChange={(v) => onPageSize(Number(v))}>
           <SelectTrigger aria-label="Rows per page" className="h-7 w-16 rounded-lg px-2 role-body-text-sm">
             <SelectValue />
@@ -71,15 +67,15 @@ export function Pagination({ page, pageSize, total, onPage, onPageSize, classNam
           </SelectContent>
         </Select>
         <div className="flex items-center gap-1">
-          <Nav label="First page" icon={ChevronFirst} disabled={page <= 1} onClick={() => onPage(1)} />
-          <Nav label="Previous page" icon={ChevronLeft} disabled={page <= 1} onClick={() => onPage(page - 1)} />
+          <Nav label="First page" word="First" disabled={page <= 1} onClick={() => onPage(1)} />
+          <Nav label="Previous page" word="Previous" disabled={page <= 1} onClick={() => onPage(page - 1)} />
           <p className="w-20 text-center role-pagination-text tabular-nums">
             <span className="role-pagination-number">{page}</span>
             <span className="mx-1">/</span>
             <span className="role-pagination-number">{pages}</span>
           </p>
-          <Nav label="Next page" icon={ChevronRight} disabled={page >= pages} onClick={() => onPage(page + 1)} />
-          <Nav label="Last page" icon={ChevronLast} disabled={page >= pages} onClick={() => onPage(pages)} />
+          <Nav label="Next page" word="Next" disabled={page >= pages} onClick={() => onPage(page + 1)} />
+          <Nav label="Last page" word="Last" disabled={page >= pages} onClick={() => onPage(pages)} />
         </div>
       </div>
     </nav>

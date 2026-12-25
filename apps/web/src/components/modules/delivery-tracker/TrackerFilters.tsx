@@ -10,7 +10,7 @@ import type { TrackerSearch } from "./search.ts";
 export interface TrackerFiltersProps {
   readonly search: TrackerSearch;
   onChange(patch: FilterPatch): void;
-  /** Clear All Filters: every filter and the search text. */
+  /** Show all: clears every filter and the search text. */
   onClear(): void;
   readonly canClear: boolean;
 }
@@ -38,7 +38,7 @@ function Range({ label, icon: Icon, children: [from, to] }: RangeProps) {
 }
 
 /**
- * More Filters: the legacy advanced panel (due date, entry date and lot value ranges, Clear All Filters). It opens as
+ * More filters: the due date, entry date and lot value ranges, and Show all. It opens as
  * a popover over the list, so opening it moves nothing (C8), where the legacy panel pushed the table down.
  */
 export function TrackerFilters({ search, onChange, onClear, canClear }: Readonly<TrackerFiltersProps>) {
@@ -72,29 +72,28 @@ export function TrackerFilters({ search, onChange, onClear, canClear }: Readonly
           variant={open ? "default" : "outline"}
           size="sm"
           className="w-32"
-          title="Set date range, entry date, or value filters"
+          title="Choose by due date, entry date or value"
         >
           <Filter aria-hidden />
-          {open ? "Hide Filters" : "More Filters"}
+          {open ? "Hide filters" : "More filters"}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-auto px-4 py-3">
-        <p className="mb-3 role-field-label">Advanced Filters</p>
         <div className="flex flex-col gap-4">
-          <Range label="Due Date Range" icon={CalendarIcon}>
+          <Range label="Due date" icon={CalendarIcon}>
             {[date("dueFrom", "Due date from", "From"), date("dueTo", "Due date to", "To")]}
           </Range>
-          <Range label="Entry Date Range" icon={CalendarIcon}>
+          <Range label="Date entry is allowed from" icon={CalendarIcon}>
             {[date("entryFrom", "Entry date from", "From"), date("entryTo", "Entry date to", "To")]}
           </Range>
-          <Range label="Lot Value (₹)" icon={TrendingDown}>
-            {[amount("valueMin", "Lot value from", "Min"), amount("valueMax", "Lot value to", "Max")]}
+          <Range label="Value of the lot (₹)" icon={TrendingDown}>
+            {[amount("valueMin", "Lot value from", "Lowest"), amount("valueMax", "Lot value to", "Highest")]}
           </Range>
         </div>
         <div className="mt-3 flex justify-end border-t border-border/60 pt-2">
           <Button variant="outline" size="sm" onClick={onClear} disabled={!canClear}>
             <X aria-hidden />
-            Clear All Filters
+            Show all
           </Button>
         </div>
       </PopoverContent>

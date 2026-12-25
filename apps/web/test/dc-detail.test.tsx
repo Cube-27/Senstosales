@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { dcDeleteReason } from "../src/components/modules/delete-reasons.ts";
 import { fail, file, renderApp, stubApi } from "./screens.tsx";
 import { dc, DC_ID, dcDetail, FY_REF, INVOICE_ID, PO_ID, poDetail, SRV_REF } from "./doc-fixtures.ts";
 
@@ -27,44 +28,54 @@ function api(detail: () => unknown = () => dcDetail(), extra: Parameters<typeof 
   return stubApi({ [DETAIL]: detail, [`GET /api/po/${PO_ID}`]: () => poDetail(), ...extra });
 }
 
-const field = (label: string) => screen.getByText(label, { selector: "div" }).nextElementSibling?.textContent;
+const field = (label: string) => screen.getByText(label, { selector: "label" }).nextElementSibling?.textContent;
+
+/** Delete is off, with `reason` in words beside it. */
+function expectDeleteBlocked(reason: string | null) {
+  const del = screen.getByRole("button", { name: "Delete" }) as HTMLButtonElement;
+  expect(del.disabled).toBe(true);
+  expect(reason).not.toBeNull();
+  expect(document.getElementById(del.getAttribute("aria-describedby") ?? "")?.textContent).toBe(reason);
+}
 
 describe("/dc/:id (SPEC-18 PR 1)", () => {
   it("shows the header, the lines with their value, the totals and the GC line", async () => {
     api();
     renderApp(`/dc/${DC_ID}`);
-    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("17");
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Delivery challan 17");
     expect(field("Department")).toBe("21");
-    expect(field("GC Number")).toBe("17");
+    expect(field("GC No.")).toBe("17");
     expect(field("GC Date")).toBe("02/05/2025");
     expect(field("Consignee")).toBe("Example Consignee");
-    expect(field("Invoice Status")).toBe("Pending");
+    expect(field("Consignee Address")).toBe("2 Example Street");
+    expect(field("GST Invoice No.")).toBe("Not made yet");
     const line = screen.getByRole("cell", { name: "20" }).closest("tr") as HTMLElement;
     expect(
       within(line)
         .getAllByRole("cell")
         .map((td) => td.textContent),
-    ).toEqual(["20", "SYN100020Synthetic part 20", "NOS", "2", "40.00", "₹80.00"]);
+    ).toEqual(["20", "Synthetic part 20", "2", "NOS", "—", "40.00", "₹80.00"]);
     // 4 × 100 + 2 × 40; received is each line's PO item received (2 + 0, EC-38).
     expect(screen.getByText("2 items")).toBeTruthy();
-    expect(screen.getByText("Value: ₹480.00")).toBeTruthy();
-    await waitFor(() => expect(screen.getByText("Received").textContent).toBe("Received 2"));
-    expect(screen.getByText("Dispatched", { selector: "span" }).textContent).toBe("Dispatched 6");
+    expect(screen.getByText("Value ₹480.00")).toBeTruthy();
+    expect(await screen.findByText("Received 2")).toBeTruthy();
+    expect(screen.getByText("Sent 6")).toBeTruthy();
     expect(screen.getByText("Guarantee Certificate No. 17 Dt. 02/05/2025")).toBeTruthy();
-    expect(screen.getByText("Consignment Value of DC ₹480.00")).toBeTruthy();
+    expect(screen.getByText("Consignment Value of BHEL PO ₹480.00")).toBeTruthy();
     expect(screen.getByText("First note")).toBeTruthy();
     expect(screen.getByText("Second note")).toBeTruthy();
   });
 
-  it("disables Create Invoice and delete once invoiced, with the reason, and links the invoice (INV-28, INV-35)", async () => {
+  it("opens the invoice instead of making another, and disables delete with the reason (INV-28, INV-35)", async () => {
     api(() => dcDetail({ invoice: FY_REF }));
     renderApp(`/dc/${DC_ID}`);
     await screen.findByRole("heading", { level: 1 });
-    expect((screen.getByRole("button", { name: "Create Invoice" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("DC linked to invoice cannot be deleted")).toBeTruthy();
-    const del = screen.getByRole("button", { name: "DC linked to invoice cannot be deleted" });
-    expect((del as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByTitle("Invoice INV-17").getAttribute("href")).toBe(`/invoice/${INVOICE_ID}`);
+    expect(screen.queryByRole("link", { name: "Make invoice" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Open invoice INV-17" }).getAttribute("href")).toBe(
+      `/invoice/${INVOICE_ID}`,
+    );
+    expect(field("GST Invoice No.")).toMatch(/^INV-17\s+Dt\. 03\/05\/2025$/);
+    expectDeleteBlocked(dcDeleteReason({ invoice: FY_REF, srvs: [] }));
   });
 
   it("shows the linked SRVs and disables delete while one is linked (INV-35, INV-37)", async () => {
@@ -72,11 +83,16 @@ describe("/dc/:id (SPEC-18 PR 1)", () => {
     renderApp(`/dc/${DC_ID}`);
     const srv = await screen.findByRole("link", { name: "5000101" });
     expect(srv.getAttribute("href")).toBe(`/srv/${SRV_REF.id}`);
-    expect(screen.getByRole("link", { name: "Create Invoice" }).getAttribute("href")).toBe(
-      `/invoice/create?dc=${DC_ID}`,
-    );
-    const del = screen.getByRole("button", { name: "DC linked to SRV cannot be deleted" });
-    expect((del as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("link", { name: "Make invoice" }).getAttribute("href")).toBe(`/invoice/create?dc=${DC_ID}`);
+    expectDeleteBlocked(dcDeleteReason({ invoice: null, srvs: [SRV_REF] }));
+  });
+
+  it("cites the invoice the user filled in, as the printed challan does (EC-47)", async () => {
+    api(() => dcDetail({ dc: dc({ invoiceNumber: "TYPED-9" }), invoice: FY_REF }));
+    renderApp(`/dc/${DC_ID}`);
+    await screen.findByRole("heading", { level: 1 });
+    expect(field("GST Invoice No.")).toBe("TYPED-9");
+    expect(screen.getByText("GST Bill No. TYPED-9")).toBeTruthy();
   });
 
   it("downloads the DC and GC workbooks under the API's names", async () => {
@@ -86,9 +102,9 @@ describe("/dc/:id (SPEC-18 PR 1)", () => {
     });
     renderApp(`/dc/${DC_ID}`);
     await screen.findByRole("heading", { level: 1 });
-    fireEvent.click(screen.getByRole("button", { name: "DC" }));
+    fireEvent.click(screen.getByRole("button", { name: "Challan Excel" }));
     await waitFor(() => expect(saved.names).toEqual(["DC_17.xlsx"]));
-    fireEvent.click(screen.getByRole("button", { name: "GC" }));
+    fireEvent.click(screen.getByRole("button", { name: "GC Excel" }));
     await waitFor(() => expect(saved.names).toEqual(["DC_17.xlsx", "GC_17.xlsx"]));
   });
 
@@ -102,12 +118,12 @@ describe("/dc/:id (SPEC-18 PR 1)", () => {
     });
     renderApp(`/dc/${DC_ID}`);
     await screen.findByRole("heading", { level: 1 });
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit DC 17" });
+    fireEvent.click(screen.getByRole("button", { name: "Change details" }));
+    const dialog = await screen.findByRole("dialog", { name: "Change challan 17" });
     fireEvent.change(within(dialog).getByLabelText("Consignee"), { target: { value: "Example Consignee Two" } });
     fireEvent.change(within(dialog).getByLabelText("Department"), { target: { value: "" } });
     // The invoice the DC sheet cites, filled in by the user (EC-47).
-    fireEvent.change(within(dialog).getByLabelText("Invoice No"), { target: { value: " INV-17 " } });
+    fireEvent.change(within(dialog).getByLabelText("GST Invoice No."), { target: { value: " INV-17 " } });
     fireEvent.change(within(dialog).getByLabelText("Lot No."), { target: { value: "12345 - Example Agency" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -131,9 +147,9 @@ describe("/dc/:id (SPEC-18 PR 1)", () => {
     });
     renderApp(`/dc/${DC_ID}`);
     await screen.findByRole("heading", { level: 1 });
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit DC 17" });
-    fireEvent.change(within(dialog).getByLabelText("GC Number"), { target: { value: " " } });
+    fireEvent.click(screen.getByRole("button", { name: "Change details" }));
+    const dialog = await screen.findByRole("dialog", { name: "Change challan 17" });
+    fireEvent.change(within(dialog).getByLabelText("GC No."), { target: { value: " " } });
     fireEvent.change(within(dialog).getByLabelText("Consignee"), { target: { value: "" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() =>
@@ -150,8 +166,10 @@ describe("/dc/:id (SPEC-18 PR 1)", () => {
     });
     const { router } = renderApp(`/dc/${DC_ID}`);
     await screen.findByRole("heading", { level: 1 });
-    fireEvent.click(screen.getByRole("button", { name: "Delete DC 17" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete challan 17?" });
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/dc"));
     expect(calls.filter((c) => c.method === "DELETE").map((c) => c.path)).toEqual([`/api/dc/${DC_ID}`]);
   });

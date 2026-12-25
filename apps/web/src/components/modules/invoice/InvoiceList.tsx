@@ -1,46 +1,36 @@
 import type { RouteOutput } from "@senstosales/schemas";
-import { fmtCount, fmtDate, fmtMoney, fmtMoneyCompact } from "@senstosales/schemas";
+import { fmtDate, fmtMoney } from "@senstosales/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
 
-import { useListSearch } from "../../../hooks/useListSearch.ts";
+import { isFiltered, useListSearch } from "../../../hooks/useListSearch.ts";
 import { useSearchText } from "../../../hooks/useSearchText.ts";
 import { api, apiQuery } from "../../../lib/api.ts";
 import { useDownload } from "../../../lib/download.ts";
-import { Delete, FileText, IndianRupee, Invoice, Package, Receipt } from "../../../lib/icons.ts";
 import { rangeQuery } from "../../../lib/search.ts";
 import {
   Button,
   type Column,
-  ConfirmDialog,
   DataTable,
+  DATE_WIDTH,
   ListFilters,
   ListToolbar,
   PageHeader,
-  DATE_WIDTH,
   qtyColumn,
-  StatCard,
-  StatCardRow,
   tableQuery,
 } from "../../common/index.ts";
-import { ListHeaderActions, useRowDelete } from "../doc-screens.tsx";
+import { ListHeaderActions } from "../doc-screens.tsx";
 import type { InvoiceSearch } from "./search.ts";
 
 type Row = RouteOutput<"invoice.list">["items"][number];
 
-interface Actions {
-  readonly busy: string | null;
-  onDownload(row: Row): void;
-  onDelete(row: Row): void;
-}
-
-function columns({ busy, onDownload, onDelete }: Actions): Column<Row>[] {
+/** 882px of the 1080px a list has at 1366 wide, so every number and date is whole. */
+function columns(busy: string | null, onDownload: (row: Row) => void): Column<Row>[] {
   return [
     {
       key: "number",
-      header: "Invoice #",
-      width: "120px",
+      header: "Invoice no.",
+      width: "140px",
       sortable: true,
       title: (row) => `${row.number} (FY ${row.financialYear})`,
       render: (row) => (
@@ -58,22 +48,22 @@ function columns({ busy, onDownload, onDelete }: Actions): Column<Row>[] {
     },
     {
       key: "dc",
-      header: "Linked DCs",
-      width: "115px",
-      title: (row) => row.dc?.number ?? "Direct",
+      header: "Challan no.",
+      width: "120px",
+      title: (row) => row.dc?.number ?? "Made without a challan",
       render: (row) =>
         row.dc ? (
           <Link to="/dc/$id" params={{ id: row.dc.id }} className="role-reference-link">
             {row.dc.number}
           </Link>
         ) : (
-          <span className="role-helper-text">Direct</span>
+          <span className="role-helper-text">No challan</span>
         ),
     },
     {
       key: "poNumber",
-      header: "Linked POs",
-      width: "115px",
+      header: "Order no.",
+      width: "120px",
       sortable: true,
       title: (row) => row.poNumber,
       render: (row) => (
@@ -82,58 +72,37 @@ function columns({ busy, onDownload, onDelete }: Actions): Column<Row>[] {
         </Link>
       ),
     },
-    {
-      key: "itemCount",
-      header: "Items",
-      width: "64px",
-      align: "right",
-      sortable: true,
-      render: (row) => fmtCount(row.itemCount),
-    },
-    qtyColumn<Row>("qty", "Dispatched", (row) => row.qty, { sortable: true }),
+    qtyColumn<Row>("qty", "Quantity", (row) => row.qty, { sortable: true, width: "116px" }),
     {
       key: "total",
       header: "Value",
-      width: "120px",
+      width: "140px",
       align: "right",
       sortable: true,
-      render: (row) => <span className="tabular-nums">{fmtMoney(row.total, { gemc: false })}</span>,
+      render: (row) => fmtMoney(row.total, { gemc: false }),
     },
     {
       key: "actions",
-      header: "Actions",
-      width: "96px",
+      header: "Excel file",
+      width: "130px",
       align: "right",
       render: (row) => (
-        <div className="flex items-center justify-end gap-1">
-          <Button
-            variant="outline"
-            size="icon"
-            title="Download Invoice"
-            aria-label={`Download Invoice ${row.number}`}
-            loading={busy === row.id}
-            onClick={() => onDownload(row)}
-          >
-            <FileText aria-hidden />
-          </Button>
-          {/* The list row knows no SRV links; an SRV-linked invoice is refused by the API with its reason (EC-63). */}
-          <Button
-            variant="outline"
-            size="icon"
-            className="text-error"
-            title={`Delete Invoice #${row.number}`}
-            aria-label={`Delete Invoice #${row.number}`}
-            onClick={() => onDelete(row)}
-          >
-            <Delete aria-hidden />
-          </Button>
-        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-7"
+          aria-label={`Download invoice ${row.number}`}
+          disabled={busy === row.id}
+          onClick={() => onDownload(row)}
+        >
+          Download
+        </Button>
       ),
     },
   ];
 }
 
-/** `/invoice` (SPEC-18 §2): the legacy invoice list, its CSV export and each invoice's Excel. */
+/** `/invoice` (SPEC-18 §2): find an invoice and download its Excel file. */
 export function InvoiceList() {
   const list = useListSearch<InvoiceSearch>();
   const { search, setFilters } = list;
@@ -141,89 +110,49 @@ export function InvoiceList() {
   const { page, pageSize, sort, dir, ...ranges } = search;
   const filters = rangeQuery(ranges);
   const rows = useQuery(apiQuery("invoice.list", { query: { page, pageSize, sort, dir, ...filters } }));
-  const stats = useQuery(apiQuery("invoice.stats", { query: filters }));
   const searchBox = useSearchText(search.q, (q) => setFilters({ q }));
-  const rowDelete = useRowDelete<Row>({
-    noun: "Invoice",
-    remove: (row) => api.request("invoice.delete", { params: { id: row.id } }),
-    deleted: (row) => `Invoice ${row.number} has been deleted successfully.`,
-    resources: ["invoice", "dc", "po"],
-  });
-
-  // The legacy row checkboxes: their selection drives no action (EC-64), but they are on the frozen screen (C7).
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const cols = columns({
-    busy: download.busy,
-    onDownload: (row) =>
+  const cols = columns(
+    download.busy,
+    (row) =>
       void download.run(row.id, `Invoice ${row.number}`, () =>
         api.request("invoice.excel", { params: { id: row.id } }),
       ),
-    onDelete: rowDelete.ask,
-  });
+  );
 
-  const s = stats.data;
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Invoices"
-        subtitle="Manage billing and payment tracking"
         action={
           <ListHeaderActions
             downloading={download.busy === "export"}
             onDownload={() =>
-              void download.run("export", "Invoice register", () =>
+              void download.run("export", "Invoice list", () =>
                 api.request("invoice.export", { query: { sort, dir, ...filters } }),
               )
             }
             createTo="/invoice/create"
+            createLabel="New invoice"
           />
         }
       />
-      <StatCardRow>
-        <StatCard title="Total Invoices" value={s ? fmtCount(s.count) : "—"} icon={<Invoice className="size-4" />} />
-        <StatCard
-          title="Total Value"
-          value={s ? fmtMoneyCompact(s.total) : "—"}
-          icon={<IndianRupee className="size-4" />}
-          color="success"
-        />
-        <StatCard
-          title="Taxable Value"
-          value={s ? fmtMoneyCompact(s.taxable) : "—"}
-          icon={<Package className="size-4" />}
-          color="warning"
-        />
-        <StatCard
-          title="Total Tax"
-          value={s ? fmtMoneyCompact(s.tax) : "—"}
-          icon={<Receipt className="size-4" />}
-          color="success"
-        />
-      </StatCardRow>
       <div className="overflow-hidden rounded-md border border-border bg-surface">
-        <ListToolbar search={{ ...searchBox, placeholder: "Search invoices, DC refs..." }}>
-          <ListFilters dateLabel="Invoice Date" value={search} onChange={setFilters} />
+        <ListToolbar search={{ ...searchBox, placeholder: "Search by invoice or challan" }}>
+          <ListFilters dateLabel="Invoice date" value={search} onChange={setFilters} />
         </ListToolbar>
         <DataTable
+          embedded
           columns={cols}
           rows={rows.data?.items}
           {...tableQuery(rows)}
-          selection={{ rowKey: (row) => row.id, selected, onChange: setSelected }}
-          emptyText="No invoices found."
+          emptyText={
+            isFiltered(filters)
+              ? "No invoice matches. Clear the search or the filters."
+              : "No invoices yet. Press New invoice above to make one."
+          }
           {...list.table}
         />
       </div>
-      <ConfirmDialog
-        {...rowDelete.dialog}
-        title="Delete Invoice?"
-        warningText={
-          rowDelete.deleting
-            ? `Are you sure you want to delete Invoice #${rowDelete.deleting.number}? This action cannot be undone.`
-            : ""
-        }
-        confirmLabel="Delete Invoice"
-        variant="danger"
-      />
     </div>
   );
 }

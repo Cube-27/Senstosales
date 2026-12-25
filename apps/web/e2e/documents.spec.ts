@@ -39,13 +39,12 @@ async function openPo(page: Page): Promise<string> {
 /** Fills and saves a DC on the PO; returns on its page. */
 async function createDc(page: Page, poId: string, number: string, date: string, qty: string): Promise<void> {
   await page.goto(`/dc/create?po=${poId}`);
-  await page.getByLabel("DC Number").fill(number);
-  await typeDate(page, "DC Date*", date);
-  await page.getByLabel("Consignee").fill("Example Consignee Unit");
-  await page.getByLabel("Dispatch qty of item 10").fill(qty);
-  await expect(page.getByRole("button", { name: "Save DC" })).toBeEnabled();
-  await page.getByRole("button", { name: "Save DC" }).click();
-  await page.getByRole("button", { name: "Generate DC" }).click();
+  await page.getByLabel("Challan No.", { exact: true }).fill(number);
+  await typeDate(page, "Date", date);
+  await page.getByLabel("Consignee", { exact: true }).fill("Example Consignee Unit");
+  await page.getByLabel("Quantity of item 10").fill(qty);
+  await expect(page.getByRole("button", { name: "Save challan" })).toBeEnabled();
+  await page.getByRole("button", { name: "Save challan" }).click();
   await expect(page).toHaveURL(new RegExp(`/dc/${ULID}$`));
 }
 
@@ -70,43 +69,40 @@ test("uploads the PO and saves a DC over its pending quantity; the PO shows the 
   await createDc(page, poId, "17", "01/07/2023", "12");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/17/);
   await openPo(page);
-  await expect(page.getByText("OVER DISPATCH", { exact: true })).toBeVisible();
+  await expect(page.getByText("Item 10: Sent more than ordered")).toBeVisible();
 });
 
 test("downloads the DC and GC, then invoices the DC with its lines locked (INV-29, INV-41)", async ({ page }) => {
   await page.goto("/dc");
   await link17(page, "dc").click();
-  expect(await downloads(page, "DC")).toMatch(/\.xlsx$/);
-  expect(await downloads(page, "GC")).toMatch(/\.xlsx$/);
-  await page.getByRole("link", { name: "Create Invoice" }).click();
+  expect(await downloads(page, "Challan Excel")).toMatch(/\.xlsx$/);
+  expect(await downloads(page, "GC Excel")).toMatch(/\.xlsx$/);
+  await page.getByRole("link", { name: "Make invoice" }).click();
   await expect(page).toHaveURL(/\/invoice\/create\?dc=/);
   await expect(page.getByLabel("Buyer Address")).toBeVisible();
   // DC-sourced: the DC's qty and the PO rate, with no field to change them.
-  await expect(page.getByLabel("Invoice qty of item 10")).toHaveCount(0);
-  await page.getByLabel("Invoice No.").fill("17");
-  await typeDate(page, "Dated*", "01/07/2023");
-  const totals = page.getByRole("region", { name: "Totals" });
-  await expect(totals).toContainText("₹17,700.00");
-  await page.getByRole("button", { name: "Save Invoice" }).click();
-  await page.getByRole("button", { name: "Generate", exact: true }).click();
+  await expect(page.getByLabel("Quantity of item 10")).toHaveCount(0);
+  await page.getByLabel("Invoice No.", { exact: true }).fill("17");
+  await typeDate(page, "Dated", "01/07/2023");
+  await expect(page.getByText("Invoice for 1 item. Total ₹17,700.00")).toBeVisible();
+  await page.getByRole("button", { name: "Save invoice" }).click();
   await expect(page).toHaveURL(new RegExp(`/invoice/${ULID}$`));
   // The stored totals are the ones the form showed.
-  await expect(page.getByRole("cell", { name: "₹17,700.00" })).toBeVisible();
-  expect(await downloads(page, "Download")).toMatch(/\.xlsx$/);
+  await expect(page.getByText("Total ₹17,700.00", { exact: true })).toBeVisible();
+  expect(await downloads(page, "Invoice Excel")).toMatch(/\.xlsx$/);
 });
 
 test("a taken invoice number in the same FY is refused in place (INV-22)", async ({ page }) => {
   const poId = await openPo(page);
   await createDc(page, poId, "18", "02/07/2023", "1");
-  await page.getByRole("link", { name: "Create Invoice" }).click();
-  await page.getByLabel("Invoice No.").fill("17");
-  await typeDate(page, "Dated*", "02/07/2023");
-  await page.getByRole("button", { name: "Save Invoice" }).click();
-  await page.getByRole("button", { name: "Generate", exact: true }).click();
+  await page.getByRole("link", { name: "Make invoice" }).click();
+  await page.getByLabel("Invoice No.", { exact: true }).fill("17");
+  await typeDate(page, "Dated", "02/07/2023");
+  await page.getByRole("button", { name: "Save invoice" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "already exists" })).toHaveText(
     "Invoice 17 already exists in FY 2023-24.",
   );
-  await expect(page.getByText("Duplicate number")).toBeVisible();
+  await expect(page.getByText("Already used", { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/invoice\/create\?dc=/);
 });
 
@@ -117,16 +113,18 @@ test("the SRV upload links the DC and the invoice, whose delete is then disabled
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Upload", exact: true }).click();
   await (await chooser).setFiles(SRV_PAGE);
-  await expect(page.getByText("Upload Complete")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("1 file added")).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Done" }).click();
   await page.goto("/dc");
   await link17(page, "dc").click();
   await expect(page.getByRole("link", { name: "5000101", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "DC linked to invoice cannot be deleted" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Delete", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Delete", exact: true })).toHaveAccessibleDescription(/invoice/i);
   await page.goto("/invoice");
   await link17(page, "invoice").click();
   await expect(page.getByRole("link", { name: "5000101", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Invoice linked to SRV cannot be deleted" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Delete", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Delete", exact: true })).toHaveAccessibleDescription(/SRV/);
 });
 
 test("adding a note or a quantity grows only its own section (C8)", async ({ page }) => {
@@ -134,15 +132,12 @@ test("adding a note or a quantity grows only its own section (C8)", async ({ pag
   await page.setViewportSize({ width: 1280, height: 1600 });
   const poId = await openPo(page);
   await page.goto(`/dc/create?po=${poId}`);
-  const header = page.getByRole("region", { name: "Challan Details" });
-  const items = page.getByRole("region", { name: "Items to Dispatch" });
-  await expectNoLayoutShift(page, { header, items }, () => page.getByRole("button", { name: "Add Note" }).click());
+  const items = page.getByRole("region", { name: "DELIVERY CHALLAN" }).getByRole("table");
+  await expectNoLayoutShift(page, { items }, () => page.getByRole("button", { name: "Add another note" }).click());
   await page.goto(`/invoice/create?po=${poId}`);
-  const details = page.getByRole("region", { name: "Invoice Details" });
-  const lines = page.getByRole("region", { name: "Line Items" });
-  const totals = page.getByRole("region", { name: "Totals" });
-  await expectNoLayoutShift(page, { details, lines, totals }, () =>
-    page.getByLabel("Invoice qty of item 10").fill("3"),
-  );
-  await expect(totals).toContainText("₹4,425.00");
+  const sheet = page.getByRole("region", { name: "TAX INVOICE" });
+  const lines = sheet.getByRole("table");
+  const save = page.getByRole("button", { name: "Save invoice" });
+  await expectNoLayoutShift(page, { sheet, lines, save }, () => page.getByLabel("Quantity of item 10").fill("3"));
+  await expect(page.getByText("Invoice for 1 of 1 item. Total ₹4,425.00")).toBeVisible();
 });

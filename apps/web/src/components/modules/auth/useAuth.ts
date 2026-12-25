@@ -8,9 +8,9 @@ import { sessionQuery } from "../../../lib/session.ts";
 
 /** The legacy confirmation phrase for reset-to-defaults (A-17). */
 export const RESET_PHRASE = "RESET TO DEFAULTS";
-/** The fixed user and the default password a reset restores (INV-80). */
+/** The fixed user, and the default password a new install has and a reset restores (INV-80). */
 export const USERNAME = "admin";
-export const DEFAULT_CREDENTIALS = "admin/admin";
+export const FIRST_PASSWORD = "admin";
 
 export function useLogin() {
   const queryClient = useQueryClient();

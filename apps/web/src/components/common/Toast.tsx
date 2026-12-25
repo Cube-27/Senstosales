@@ -84,14 +84,14 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
               )}
             >
               <ToastIcon className={cn("mt-0.5 size-5 shrink-0", iconClass)} />
-              <div className="flex-1">
+              <div className="min-w-0 flex-1 break-words">
                 <span className="role-heading-sm">{t.title}</span>
-                {t.message && <span className="mt-1 block role-metadata">{t.message}</span>}
+                {t.message && <span className="mt-1 block role-body-text-sm">{t.message}</span>}
               </div>
               <button
                 type="button"
                 onClick={() => remove(t.id)}
-                aria-label="Close notification"
+                aria-label="Close message"
                 className="shrink-0 self-start text-muted transition-colors hover:text-foreground"
               >
                 <X className="size-4" />

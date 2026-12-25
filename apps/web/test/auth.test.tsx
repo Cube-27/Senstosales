@@ -64,17 +64,23 @@ describe("session gate (SPEC-15 PR 1, INV-78)", () => {
 });
 
 describe("login (SPEC-15 PR 1)", () => {
-  it("shows the legacy card: fixed username, password, remember me on, Sign In", async () => {
+  it("shows the fixed username, the password, keep me logged in on, and Log in", async () => {
     stubApi(signedIn(false));
     renderApp("/auth/login");
-    expect(await screen.findByRole("heading", { name: "Local Access" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Log in to SenstoSales" })).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>("Username").value).toBe("admin");
     expect(screen.getByLabelText<HTMLInputElement>("Username").readOnly).toBe(true);
     expect(
-      screen.getByRole("checkbox", { name: "Keep me signed in on this device" }).getAttribute("aria-checked"),
+      screen.getByRole("checkbox", { name: "Keep me logged in on this computer" }).getAttribute("aria-checked"),
     ).toBe("true");
-    expect(screen.getByRole("button", { name: "Sign In" })).toBeTruthy();
-    expect(screen.getByText("Local sessions stay signed in until logout, password change, or reset.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Log in" })).toBeTruthy();
+    expect(screen.queryByText("The first password is admin.")).toBeNull();
+  });
+
+  it("tells the first password only while it is still in use", async () => {
+    stubApi(signedIn(false, true));
+    renderApp("/auth/login");
+    expect(await screen.findByText("The first password is admin.")).toBeTruthy();
   });
 
   it("signs in and returns to the page asked for", async () => {
@@ -86,7 +92,7 @@ describe("login (SPEC-15 PR 1)", () => {
     });
     const { router } = renderApp("/po?page=2");
     await userEvent.type(await screen.findByLabelText("Password"), "secret");
-    await userEvent.click(screen.getByRole("button", { name: "Sign In" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log in" }));
     await settlesAt(router, "/po?page=2");
     expect(calls.filter((c) => c.route === "POST /api/auth/login").map((c) => c.body)).toEqual([
       { password: "secret", rememberMe: true },
@@ -96,9 +102,9 @@ describe("login (SPEC-15 PR 1)", () => {
   it("sends remember me off when unticked", async () => {
     const calls = stubApi({ ...signedIn(false), "POST /api/auth/login": SESSION });
     renderApp("/auth/login");
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Keep me signed in on this device" }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Keep me logged in on this computer" }));
     await userEvent.type(screen.getByLabelText("Password"), "pw");
-    await userEvent.click(screen.getByRole("button", { name: "Sign In" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log in" }));
     await waitFor(() =>
       expect(calls.filter((c) => c.route === "POST /api/auth/login").map((c) => c.body)).toEqual([
         { password: "pw", rememberMe: false },
@@ -113,20 +119,20 @@ describe("login (SPEC-15 PR 1)", () => {
     });
     const { router } = renderApp("/auth/login?redirect=%2Fdc");
     await userEvent.type(await screen.findByLabelText("Password"), "nope");
-    await userEvent.click(screen.getByRole("button", { name: "Sign In" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log in" }));
     expect(await screen.findByText("The password is not correct.")).toBeTruthy();
     expect(screen.getByLabelText("Password").getAttribute("aria-invalid")).toBe("true");
     expect(router.state.location.href).toBe("/auth/login?redirect=%2Fdc");
   });
 
-  it("reset to defaults sends the phrase alone and says the defaults are back", async () => {
+  it("a forgotten password: sends the phrase alone and says what the password is now", async () => {
     const calls = stubApi({ ...signedIn(false), "POST /api/auth/reset-defaults": { ok: true } });
     renderApp("/auth/login");
-    await userEvent.click(await screen.findByRole("button", { name: "Forgot the password? Reset local credentials" }));
-    await userEvent.type(screen.getByLabelText("Confirmation Phrase"), "RESET TO DEFAULTS");
-    await userEvent.click(screen.getByRole("button", { name: "Reset to Defaults" }));
-    expect((await screen.findByText(/^Credentials restored to/)).textContent).toBe(
-      "Credentials restored to admin/admin.",
+    await userEvent.click(await screen.findByRole("button", { name: "Forgot your password?" }));
+    await userEvent.type(screen.getByLabelText("Type RESET TO DEFAULTS"), "RESET TO DEFAULTS");
+    await userEvent.click(screen.getByRole("button", { name: "Use the first password" }));
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Your password is now admin. Type it below to log in.",
     );
     expect(calls.filter((c) => c.route === "POST /api/auth/reset-defaults").map((c) => c.body)).toEqual([
       { confirmation: "RESET TO DEFAULTS" },
@@ -143,9 +149,9 @@ describe("login (SPEC-15 PR 1)", () => {
       }),
     });
     renderApp("/auth/login");
-    await userEvent.click(await screen.findByRole("button", { name: "Forgot the password? Reset local credentials" }));
-    await userEvent.type(screen.getByLabelText("Confirmation Phrase"), "reset");
-    await userEvent.click(screen.getByRole("button", { name: "Reset to Defaults" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Forgot your password?" }));
+    await userEvent.type(screen.getByLabelText("Type RESET TO DEFAULTS"), "reset");
+    await userEvent.click(screen.getByRole("button", { name: "Use the first password" }));
     expect(await screen.findByText('Type "RESET TO DEFAULTS" to continue.')).toBeTruthy();
   });
 });

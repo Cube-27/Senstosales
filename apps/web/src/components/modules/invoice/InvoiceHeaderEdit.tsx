@@ -9,13 +9,13 @@ import { DatePicker, FormDialog, FormField, Input, Textarea, useToast } from "..
 
 type Invoice = RouteOutput<"invoice.detail">["invoice"];
 
-/** The text fields the legacy page edited, by label, in its order. */
+/** The text fields the legacy page edited, in its order, labelled as on the sheet. */
 const TEXT = [
   ["gemcNumber", "GEMC No"],
   ["srvNo", "SRV No"],
-  ["paymentTerms", "Payment Terms"],
-  ["despatchDocNo", "Despatch Doc No."],
-  ["transporter", "Despatched Through"],
+  ["paymentTerms", "Terms of Payment"],
+  ["despatchDocNo", "Despatch Document No."],
+  ["transporter", "Despatched through"],
   ["destination", "Destination"],
   ["vehicleNo", "Vehicle No"],
   ["lrNo", "LR No"],
@@ -49,10 +49,10 @@ function valuesOf(i: Invoice): InvoiceEditValues {
   };
 }
 
-/** The legacy edit checks, in its order and words. */
+/** The legacy edit checks, in its order. */
 function invoiceEditError(v: InvoiceEditValues): string | null {
-  if (v.invoiceDate === "") return "Invoice date is required.";
-  if (v.buyerName.trim() === "") return "Buyer name is required.";
+  if (v.invoiceDate === "") return "Type the invoice date.";
+  if (v.buyerName.trim() === "") return "Type the buyer's name.";
   return null;
 }
 
@@ -138,11 +138,11 @@ export function InvoiceHeaderEdit({ invoice, open, onClose }: Readonly<InvoiceHe
     try {
       const body = invoiceUpdateBody(invoice, values, values.invoiceDate);
       await api.request("invoice.update", { params: { id: invoice.id }, body });
-      toast("Updated", `Invoice ${invoice.number} updated`, "success");
+      toast("Saved", `Changed invoice ${invoice.number}`, "success");
       await invalidate("invoice");
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : "The changes could not be saved. Try again.");
     } finally {
       setSaving(false);
     }
@@ -152,23 +152,23 @@ export function InvoiceHeaderEdit({ invoice, open, onClose }: Readonly<InvoiceHe
     <FormDialog
       open={open}
       onClose={close}
-      title={`Edit Invoice ${invoice.number}`}
+      title={`Change invoice ${invoice.number}`}
       error={error}
       saving={saving}
       onSave={() => void save()}
     >
       <div className="grid grid-cols-2 gap-x-4">
         <DateField name="invoiceDate" label="Dated" control={control} required />
-        <FormField label="Buyer Name" required>
+        <FormField label="Buyer" required>
           <Input {...register("buyerName")} />
         </FormField>
         <FormField label="Buyer Address" className="col-span-2">
           <Textarea {...register("buyerAddress")} className="min-h-12" />
         </FormField>
-        <FormField label="GSTIN">
+        <FormField label="GSTIN/UIN">
           <Input {...register("buyerGstin")} />
         </FormField>
-        <FormField label="State">
+        <FormField label="State Name">
           <Input {...register("buyerState")} />
         </FormField>
         {TEXT.map(([key, label]) => (
@@ -177,7 +177,7 @@ export function InvoiceHeaderEdit({ invoice, open, onClose }: Readonly<InvoiceHe
           </FormField>
         ))}
         <DateField name="gemcDate" label="GEMC Date" control={control} />
-        <DateField name="srvDate" label="SRV Date" control={control} />
+        <DateField name="srvDate" label="SRV Dt." control={control} />
       </div>
     </FormDialog>
   );

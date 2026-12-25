@@ -1,5 +1,5 @@
-// The legacy Pipeline Configuration as a scrape job request (SPEC-19 §2): specific PO ids when the filter names any,
-// else the first `limit` the portal lists. PO ids are checked as the API checks them (INV-97).
+// What the user chose to get from BHEL as a scrape job request (SPEC-19 §2): specific PO ids when any are typed, else
+// the first `limit` the portal lists. PO ids are checked as the API checks them (INV-97).
 import { type RouteInput, zPoId } from "@senstosales/schemas";
 
 export type Kind = "PO" | "SRV";
@@ -30,11 +30,11 @@ export function scrapeBody(
   const type = kind === "PO" ? "po.scrape" : "srv.scrape";
   const ids = filterIds(config.poNumbers);
   const bad = ids.find((id) => !zPoId.safeParse(id).success);
-  if (bad !== undefined) return { error: `Not a PO number: ${bad}` };
+  if (bad !== undefined) return { error: `Check this order number: ${bad}. It has only digits, up to 10.` };
   if (ids.length > 0) return { body: { type, sessionId, poIds: ids } };
   const limit = Number(config.limit.trim());
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_BATCH) {
-    return { error: `Batch Limit is a whole number from 1 to ${MAX_BATCH.toLocaleString("en-IN")}` };
+    return { error: `Type how many: a whole number from 1 to ${MAX_BATCH.toLocaleString("en-IN")}.` };
   }
   return { body: { type, sessionId, limit } };
 }

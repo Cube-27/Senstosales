@@ -16,18 +16,18 @@ const APP = "SenstoSales";
 const IDLE_POLL_MS = 10_000;
 
 const JOB_LABEL: Record<HealthJob["type"], string> = {
-  "po.scrape": "BHEL PO sync",
-  "srv.scrape": "BHEL SRV sync",
-  "po.import-folder": "PO folder import",
-  "srv.import-folder": "SRV folder import",
-  "recompute-all": "Recalculation",
-  backup: "Backup",
+  "po.scrape": "getting orders from BHEL",
+  "srv.scrape": "getting store receipts from BHEL",
+  "po.import-folder": "adding orders from a folder",
+  "srv.import-folder": "adding store receipts from a folder",
+  "recompute-all": "working out all quantities again",
+  backup: "making a backup",
 };
 
 /** The tooltip: the app's name, and the job while one is queued or running. */
 function trayText(job: HealthJob | null): string {
   if (job === null || !isActive(job)) return APP;
-  return `${APP}: ${JOB_LABEL[job.type]} ${job.status === "queued" ? "waiting" : "running"}`;
+  return `${APP}: ${JOB_LABEL[job.type]}${job.status === "queued" ? " (waiting)" : ""}`;
 }
 
 /** Keeps the tray tooltip on the current job until the returned function stops it; each text is set once. */

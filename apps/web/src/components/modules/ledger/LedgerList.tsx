@@ -6,10 +6,7 @@ import { useListSearch } from "../../../hooks/useListSearch.ts";
 import { useSearchText } from "../../../hooks/useSearchText.ts";
 import { apiQuery } from "../../../lib/api.ts";
 import { searchText } from "../../../lib/search.ts";
-import { Eye } from "../../../lib/icons.ts";
-import { titleCase } from "../../../lib/text.ts";
 import {
-  Badge,
   Button,
   type Column,
   DataTable,
@@ -22,61 +19,43 @@ import {
   SelectValue,
   tableQuery,
 } from "../../common/index.ts";
-import { type AuditRow, LogDetailDialog } from "./LogDetailDialog.tsx";
+import { type AuditRow, sentenceOf } from "./describe.ts";
+import { LogDetailDialog } from "./LogDetailDialog.tsx";
 import { MODULES, moduleOf } from "./modules.ts";
 import type { LedgerSearch } from "./search.ts";
 
-/** The Module select's value for no filter (Radix Select takes no empty value). */
+/** The About select's value for no filter (Radix Select takes no empty value). */
 const ALL = "ALL";
 
 const COLUMNS: Column<AuditRow>[] = [
-  {
-    key: "at",
-    header: "Timestamp",
-    width: "210px",
-    sortable: true,
-    render: (r) => <span className="tabular-nums">{fmtInstantDateTime(r.at)}</span>,
-  },
-  {
-    key: "entityType",
-    header: "Module",
-    width: "160px",
-    render: (r) => {
-      const module = moduleOf(r.entityType);
-      return <Badge color={module.color}>{module.label}</Badge>;
-    },
-  },
+  { key: "at", header: "When", width: "210px", sortable: true, render: (r) => fmtInstantDateTime(r.at) },
   {
     key: "action",
-    header: "Event / Summary",
-    width: "40%",
+    header: "What happened",
+    width: "auto",
+    minWidth: 320,
     sortable: true,
-    title: (r) => titleCase(r.action),
-    render: (r) => titleCase(r.action),
+    title: sentenceOf,
+    render: sentenceOf,
   },
-  {
-    key: "entityId",
-    header: "Entity",
-    width: "260px",
-    title: (r) => r.entityId,
-    render: (r) => <span className="role-reference-number">{r.entityId}</span>,
-  },
+  { key: "entityType", header: "About", width: "160px", render: (r) => moduleOf(r.entityType) },
   {
     key: "view",
     header: "",
-    width: "60px",
+    width: "120px",
     align: "right",
+    // The row's own click opens the details.
     render: () => (
-      <Button variant="ghost" size="icon" aria-label="View log details">
-        <Eye className="text-tertiary" aria-hidden />
+      <Button variant="outline" size="sm">
+        Details
       </Button>
     ),
   },
 ];
 
 /**
- * `/system/ledger` (SPEC-17 §2): the audit log, newest first, filtered by module and search text, each row opening
- * its details. Read-only: no reset, delete or prune control (INV-83).
+ * `/system/ledger` (SPEC-17 §2): the audit log, newest first, each row a sentence of what was done, filtered by what it
+ * is about and search text, with its details on demand. Read-only: no reset, delete or prune control (INV-83).
  */
 export function LedgerList() {
   const list = useListSearch<LedgerSearch>();
@@ -95,19 +74,22 @@ export function LedgerList() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="System Audit Ledger" subtitle="Unified diagnostic trail for system events" />
+      <PageHeader title="History" subtitle="What was done, and when? The newest is on top." />
       <div className="overflow-hidden rounded-md border border-border bg-surface">
-        <ListToolbar search={{ ...searchBox, placeholder: "Search audit trail..." }}>
+        <ListToolbar search={{ ...searchBox, placeholder: "Search history" }}>
+          <span id="about" className="role-field-label">
+            About
+          </span>
           <Select
             value={search.entityType ?? ALL}
             onValueChange={(v) => setFilters({ entityType: v === ALL ? undefined : v })}
           >
-            <SelectTrigger aria-label="Module" className="h-8 w-48">
+            <SelectTrigger aria-labelledby="about" className="w-48">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>All Categories</SelectItem>
-              {Object.entries(MODULES).map(([type, { label }]) => (
+              <SelectItem value={ALL}>Everything</SelectItem>
+              {Object.entries(MODULES).map(([type, label]) => (
                 <SelectItem key={type} value={type}>
                   {label}
                 </SelectItem>
@@ -120,7 +102,8 @@ export function LedgerList() {
           rows={entries.data?.items}
           {...tableQuery(entries)}
           {...list.table}
-          emptyText="No audit entries found"
+          // The API searches the stored codes, not the numbers or words on screen.
+          emptyText={query.q ? "Nothing found. Empty the search box and choose from About." : "Nothing here yet."}
           onRowClick={setViewing}
         />
       </div>

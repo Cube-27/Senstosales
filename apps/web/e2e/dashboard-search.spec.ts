@@ -1,39 +1,39 @@
-// SPEC-15 PR 4 and 5: the dashboard's legacy cards and period switch, and the search dialog keeping its size while
+// SPEC-15 PR 4 and 5: Home's waiting work, figures and period switch, and the search dialog keeping its size while
 // results load and its panels open (C8).
 import { expect, test } from "./fixtures.ts";
 import { expectNoLayoutShift } from "./layout.ts";
 import { signIn } from "./session.ts";
 
-test("the dashboard shows the legacy cards and switching the period moves nothing", async ({ page }) => {
+test("Home shows the figures and switching the period moves nothing", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
   const summary = page.getByRole("region", { name: "Page summary" });
-  for (const label of ["PO Value", "Invoiced", "Lead Time", "Overdue"]) {
+  for (const label of ["Value of orders", "Invoiced", "Left to send", "Average time, order to receipt"]) {
     await expect(summary.getByText(label, { exact: true })).toBeVisible();
   }
-  await expect(page.getByText("SRVs with deviations detected")).toBeVisible();
   const around = {
     summary,
-    activity: page.getByRole("region", { name: "Recent Activity" }),
-    funnel: page.getByRole("region", { name: "Supply Chain Funnel" }),
+    work: page.getByRole("region", { name: "Work waiting for you" }),
+    recent: page.getByRole("region", { name: "Recent documents" }),
+    progress: page.getByRole("region", { name: "From order to invoice" }),
   };
   await expectNoLayoutShift(page, around, async () => {
-    await page.getByRole("button", { name: "All", exact: true }).click();
-    await expect(page.getByText("Supply chain overview - All")).toBeVisible();
+    await page.getByRole("button", { name: "All time", exact: true }).click();
+    await expect(page.getByRole("button", { name: "All time" })).toHaveAttribute("aria-pressed", "true");
   });
 });
 
 test("the search dialog keeps its size while searching and when its panels open", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
-  await page.getByRole("button", { name: /Search\.\.\./ }).click();
-  const dialog = page.getByRole("dialog", { name: "Quick Search" });
-  await expect(dialog.getByText("Type to search")).toBeVisible();
-  const frame = { dialog, box: dialog.getByRole("textbox", { name: /Search POs/ }) };
+  await page.getByRole("button", { name: /Search any number or name/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Search" });
+  await expect(dialog.getByText("Type a number, a material code or a name.")).toBeVisible();
+  const frame = { dialog, box: dialog.getByRole("textbox", { name: "What to find" }) };
   await expectNoLayoutShift(page, frame, async () => {
     await frame.box.fill("4500");
-    await expect(dialog.getByText("No results found")).toBeVisible();
+    await expect(dialog.getByText(/^Nothing found/)).toBeVisible();
   });
-  await expectNoLayoutShift(page, frame, () => dialog.getByRole("button", { name: "Toggle filters" }).click());
-  await expectNoLayoutShift(page, frame, () => dialog.getByRole("button", { name: "Saved searches" }).click());
+  await expectNoLayoutShift(page, frame, () => dialog.getByRole("button", { name: "Filters", exact: true }).click());
+  await expectNoLayoutShift(page, frame, () => dialog.getByRole("button", { name: "Saved filters" }).click());
 });

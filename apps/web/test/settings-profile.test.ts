@@ -71,7 +71,7 @@ describe("settings form model (SPEC-15 PR 3)", () => {
   });
 
   it("offers only the April-March financial year, as BHEL uses (owner answer 18)", () => {
-    expect(FY_CYCLE_LABELS).toEqual({ APR_MAR: "April - March (India)" });
+    expect(FY_CYCLE_LABELS).toEqual({ APR_MAR: "April to March" });
     const settings = { ...SETTINGS, preferences: { fiscal_year_cycle: "JAN_DEC" } };
     expect(toForm(SUPPLIER, settings).defaults.fyCycle).toBe("APR_MAR");
   });

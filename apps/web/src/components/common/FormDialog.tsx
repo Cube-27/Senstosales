@@ -15,6 +15,8 @@ export interface FormDialogProps {
   /** While saving: both buttons disabled and the dialog cannot be closed. */
   readonly saving: boolean;
   onSave(): void;
+  /** The main button's words, named for what it saves. */
+  readonly saveLabel?: string;
   readonly children: ReactNode;
 }
 
@@ -27,6 +29,7 @@ export function FormDialog({
   error,
   saving,
   onSave,
+  saveLabel = "Save",
   children,
 }: Readonly<FormDialogProps>) {
   const submit = (e: FormEvent) => {
@@ -36,7 +39,7 @@ export function FormDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => !next && !saving && onClose()}>
       {/* No taller than the window: the fields scroll between the title and the buttons, never cut off (UI-MISC). */}
-      <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-[var(--modal-width-xl)] grid-rows-[auto_minmax(0,1fr)]">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-[var(--modal-width-xl)]">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription className={description ? undefined : "sr-only"}>{description ?? title}</DialogDescription>
@@ -50,7 +53,7 @@ export function FormDialog({
             </Button>
             <Button type="submit" size="sm" loading={saving}>
               <Save aria-hidden />
-              Save
+              {saveLabel}
             </Button>
           </DialogFooter>
         </form>

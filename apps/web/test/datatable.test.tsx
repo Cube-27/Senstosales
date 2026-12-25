@@ -174,6 +174,17 @@ describe("Pagination", () => {
     expect(body.style.height).toBe("436px");
   });
 
+  it.each([
+    [3, 10, 3, "156px"],
+    [0, 10, 0, "76px"],
+    [23, 10, 10, "436px"],
+  ])("fits %i known rows (page of %i), the same height on every page", (total, pageSize, visible, height) => {
+    const rows = [po(1), po(2), po(3)].slice(0, total);
+    const { container } = table({ fitRows: true, rows, total, pageSize, page: 1 });
+    expect(screen.getByRole("region", { name: "Table rows" }).style.height).toBe(height);
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(Math.max(1, visible));
+  });
+
   it("changes the page size from the legacy sizes", () => {
     const { nav, onPageSize } = pager(1, 25);
     fireEvent.keyDown(within(nav).getByRole("combobox", { name: "Rows per page" }), { key: "Enter" });

@@ -206,19 +206,19 @@ function Dated({ initial, onValue }: { initial: string; onValue(v: string): void
 }
 
 describe("DatePicker", () => {
-  it("shows the value as Mon DD, YYYY and commits a typed date on Enter", () => {
+  it("shows the value as DD/MM/YYYY and commits a typed date on Enter", () => {
     const onValue = vi.fn();
     render(<Dated initial="2019-12-22" onValue={onValue} />);
     const input = screen.getByRole("textbox", { name: "PO date" }) as HTMLInputElement;
-    expect(input.value).toBe("Dec 22, 2019");
+    expect(input.value).toBe("22/12/2019");
     fireEvent.change(input, { target: { value: "05/01/2025" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    expect([onValue.mock.calls, input.value]).toEqual([[["2025-01-05"]], "Jan 05, 2025"]);
+    expect([onValue.mock.calls, input.value]).toEqual([[["2025-01-05"]], "05/01/2025"]);
   });
 
   it("hints the format, not a real-looking date, while empty (UI-MISC)", () => {
     render(<Dated initial="" onValue={() => {}} />);
-    expect(screen.getByRole("textbox", { name: "PO date" })).toHaveProperty("placeholder", "Mon DD, YYYY");
+    expect(screen.getByRole("textbox", { name: "PO date" })).toHaveProperty("placeholder", "DD/MM/YYYY");
   });
 
   it("puts text that is no date back to the current value on blur, and clears on empty", () => {
@@ -227,7 +227,7 @@ describe("DatePicker", () => {
     const input = screen.getByRole("textbox", { name: "PO date" }) as HTMLInputElement;
     fireEvent.change(input, { target: { value: "31/02/2024" } });
     fireEvent.blur(input);
-    expect([onValue.mock.calls.length, input.value]).toEqual([0, "Mar 01, 2024"]);
+    expect([onValue.mock.calls.length, input.value]).toEqual([0, "01/03/2024"]);
     fireEvent.change(input, { target: { value: " " } });
     fireEvent.blur(input);
     expect([onValue.mock.calls, input.value]).toEqual([[[""]], ""]);
@@ -238,7 +238,7 @@ describe("DatePicker", () => {
     const input = screen.getByRole("textbox", { name: "PO date" }) as HTMLInputElement;
     fireEvent.change(input, { target: { value: "garbage" } });
     fireEvent.keyDown(input, { key: "Escape" });
-    expect(input.value).toBe("Mar 01, 2024");
+    expect(input.value).toBe("01/03/2024");
   });
 
   it("picks a day from the calendar opened by the named button", () => {
@@ -247,7 +247,7 @@ describe("DatePicker", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open PO date calendar" }));
     fireEvent.click(within(screen.getByRole("grid")).getByText("15"));
     expect(onValue.mock.calls).toEqual([["2024-03-15"]]);
-    expect((screen.getByRole("textbox", { name: "PO date" }) as HTMLInputElement).value).toBe("Mar 15, 2024");
+    expect((screen.getByRole("textbox", { name: "PO date" }) as HTMLInputElement).value).toBe("15/03/2024");
   });
 });
 
@@ -303,9 +303,9 @@ describe("Autocomplete", () => {
     render(<Autocomplete aria-label="Buyer" options={[]} value="" onChange={() => {}} />);
     const box = screen.getByRole("combobox", { name: "Buyer" });
     fireEvent.focus(box);
-    expect(screen.getByRole("listbox").textContent).toBe("Type to search...");
+    expect(screen.getByRole("listbox").textContent).toBe("Type to search");
     fireEvent.change(box, { target: { value: "zz" } });
-    expect(screen.getByRole("listbox").textContent).toBe("No results found.");
+    expect(screen.getByRole("listbox").textContent).toBe("Nothing found. Check what you typed.");
   });
 });
 
@@ -361,17 +361,13 @@ describe("FileUploadModal", () => {
         />,
       );
     });
-    const dialog = await screen.findByRole("dialog", { name: "Upload Files" });
-    await within(dialog).findByText("Upload Complete");
+    const dialog = await screen.findByRole("dialog", { name: "Add files" });
+    await within(dialog).findByText("1 file added, 1 already had a newer copy, 1 could not be read");
     expect(onUpload.mock.calls.map(([f]) => f.name)).toEqual(["a.html", "b.html", "c.html"]);
-    expect(within(dialog).getByText("3 / 3").textContent).toBe("3 / 3");
+    expect(within(dialog).getByText("3 of 3")).toBeTruthy();
     expect(within(dialog).getByRole("progressbar").getAttribute("aria-valuenow")).toBe("100");
-    const counts = ["Success", "Skipped", "Failed"].map(
-      (label) => within(dialog).getByText(label).previousElementSibling?.textContent,
-    );
-    expect(counts).toEqual(["1", "1", "1"]);
     expect(
-      within(within(dialog).getByRole("list", { name: "Files not uploaded" }))
+      within(within(dialog).getByRole("list", { name: "Not added" }))
         .getAllByRole("listitem")
         .map((li) => li.textContent),
     ).toEqual(["b.htmlOlder than the stored version", "c.htmlNot a BHEL PO page"]);
@@ -383,7 +379,7 @@ describe("FileUploadModal", () => {
     render(<FileUploadModal run={startUpload([], vi.fn())} onClose={onClose} />);
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(await within(dialog).findByRole("button", { name: "Done" }));
-    expect([within(dialog).getByText("0 / 0").textContent, onClose.mock.calls.length]).toEqual(["0 / 0", 1]);
+    expect([within(dialog).getByText("0 of 0").textContent, onClose.mock.calls.length]).toEqual(["0 of 0", 1]);
   });
 
   it("stops after the file in flight when cancelled", async () => {
@@ -391,10 +387,10 @@ describe("FileUploadModal", () => {
     const onUpload = vi.fn(() => new Promise<UploadOutcome>((resolve) => (release = resolve)));
     render(<FileUploadModal run={startUpload([file("a.html"), file("b.html")], onUpload)} onClose={() => {}} />);
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Stop" }));
     await act(async () => release({ status: "accepted", reason: null }));
-    await within(dialog).findByText("Cancelled");
-    expect([onUpload.mock.calls.length, within(dialog).getByText("1 / 2").textContent]).toEqual([1, "1 / 2"]);
+    await within(dialog).findByText("Stopped. 1 file added");
+    expect([onUpload.mock.calls.length, within(dialog).getByText("1 of 2").textContent]).toEqual([1, "1 of 2"]);
   });
 
   it("stops after the file in flight when the screen showing it closes", async () => {

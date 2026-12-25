@@ -4,13 +4,13 @@ import { expect, test } from "./fixtures.ts";
 import { expectNoLayoutShift } from "./layout.ts";
 import { signIn } from "./session.ts";
 
-test("signed out, a page goes to the login and back after signing in; Logout ends the session", async ({ page }) => {
+test("signed out, a page goes to the login and back after logging in; Log out ends the session", async ({ page }) => {
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/auth\/login\?redirect=%2Fsettings$/);
   await page.getByLabel("Password").fill("admin");
-  await page.getByRole("button", { name: "Sign In" }).click();
-  await expect(page.getByRole("heading", { name: "Settings & Master Data" })).toBeVisible();
-  await page.getByRole("button", { name: "Logout" }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/auth\/login$/);
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/auth\/login/);
@@ -22,42 +22,43 @@ test("Save is enabled by a change, says why when disabled, saves and persists", 
   const save = page.getByRole("button", { name: "Save", exact: true });
   await expect(save).toBeDisabled();
   await expect(page.locator("#save-reason")).toHaveText("No changes to save");
-  await page.getByLabel("Phone Number").fill("Example Phone");
+  await page.getByLabel("Phone", { exact: true }).fill("Example Phone");
   await expect(save).toBeEnabled();
   await save.click();
   await expect(page.locator("#save-reason")).toHaveText("No changes to save");
   await page.reload();
-  await expect(page.getByLabel("Phone Number")).toHaveValue("Example Phone");
+  await expect(page.getByLabel("Phone", { exact: true })).toHaveValue("Example Phone");
 });
 
 test("leaving with unsaved changes asks first", async ({ page }) => {
   await signIn(page);
   await page.goto("/settings");
-  await page.getByLabel("Primary Email").fill("changed@example.com");
-  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await page.getByLabel("Email", { exact: true }).fill("changed@example.com");
+  await page.getByRole("link", { name: "Home", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading", { name: "Unsaved changes" })).toBeVisible();
-  await dialog.getByRole("button", { name: "Stay" }).click();
+  await expect(dialog.getByRole("heading", { name: "Leave without saving?" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Stay here" }).click();
   await expect(page).toHaveURL(/\/settings$/);
 });
 
 test("section toggles and validation errors move neither Save nor the section switch", async ({ page }) => {
   await signIn(page);
   await page.goto("/settings");
-  const fixed = {
-    save: page.getByRole("button", { name: "Save", exact: true }),
-    sections: page.getByRole("group", { name: "Settings sections" }),
-    header: page.getByRole("heading", { name: "Settings & Master Data" }),
-  };
-  await expect(fixed.save).toBeVisible();
-  for (const name of ["System Defaults", "Buyer Management", "Supplier Profile"]) {
-    await expectNoLayoutShift(page, fixed, () => page.getByRole("button", { name }).click());
+  const sections = page.getByRole("group", { name: "Settings sections" });
+  const fixed = { sections, header: page.getByRole("heading", { name: "Settings", exact: true }) };
+  // Save shows only where it saves something; its place is kept in the other sections.
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await expect(save).toBeVisible();
+  for (const name of ["BHEL login", "Buyers", "Backup", "Password", "Your company"]) {
+    await expectNoLayoutShift(page, fixed, () => sections.getByRole("button", { name }).click());
   }
-  await page.getByRole("button", { name: "System Defaults" }).click();
+  await expectNoLayoutShift(page, { ...fixed, save }, () =>
+    sections.getByRole("button", { name: "Tax and defaults" }).click(),
+  );
   const cgst = page.getByLabel("CGST %");
-  await expectNoLayoutShift(page, { ...fixed, cgst, sgst: page.getByLabel("SGST %") }, async () => {
+  await expectNoLayoutShift(page, { ...fixed, save, cgst, sgst: page.getByLabel("SGST %") }, async () => {
     await cgst.fill("nine");
-    await expect(page.getByText('Not a decimal number: "nine"')).toBeVisible();
+    await expect(page.getByText("Type a number, like 9 or 2.5")).toBeVisible();
   });
 });
 
@@ -69,14 +70,14 @@ test("the BHEL password shows only as saved and never comes back to the page", a
   });
   await signIn(page);
   await page.goto("/settings");
-  await page.getByRole("button", { name: "System Defaults" }).click();
+  await page.getByRole("button", { name: "BHEL login", exact: true }).click();
   await page.getByRole("button", { name: "Change", exact: true }).click();
-  await page.getByLabel("BHEL Username").fill("portal-user");
-  await page.getByLabel("BHEL Password").fill(secret);
-  await page.getByLabel("BHEL Password").press("Enter");
+  await page.getByLabel("BHEL username").fill("portal-user");
+  await page.getByLabel("BHEL password").fill(secret);
+  await page.getByLabel("BHEL password").press("Enter");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "System Defaults" }).click();
+  await page.getByRole("button", { name: "BHEL login", exact: true }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   expect(await page.content()).not.toContain(secret);
   expect((await Promise.all(bodies)).filter((body) => body.includes(secret))).toEqual([]);
@@ -88,11 +89,11 @@ test("changing the password ends the other sessions", async ({ page, browser, se
   await signIn(otherPage);
   await signIn(page);
   await page.goto("/settings");
-  await page.getByRole("button", { name: "System Defaults" }).click();
-  await page.getByLabel("Current Password").first().fill("admin");
-  await page.getByLabel("New Password", { exact: true }).fill("changed");
-  await page.getByLabel("Confirm New Password").fill("changed");
-  await page.getByRole("button", { name: "Change Password" }).click();
+  await page.getByRole("button", { name: "Password", exact: true }).click();
+  await page.getByLabel("Password you use now").fill("admin");
+  await page.getByLabel("New password", { exact: true }).fill("changed");
+  await page.getByLabel("New password again").fill("changed");
+  await page.getByRole("button", { name: "Change password" }).click();
   await expect(page).toHaveURL(/\/auth\/login/);
   expect(await (await otherPage.request.get("/api/auth/session")).json()).toMatchObject({ authenticated: false });
   await other.close();

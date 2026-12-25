@@ -12,6 +12,9 @@ export interface QuantityInputProps extends Omit<ComponentProps<"input">, "value
   onChange(value: Qty): void;
 }
 
+/** The quantity typed, with or without the commas of `1,200`. */
+const read = (text: string): Qty | null => parseQtyInput(text.replaceAll(",", ""));
+
 const shown = (q: Qty): string => (q === 0 ? "" : fmtQtyInput(q));
 
 /**
@@ -32,7 +35,7 @@ export function QuantityInput({
   // A new value from outside (a reset, a server answer) replaces the text, unless the text already reads as it.
   if (value !== seen) {
     setSeen(value);
-    if (parseQtyInput(text) !== value) setText(shown(value));
+    if (read(text) !== value) setText(shown(value));
   }
   return (
     <Input
@@ -48,7 +51,7 @@ export function QuantityInput({
       }}
       onChange={(e) => {
         setText(e.target.value);
-        const parsed = parseQtyInput(e.target.value);
+        const parsed = read(e.target.value);
         if (parsed !== null) onChange(parsed);
       }}
       className={cn("text-center tabular-nums", className)}

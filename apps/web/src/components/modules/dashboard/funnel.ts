@@ -1,4 +1,4 @@
-// The Supply Chain Funnel's display (legacy dashboard): each stage's quantity as a share of the ordered quantity.
+// Home's order progress: each stage's quantity as a share of the ordered quantity.
 // Presentation of the quantities the API serves (SPEC-10); no rule is decided here (C2).
 
 /** `part` of `whole` as a percentage to one decimal, held to 0–100 as the legacy bar; `0.0` with nothing ordered. */

@@ -1,34 +1,31 @@
-// The stored BHEL portal login in Settings (A-17, A-28, INV-81): the username, and the password only as saved or not,
-// with Change and Clear. The password is typed once and sent; it is never shown or read back. The row keeps one height
-// in every state (C8).
+// The stored BHEL login in Settings (A-17, A-28, INV-81): the username, and the password only as saved or not, with
+// Change and Delete. The password is typed once and sent; it is never shown or read back.
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { serverErrors } from "../../../lib/form-errors.ts";
-import { Button, Input, Label } from "../../common/index.ts";
+import { Button, FormField, Input } from "../../common/index.ts";
 import {
+  type BhelLogin,
   bhelLoginBody,
   bhelLoginQuery,
-  LOGIN_UNREAD,
-  PASSWORD_KEPT,
+  LOGIN_NOT_READ,
+  passwordHelp,
   passwordStatus,
   useStoredBhelLogin,
 } from "./bhel-login.ts";
 
-const COLUMN = "flex w-full flex-col gap-1 sm:w-52";
-const VALUE = "flex h-9 items-center role-body-text";
+const COLUMN = "w-60 max-w-full";
 
 export function BhelLoginField() {
   const { data, isError, refetch } = useQuery(bhelLoginQuery);
   const { save, clear } = useStoredBhelLogin();
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const form = useForm({ defaultValues: { username: "", password: "" } });
+  const notRead = data === undefined && isError;
 
-  const saved = data?.passwordSaved ?? false;
   const show = (edit: boolean): void => {
-    form.reset({ username: data?.username ?? "", password: "" });
     setError(null);
     setEditing(edit);
   };
@@ -40,98 +37,96 @@ export function BhelLoginField() {
       setError(serverErrors(e).message);
     }
   };
-  const submit = form.handleSubmit(async (typed) => {
-    const next = bhelLoginBody(typed, saved);
-    if ("error" in next) return setError(next.error);
-    await run(() => save.mutateAsync(next.body));
-  });
 
   return (
-    <div className="mt-4 rounded-lg border border-border/70 bg-surface-sunken/40 p-4">
-      <p className="mb-2 role-field-label">BHEL Portal Login</p>
-      {editing ? (
-        <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => void submit(e)} noValidate>
-          <div className={COLUMN}>
-            <Label htmlFor="bhel-login-username">BHEL Username</Label>
-            <div className="flex h-9 items-center">
-              <Input id="bhel-login-username" autoComplete="off" autoFocus {...form.register("username")} />
-            </div>
-          </div>
-          <div className={COLUMN}>
-            <Label htmlFor="bhel-login-password">BHEL Password</Label>
-            <div className="flex h-9 items-center">
-              <Input
-                id="bhel-login-password"
-                type="password"
-                autoComplete="new-password"
-                placeholder={saved ? "Saved" : ""}
-                aria-describedby="bhel-login-kept"
-                {...form.register("password")}
-              />
-            </div>
-          </div>
-          <div className="flex h-9 items-center gap-2">
-            <Button type="submit" size="sm" loading={save.isPending}>
-              Save
-            </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => show(false)}>
-              Cancel
-            </Button>
-          </div>
-        </form>
+    <div>
+      {editing && data ? (
+        <LoginForm
+          stored={data}
+          saving={save.isPending}
+          onSubmit={(typed) => {
+            const next = bhelLoginBody(typed, data.passwordSaved);
+            if ("error" in next) setError(next.error);
+            else void run(() => save.mutateAsync(next.body));
+          }}
+          onCancel={() => show(false)}
+        />
       ) : (
-        <div className="flex flex-wrap items-end gap-3">
-          <div className={COLUMN}>
-            <span className="role-field-label">BHEL Username</span>
-            <span className={VALUE}>
-              <span className="truncate" title={data?.username ?? undefined}>
-                {data && (data.username ?? "Not set")}
-              </span>
-            </span>
-          </div>
-          <div className={COLUMN}>
-            <span className="role-field-label">BHEL Password</span>
-            <span className={VALUE}>{passwordStatus(data)}</span>
-          </div>
-          <div className="flex h-9 items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!data || clear.isPending}
-              onClick={() => show(true)}
-            >
-              Change
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!saved && !data?.username}
-              loading={clear.isPending}
-              onClick={() => void run(() => clear.mutateAsync())}
-            >
-              Clear
-            </Button>
+        <div className="flex flex-wrap items-end gap-4">
+          <Value label="BHEL username">{data && (data.username ?? "Not set")}</Value>
+          <Value label="BHEL password">{passwordStatus(data)}</Value>
+          <div className="flex min-h-9 flex-wrap items-center gap-2">
+            {notRead ? (
+              <Button type="button" variant="outline" onClick={() => void refetch()}>
+                Try again
+              </Button>
+            ) : (
+              <>
+                {/* Not while Delete runs: its end closes the form. */}
+                <Button type="button" variant="outline" disabled={!data || clear.isPending} onClick={() => show(true)}>
+                  Change
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={!data?.passwordSaved && !data?.username}
+                  loading={clear.isPending}
+                  onClick={() => void run(() => clear.mutateAsync())}
+                >
+                  Delete
+                </Button>
+              </>
+            )}
           </div>
         </div>
       )}
-      {editing && saved && (
-        <p id="bhel-login-kept" className="mt-1 role-helper-text">
-          {PASSWORD_KEPT}
-        </p>
-      )}
-      {isError && (
-        <p role="alert" className="mt-1 flex items-center gap-2 text-error role-helper-text">
-          {LOGIN_UNREAD}
-          <Button type="button" variant="ghost" size="sm" onClick={() => void refetch()}>
-            Try again
-          </Button>
-        </p>
-      )}
-      <p role="alert" className="mt-1 min-h-4 text-error role-helper-text">
-        {error}
+      <p role="alert" className="mt-2 min-h-5 text-error role-body-text-sm">
+        {error ?? (notRead ? LOGIN_NOT_READ : null)}
       </p>
     </div>
+  );
+}
+
+function Value({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  return (
+    <div className={COLUMN}>
+      <span className="mb-1.5 block role-field-label">{label}</span>
+      <span className="flex min-h-9 items-center role-field-value">
+        <span className="min-w-0 break-words">{children}</span>
+      </span>
+    </div>
+  );
+}
+
+function LoginForm(
+  props: Readonly<{
+    stored: BhelLogin;
+    saving: boolean;
+    onSubmit(typed: { username: string; password: string }): void;
+    onCancel(): void;
+  }>,
+) {
+  const { register, handleSubmit } = useForm({
+    defaultValues: { username: props.stored.username ?? "", password: "" },
+  });
+  return (
+    <form onSubmit={(e) => void handleSubmit(props.onSubmit)(e)} noValidate>
+      <div className="flex flex-wrap gap-4">
+        <FormField label="BHEL username" className={COLUMN}>
+          <Input autoComplete="off" autoFocus {...register("username")} />
+        </FormField>
+        <FormField label="BHEL password" help={passwordHelp(props.stored)} className={COLUMN}>
+          <Input type="password" autoComplete="new-password" {...register("password")} />
+        </FormField>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button type="submit" loading={props.saving}>
+          Save BHEL login
+        </Button>
+        <Button type="button" variant="outline" disabled={props.saving} onClick={props.onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </form>
   );
 }

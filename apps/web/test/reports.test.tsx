@@ -92,7 +92,7 @@ const bodyRows = () => within(screen.getAllByRole("rowgroup")[1] as HTMLElement)
 const headers = () => screen.getAllByRole("columnheader").map((h) => h.textContent);
 
 describe("reports (SPEC-17 PR 4)", () => {
-  it("opens on Items Summary for the current FY to today, with the legacy columns", async () => {
+  it("opens on Items left to send for the current FY to today, and says what it shows", async () => {
     const calls = reportsApi();
     renderApp("/reports");
     expect(await screen.findByRole("heading", { level: 1, name: "Daily Reports" })).toBeTruthy();
@@ -100,21 +100,12 @@ describe("reports (SPEC-17 PR 4)", () => {
       within(screen.getByRole("group", { name: "Report" }))
         .getAllByRole("button")
         .map((b) => b.textContent),
-    ).toEqual(["Items Summary", "Audit Ledger", "Daily Dispatch"]);
+    ).toEqual(["Items left to send", "Ordered and received", "Goods sent"]);
+    expect(screen.getByText("Items not fully sent yet, on orders dated between:")).toBeTruthy();
     await screen.findByText("Item 1");
     const sent = last(calls, "GET /api/reports/pending");
     expect([sent?.get("from"), sent?.get("to")]).toEqual(["2025-04-01", "2025-06-01"]);
-    expect(headers()).toEqual([
-      "",
-      "Material",
-      "Qty",
-      "Packets",
-      "PO #",
-      "GEMC #",
-      "Invoice #",
-      "Challan #",
-      "Received",
-    ]);
+    expect(headers()).toEqual(["", "Order", "Item", "Ordered", "Sent", "Challan", "Invoice", "GEMC No."]);
     expect(
       bodyRows().map((r) =>
         within(r)
@@ -122,49 +113,42 @@ describe("reports (SPEC-17 PR 4)", () => {
           .map((c) => c.textContent),
       ),
     ).toEqual([
-      ["", "Item 1", "10", "0", "4500001", "GEMC-1", "-", "101, 102", "4"],
-      ["", "Item 2", "10", "0", "4500001", "-", "201", "-", "4"],
-      ["", "Item 3", "10", "0", "4500002", "-", "-", "-", "4"],
+      ["", "4500001", "Item 1", "10", "4", "101 +1 more", "—", "GEMC-1"],
+      ["", "4500001", "Item 2", "10", "4", "—", "201", "—"],
+      ["", "4500002", "Item 3", "10", "4", "—", "—", "—"],
     ]);
+    // The cell names every challan, though it shows the first.
+    expect(screen.getByText("+1 more").getAttribute("title")).toBe("101, 102");
     expect(
       within(bodyRows()[0] as HTMLElement)
-        .getByRole("link", { name: "102" })
+        .getByRole("link", { name: "101" })
         .getAttribute("href"),
-    ).toBe(`/dc/${id("D2")}`);
+    ).toBe(`/dc/${id("D1")}`);
   });
 
-  it("switches to Audit Ledger with its columns and the same range", async () => {
+  it("switches to Ordered and received with its columns and the same range", async () => {
     const calls = reportsApi();
     renderApp("/reports");
     await screen.findByText("Item 1");
-    await userEvent.click(screen.getByRole("button", { name: "Audit Ledger" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ordered and received" }));
     await screen.findByText("4500001");
-    expect(headers()).toEqual(["", "PO Number", "Material", "Ordered", "Delivered", "Received", "Rejected"]);
+    expect(headers()).toEqual(["", "Order", "Item", "Ordered", "Sent", "Accepted", "Rejected", "Left to send"]);
     expect(
       within(bodyRows()[0] as HTMLElement)
         .getAllByRole("cell")
         .map((c) => c.textContent),
-    ).toEqual(["", "4500001", "Item 1", "10", "4", "3", "1"]);
+    ).toEqual(["", "4500001", "Item 1", "10", "4", "3", "1", "6"]);
     expect(last(calls, "GET /api/reports/reconciliation")?.get("from")).toBe("2025-04-01");
   });
 
-  it("switches to Daily Dispatch: each DC line in the range, and downloads its summary", async () => {
+  it("switches to Goods sent: each DC line in the range, and downloads its summary", async () => {
     const saved = captureDownloads();
     const calls = reportsApi();
     renderApp("/reports");
     await screen.findByText("Item 1");
-    await userEvent.click(screen.getByRole("button", { name: "Daily Dispatch" }));
+    await userEvent.click(screen.getByRole("button", { name: "Goods sent" }));
     await screen.findByText("456");
-    expect(headers()).toEqual([
-      "Material",
-      "Qty",
-      "Packets",
-      "PO #",
-      "GEMC #",
-      "Invoice #",
-      "Challan #",
-      "Dispatch Delivered",
-    ]);
+    expect(headers()).toEqual(["Sent on", "Challan", "Order", "Item", "Sent", "Packets", "Invoice", "Department"]);
     expect(
       bodyRows().map((r) =>
         within(r)
@@ -172,8 +156,8 @@ describe("reports (SPEC-17 PR 4)", () => {
           .map((c) => c.textContent),
       ),
     ).toEqual([
-      ["Item 1", "40 Nos", "2", "4500001", "GEMC-1", "201", "101", "456"],
-      ["Item 3", "1", "1", "4500002", "-", "-", "102", "-"],
+      ["01/06/2025", "101", "4500001", "Item 1", "40 Nos", "2", "201", "456"],
+      ["01/06/2025", "102", "4500002", "Item 3", "1", "1", "—", "—"],
     ]);
     expect(
       within(bodyRows()[0] as HTMLElement)
@@ -181,7 +165,7 @@ describe("reports (SPEC-17 PR 4)", () => {
         .getAttribute("href"),
     ).toBe(`/dc/${id("D1")}`);
     expect(last(calls, "GET /api/reports/daily-dispatch")?.get("from")).toBe("2025-04-01");
-    await userEvent.click(screen.getByRole("button", { name: "Download" }));
+    await userEvent.click(screen.getByRole("button", { name: "Download Excel" }));
     await waitFor(() => expect(saved).toEqual(["Daily_Dispatch_2025-04-01_to_2025-06-01.xlsx"]));
     const sent = last(calls, "GET /api/reports/daily-dispatch/export");
     expect([sent?.get("from"), sent?.get("to")]).toEqual(["2025-04-01", "2025-06-01"]);
@@ -193,7 +177,7 @@ describe("reports (SPEC-17 PR 4)", () => {
     renderApp("/reports?q=bolt");
     await screen.findByText("Item 1");
     expect(last(calls, "GET /api/reports/pending")?.get("q")).toBe("bolt");
-    await userEvent.click(screen.getByRole("button", { name: "Download" }));
+    await userEvent.click(screen.getByRole("button", { name: "Download Excel" }));
     await waitFor(() => expect(saved).toEqual(["Items_Summary_2025-04-01_to_2025-06-01.xlsx"]));
     const sent = last(calls, "GET /api/reports/pending/export");
     expect([sent?.get("from"), sent?.get("to"), sent?.get("q")]).toEqual(["2025-04-01", "2025-06-01", null]);
@@ -208,12 +192,12 @@ describe("reports (SPEC-17 PR 4)", () => {
     // A click on the row selects it too, as legacy.
     await userEvent.click(screen.getByText("Item 2"));
     await userEvent.click(screen.getByRole("checkbox", { name: "Select row 3" }));
-    await userEvent.click(screen.getByRole("button", { name: "Download (3)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Download Excel (3)" }));
     await waitFor(() => expect(saved).toEqual(["PO_Reconciliation_Report.xlsx"]));
     expect(calls.filter((c) => c.route === "POST /api/reports/export-selected").map((c) => c.body)).toEqual([
       { poIds: [id("P1"), id("P2")] },
     ]);
-    expect(screen.getByRole("button", { name: "Download" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Download Excel" })).toBeTruthy();
   });
 
   it("keeps Reset in its slot until the range changes, and Reset goes back to the default range", async () => {

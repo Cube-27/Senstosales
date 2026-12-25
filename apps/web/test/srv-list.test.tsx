@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { fail, renderApp, stubApi } from "./screens.tsx";
+import { renderApp, stubApi } from "./screens.tsx";
 
 vi.mock("../src/platform/index.ts", () => ({
   getPlatform: async () => ({ pickFiles: async () => null, pickFolder: async () => null }),
@@ -45,22 +45,21 @@ const byPo = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const STATS = { srvCount: 2, poCount: 1, rcdQty: "8", acceptedQty: "7", rejQty: "1" };
-
-function api(extra: Parameters<typeof stubApi>[0] = {}) {
+function api() {
   return stubApi({
     "GET /api/srv": (call) =>
       call.query["poNumber"]
         ? { items: [srv(), srv({ id: SRV_B, srvNumber: "5000000102", rcdQty: "2" })], total: 2 }
         : { items: [srv(), srv({ id: SRV_B, srvNumber: "5000000102", poId: null, poNumber: "4100000999" })], total: 2 },
     "GET /api/srv/by-po": () => ({ items: [byPo()], total: 1 }),
-    "GET /api/srv/stats": () => STATS,
-    ...extra,
   });
 }
 
 const bodyRows = () =>
   screen.getAllByRole("row").filter((tr) => tr.closest("tbody") && !tr.hasAttribute("aria-hidden"));
+
+const headers = () => screen.getAllByRole("columnheader").map((th) => th.textContent);
+const tableWidth = () => Number.parseFloat(screen.getByRole("table").style.minWidth);
 
 describe("/srv (SPEC-16 PR 4)", () => {
   it("lists SRVs with their totals and labels an SRV whose PO is not in the system (INV-40)", async () => {
@@ -69,38 +68,41 @@ describe("/srv (SPEC-16 PR 4)", () => {
     await screen.findByText("5000000102");
     const [first, second] = bodyRows() as [HTMLElement, HTMLElement];
     expect(within(first).getByRole("link", { name: "4100000101" }).getAttribute("href")).toBe(`/po/${PO_ID}`);
-    expect(within(second).getByText("PO not found")).toBeTruthy();
+    expect(within(second).getByText("Order not found")).toBeTruthy();
     expect(within(second).queryByRole("link", { name: "4100000999" })).toBeNull();
     expect(within(first).getByText("₹600.00")).toBeTruthy();
+    expect(headers()).toEqual(["Receipt no.", "Date", "Order no.", "Received", "Accepted", "Rejected", "Value"]);
+    expect(tableWidth()).toBeLessThanOrEqual(1080);
+    // Accepted is the SRV's own accepted quantity (INV-09).
+    expect(
+      within(first)
+        .getAllByRole("cell")
+        .slice(3, 6)
+        .map((td) => td.textContent),
+    ).toEqual(["6", "5", "1"]);
   });
 
   it("switches to the by-PO view, whose SRV count opens that PO's SRVs", async () => {
     const calls = api();
     const { router } = renderApp("/srv");
     await screen.findByText("5000000102");
-    fireEvent.click(screen.getByRole("button", { name: "PO View" }));
+    fireEvent.click(screen.getByRole("button", { name: "By order" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ view: "po" }));
-    expect(await screen.findByText("Total POs")).toBeTruthy();
-    fireEvent.click(await screen.findByRole("button", { name: "SRVs for PO 4100000101" }));
+    const show = await screen.findByRole("button", { name: "Show receipts for order 4100000101" });
+    expect(show.textContent).toBe("Show 2");
+    expect(headers()).toEqual([
+      "Order no.",
+      "Last receipt",
+      "Ordered",
+      "Received",
+      "Accepted",
+      "Rejected",
+      "Value",
+      "Receipts",
+    ]);
+    expect(tableWidth()).toBeLessThanOrEqual(1080);
+    fireEvent.click(show);
     await screen.findByRole("link", { name: "5000000102" });
     expect(calls.find((c) => c.path === "/api/srv" && c.query["poNumber"])?.query["poNumber"]).toBe("4100000101");
-  });
-
-  it("deletes an SRV after confirmation, never blocked (INV-35)", async () => {
-    const calls = api({ [`DELETE /api/srv/${SRV_A}`]: () => ({ ok: true }) });
-    renderApp("/srv");
-    fireEvent.click(await screen.findByRole("button", { name: "Delete SRV 5000000101" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Delete SRV" }));
-    await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === `/api/srv/${SRV_A}`)).toBe(true));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Delete SRV" })).toBeNull());
-  });
-
-  it("keeps the dialog open with the server's message when a delete fails", async () => {
-    api({ [`DELETE /api/srv/${SRV_A}`]: () => fail(404, "NOT_FOUND", "SRV not found") });
-    renderApp("/srv");
-    fireEvent.click(await screen.findByRole("button", { name: "Delete SRV 5000000101" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Delete SRV" }));
-    expect((await screen.findAllByText("SRV not found")).length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: "Delete SRV" })).toBeTruthy();
   });
 });

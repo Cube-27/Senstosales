@@ -41,7 +41,7 @@ export function Autocomplete({
   onChange,
   onSearch,
   loading = false,
-  placeholder = "Select...",
+  placeholder = "Type to search",
   disabled = false,
   id,
   "aria-label": ariaLabel,
@@ -148,7 +148,7 @@ interface OptionListProps {
 /** What the open list says with no options: nothing while they load. */
 function emptyText(loading: boolean, query: string): string | null {
   if (loading) return null;
-  return query ? "No results found." : "Type to search...";
+  return query ? "Nothing found. Check what you typed." : "Type to search";
 }
 
 /** The floating listbox under the field; option ids are `<id>-<index>` for `aria-activedescendant`. */

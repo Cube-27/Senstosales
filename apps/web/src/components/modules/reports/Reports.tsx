@@ -17,7 +17,7 @@ import {
   DataTable,
   DatePicker,
   DownloadButton,
-  Input,
+  ListToolbar,
   tableQuery,
   PageHeader,
   type Selection,
@@ -35,11 +35,15 @@ type Row = PendingRow | ReconciliationRow;
 type Tab = "pending" | "reconciliation" | "dispatch";
 type Range = { readonly from: IsoDate; readonly to: IsoDate };
 
-/** The legacy tabs, and the daily dispatch summary (A-16 reversed, owner 2026-10-15). */
+/** The three reports, each with what it shows. The dates are the order's, or the challan's for goods sent. */
 const TABS = [
-  { id: "pending", label: "Items Summary" },
-  { id: "reconciliation", label: "Audit Ledger" },
-  { id: "dispatch", label: "Daily Dispatch" },
+  { id: "pending", label: "Items left to send", shows: "Items not fully sent yet, on orders dated between:" },
+  {
+    id: "reconciliation",
+    label: "Ordered and received",
+    shows: "What was ordered, sent, accepted and rejected, on orders dated between:",
+  },
+  { id: "dispatch", label: "Goods sent", shows: "Everything sent on challans dated between:" },
 ] as const;
 
 /**
@@ -103,52 +107,49 @@ function exportRequest(tab: Tab, search: ReportsSearch, range: Range, poIds: rea
     : api.request("reports.reconciliationExport", { query: { ...query, sort: reconciliationSort(search.sort) } });
 }
 
-interface ReportActionsProps {
-  readonly searchBox: ReturnType<typeof useSearchText>;
+interface PeriodProps {
+  readonly shows: string;
   readonly range: Range;
   /** A range chosen by the user: Reset shows. */
   readonly rangeSet: boolean;
   onDate(key: keyof Range, value: IsoDate | ""): void;
   onReset(): void;
-  readonly selectedCount: number;
-  readonly busy: boolean;
-  onDownload(): void;
 }
 
-/** The header's search, date range, Reset (kept in its slot, INV-71) and Download. */
-function ReportActions(p: Readonly<ReportActionsProps>) {
+/** What the report shows, its dates and Reset (kept in its slot, INV-71). */
+function Period(p: Readonly<PeriodProps>) {
   return (
-    <div className="flex items-center gap-2">
-      <Input
-        value={p.searchBox.value}
-        onChange={(e) => p.searchBox.onChange(e.target.value)}
-        placeholder="Search report..."
-        aria-label="Search report..."
-        className="h-8 w-56"
-      />
+    <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+      <p className="min-w-0 flex-1 truncate role-field-value" title={p.shows}>
+        {p.shows}
+      </p>
       <DatePicker value={p.range.from} onChange={(v) => p.onDate("from", v)} aria-label="From" className="w-40" />
-      <span className="px-1 role-metadata">to</span>
+      <span className="px-1 role-body-text-sm">to</span>
       <DatePicker value={p.range.to} onChange={(v) => p.onDate("to", v)} aria-label="To" className="w-40" />
       <Button
         variant="ghost"
         size="sm"
-        title="Reset to last 1 day"
+        title="Back to this financial year"
         onClick={p.onReset}
-        className={cn("h-8 px-2", !p.rangeSet && "invisible")}
+        className={cn(!p.rangeSet && "invisible")}
       >
         Reset
       </Button>
-      <DownloadButton busy={p.busy} onClick={p.onDownload} className="w-36">
-        {p.selectedCount > 0 ? `Download (${p.selectedCount})` : "Download"}
-      </DownloadButton>
     </div>
   );
 }
 
+/** What the Excel button will save: the ticked rows' orders, else the whole report. */
+function fileNote(tab: Tab, ticked: number): string {
+  if (ticked > 0) return "Excel will have only the orders of the ticked rows.";
+  if (tab === "dispatch") return "Excel has every row between these dates.";
+  return "Excel has every row between these dates. Tick rows to get only their orders.";
+}
+
 /**
- * `/reports` (SPEC-17 §2): the Daily Reports screen. Three tabs over the report lists, a search box, the
- * date range with Reset, and Download: the tab's workbook for the range, or the selected rows' POs (export-selected).
- * The daily dispatch tab (A-16 reversed) shares the range: one day picked as both ends gives that day's summary.
+ * `/reports` (SPEC-17 §2): the Daily Reports screen. Three reports, each saying what it shows, a date range with
+ * Reset, a search box, and Download Excel: the report's workbook for the range, or the selected rows' POs
+ * (export-selected). Goods sent (A-16 reversed) shares the range: one day picked as both ends gives that day's summary.
  */
 export function Reports() {
   const list = useListSearch<ReportsSearch>();
@@ -180,45 +181,53 @@ export function Reports() {
       return file;
     });
 
+  const ticked = picked.selection.selected.size;
+  const shows = TABS.find((t) => t.id === tab)?.shows ?? TABS[0].shows;
+
   const table = {
     ...list.table,
     ...tableQuery(active),
-    emptyText: "No data found for this period",
+    emptyText: searchText(search.q) ? "Nothing matches your search." : "Nothing between these dates. Try other dates.",
   } as const;
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Daily Reports"
-        subtitle="Historical analysis and reconciliation registers"
+        subtitle="Choose a report and the dates, then download it."
         action={
-          <ReportActions
-            searchBox={searchBox}
-            range={range}
-            rangeSet={search.from !== undefined || search.to !== undefined}
-            onDate={(key, value) => setFilters({ ...range, [key]: value === "" ? defaults[key] : value })}
-            onReset={() => setFilters({ from: undefined, to: undefined })}
-            selectedCount={picked.selection.selected.size}
-            busy={download.busy}
-            onDownload={() => void exportFile()}
-          />
+          <DownloadButton busy={download.busy} onClick={() => void exportFile()} className="w-48">
+            {ticked > 0 ? `Download Excel (${ticked})` : "Download Excel"}
+          </DownloadButton>
         }
       />
-      <div className="flex items-center gap-3">
+      <div>
         <ButtonGroup label="Report" options={TABS} value={tab} onChange={showTab} />
       </div>
-      {tab === "pending" && (
-        <DataTable columns={PENDING_COLUMNS} rows={pending.data?.items} selection={picked.selection} {...table} />
-      )}
-      {tab === "reconciliation" && (
-        <DataTable
-          columns={RECONCILIATION_COLUMNS}
-          rows={reconciliation.data?.items}
-          selection={picked.selection}
-          {...table}
+      <div className="overflow-hidden rounded-md border border-border bg-surface">
+        <Period
+          shows={shows}
+          range={range}
+          rangeSet={search.from !== undefined || search.to !== undefined}
+          onDate={(key, value) => setFilters({ ...range, [key]: value === "" ? defaults[key] : value })}
+          onReset={() => setFilters({ from: undefined, to: undefined })}
         />
-      )}
-      {tab === "dispatch" && <DataTable columns={DISPATCH_COLUMNS} rows={dispatch.data?.items} {...table} />}
+        <ListToolbar search={{ ...searchBox, placeholder: "Search order or item" }}>
+          <p className="w-[32rem] text-right role-helper-text">{fileNote(tab, ticked)}</p>
+        </ListToolbar>
+        {tab === "pending" && (
+          <DataTable columns={PENDING_COLUMNS} rows={pending.data?.items} selection={picked.selection} {...table} />
+        )}
+        {tab === "reconciliation" && (
+          <DataTable
+            columns={RECONCILIATION_COLUMNS}
+            rows={reconciliation.data?.items}
+            selection={picked.selection}
+            {...table}
+          />
+        )}
+        {tab === "dispatch" && <DataTable columns={DISPATCH_COLUMNS} rows={dispatch.data?.items} {...table} />}
+      </div>
     </div>
   );
 }
