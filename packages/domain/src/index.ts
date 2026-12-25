@@ -31,7 +31,7 @@ export {
   sentNotBilledQty,
   supplyProgressPct,
 } from "./quantities.ts";
-export { meanCount, meanOf, sharePct } from "./figures.ts";
+export { meanOf, meanTenths, shareTenths } from "./figures.ts";
 export type { ItemStatus, ItemStatusInput, PoStatus } from "./status.ts";
 export { itemStatus, poStatus } from "./status.ts";
 export type { DocKey, Fy } from "./fy.ts";

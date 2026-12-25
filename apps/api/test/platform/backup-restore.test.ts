@@ -71,6 +71,20 @@ function harness(wrap: (files: BackupFiles) => BackupFiles = (files) => files) {
   return { send, daily, logger, onboarding };
 }
 
+/** One page of the live file overwritten: most screens still work, and a plain copy raises no error. */
+async function damageLiveFile() {
+  const [page] = await db.query(
+    db.build.values<[number]>(sql`SELECT rootpage FROM sqlite_master WHERE name = 'audit_log'`),
+  );
+  const [size] = await db.query(db.build.values<[number]>(sql`PRAGMA page_size`));
+  db.close();
+  const path = join(tmp, "db", "senstosales.db");
+  const file = await open(path, "r+");
+  await file.write(new Uint8Array(size![0]).fill(0xff), 0, size![0], (page![0] - 1) * size![0]);
+  await file.close();
+  db = openNodeDb(path);
+}
+
 const openCopy = (name: string): NodeDb => {
   const copy = openNodeDb(join(backupsDir, name));
   opened.push(copy);
@@ -150,17 +164,7 @@ describe("the backup job", () => {
   it("a damaged data file makes no backup and deletes none of the good ones", async () => {
     const good = Array.from({ length: 16 }, (_, i) => `daily-2025-05-${String(i + 10)}.db`);
     for (const name of good) await writeFile(join(backupsDir, name), "");
-    // One page of the live file overwritten: most screens still work, and a plain copy raises no error.
-    const [page] = await db.query(
-      db.build.values<[number]>(sql`SELECT rootpage FROM sqlite_master WHERE name = 'audit_log'`),
-    );
-    const [size] = await db.query(db.build.values<[number]>(sql`PRAGMA page_size`));
-    db.close();
-    const path = join(tmp, "db", "senstosales.db");
-    const file = await open(path, "r+");
-    await file.write(new Uint8Array(size![0]).fill(0xff), 0, size![0], (page![0] - 1) * size![0]);
-    await file.close();
-    db = openNodeDb(path);
+    await damageLiveFile();
     await backupNow(harness().send);
 
     expect(await readdir(backupsDir)).toEqual(good);
@@ -269,6 +273,18 @@ describe("restore", () => {
       }),
     ]);
     expect((await restore(send, TODAY)).status).toBe(200);
+  });
+
+  it("repairs a damaged data file from a good backup, and keeps the damaged one as the safety copy", async () => {
+    await dailyJob(harness().send);
+    await damageLiveFile();
+
+    expect((await restore(harness().send, TODAY)).status).toBe(200);
+
+    const [row] = await db.query(db.build.values<[string]>(sql`PRAGMA integrity_check`));
+    expect(row).toEqual(["ok"]);
+    const copies = (await readdir(backupsDir)).filter((name) => name.endsWith(".db"));
+    expect(copies).toEqual([TODAY, expect.stringMatching(/^safety-/)]);
   });
 
   it("is refused while a job runs, and changes nothing", async () => {

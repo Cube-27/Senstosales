@@ -321,6 +321,21 @@ describe("answers from the app's data (INV-122)", () => {
     expect(app.logger.lines).toEqual([]);
   });
 
+  it("a question replaced before its turn is not sent to the model", async () => {
+    const app = assistantApp(tools(use("query", { from: "orders" })), "hangs", says("Third."));
+    await app.saveKeys();
+    const { conversationId } = await app.client.request("assistant.ask", {
+      body: { conversationId: null, text: "one" },
+    });
+    const first = app.client.request("assistant.next", { params: { id: conversationId } });
+    await vi.waitFor(() => expect(app.asked).toHaveLength(2));
+    const [second, third] = await Promise.all([app.ask("two", conversationId), app.ask("three", conversationId)]);
+    expect(await first).toMatchObject({ state: "failed" });
+    expect(second).toMatchObject({ state: "failed", note: "Stopped." });
+    expect(third.answer?.text).toBe("Third.");
+    expect(app.asked).toHaveLength(3);
+  });
+
   it("reads a record in full, offers the official files and opens screens", async () => {
     const app = assistantApp(
       tools(use("record", { kind: "challan", number: "71" })),

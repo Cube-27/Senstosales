@@ -6,6 +6,7 @@ import { useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 
 import { useNumberCheck } from "../../../hooks/useNumberCheck.ts";
+import { usePick } from "../../../hooks/usePick.ts";
 import { useSheetKey } from "../../../hooks/useSheetKey.ts";
 import { api, apiQuery, useMarkStale } from "../../../lib/api.ts";
 import { isChanged } from "../../../lib/form-defaults.ts";
@@ -60,6 +61,7 @@ function InvoiceFormView({ preview, onPick }: Readonly<InvoiceFormViewProps>) {
   const [number, invoiceDate, qty] = form.watch(["number", "invoiceDate", "qty"]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const pick = usePick();
   const check = useNumberCheck("invoice.numberCheck", number, invoiceDate, 3);
   // Recomputed each render: react-hook-form keeps the same array while its entries change.
   const { lines: taxes, totals } = formTotals(preview, qty);
@@ -67,11 +69,13 @@ function InvoiceFormView({ preview, onPick }: Readonly<InvoiceFormViewProps>) {
 
   /** Fills the sheet from the picked document, but for what is typed already, and goes on to the invoice number. */
   async function linkSource({ id, type }: SearchHit) {
+    const wanted = pick.begin();
     setError(null);
     try {
       const picked = await (type === "dc"
         ? queryClient.fetchQuery(apiQuery("invoice.previewDc", { params: { dcId: id } }))
         : queryClient.fetchQuery(apiQuery("invoice.previewPo", { params: { poId: id } })));
+      if (!wanted()) return;
       form.reset(withPreview(form.getValues(), picked, todayIst()), { keepFieldsRef: true });
       onPick(id);
       form.setFocus("number");
@@ -83,7 +87,7 @@ function InvoiceFormView({ preview, onPick }: Readonly<InvoiceFormViewProps>) {
         ignoreBlocker: true,
       });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "It could not be opened. Try again.");
+      if (wanted()) setError(e instanceof Error ? e.message : "It could not be opened. Try again.");
     }
   }
 
@@ -112,7 +116,7 @@ function InvoiceFormView({ preview, onPick }: Readonly<InvoiceFormViewProps>) {
 
   return (
     <FormProvider {...form}>
-      <div className="flex flex-col gap-4">
+      <div ref={pick.sheet} className="flex flex-col gap-4">
         <PageHeader
           title="New invoice"
           subtitle="Type in the yellow cells, as in Excel."

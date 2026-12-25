@@ -57,7 +57,7 @@ export function restoreService({ db, clock, backups, jobs, logger }: RestoreDeps
     }
     const safety = safetyBackupName(clock.now());
     try {
-      await backups.create(safety);
+      await backups.create(safety, "safety");
     } catch (err) {
       throw failed(
         err,

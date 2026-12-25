@@ -247,6 +247,26 @@ describe("/dc/create (SPEC-18 PR 2)", () => {
     await screen.findByText("Synthetic part 20");
   }
 
+  it("a pick whose reply comes after the sheet was left does nothing", async () => {
+    let reply = () => {};
+    const held = new Promise<void>((resolve) => (reply = resolve));
+    const calls = api({
+      "GET /api/search": () => [HIT],
+      [`GET /api/dc/dispatchable/${PO_ID}`]: () => held.then(() => DISPATCHABLE),
+    });
+    const { router } = renderApp("/dc/create");
+    const search = await screen.findByRole("combobox", { name: "Type the order number" });
+    fireEvent.focus(search);
+    fireEvent.change(search, { target: { value: "41000" } });
+    fireEvent.mouseDown(await screen.findByRole("option", { name: /4100000101/ }));
+    await waitFor(() => expect(calls.some((c) => c.path === `/api/dc/dispatchable/${PO_ID}`)).toBe(true));
+    void router.navigate({ to: "/settings" });
+    await waitFor(() => expect(router.state.location.pathname).toBe("/settings"));
+    reply();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(router.state.location.pathname).toBe("/settings");
+  });
+
   it("keeps what was typed before the order was picked, fills the rest, and Back leaves in one step", async () => {
     let body: unknown;
     api({

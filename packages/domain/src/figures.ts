@@ -3,10 +3,8 @@
 /** `total` over `count` as a whole stored unit; null over nothing. */
 export const meanOf = (total: number, count: number): number | null => (count === 0 ? null : Math.round(total / count));
 
-/** As `meanOf` for a plain count, such as days, which keeps one decimal. */
-export const meanCount = (total: number, count: number): number | null =>
-  count === 0 ? null : Math.round((total * 10) / count) / 10;
+/** As `meanOf` for a plain count, such as days, in whole tenths (C3). */
+export const meanTenths = (total: number, count: number): number | null => meanOf(total * 10, count);
 
-/** What percent `part` is of `whole`, to one decimal; null when there is no whole. */
-export const sharePct = (part: number, whole: number): number | null =>
-  whole === 0 ? null : Math.round((part * 1000) / whole) / 10;
+/** What `part` is of `whole` in whole tenths of a percent; null when there is no whole. */
+export const shareTenths = (part: number, whole: number): number | null => meanOf(part * 1000, whole);

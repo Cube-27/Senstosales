@@ -6,6 +6,7 @@ import { useState } from "react";
 import { FormProvider, useForm, useFormContext } from "react-hook-form";
 
 import { useNumberCheck } from "../../../hooks/useNumberCheck.ts";
+import { usePick } from "../../../hooks/usePick.ts";
 import { useSheetKey } from "../../../hooks/useSheetKey.ts";
 import { api, apiQuery, useMarkStale } from "../../../lib/api.ts";
 import { mergeDefaults } from "../../../lib/form-defaults.ts";
@@ -69,19 +70,22 @@ function DCSheetForm({ data, onPick }: Readonly<DCSheetFormProps>) {
   const [saving, setSaving] = useState(false);
   const check = useNumberCheck("dc.numberCheck", number, dcDate);
   const { total, text, note } = useSummary(data, check.taken);
+  const pick = usePick();
 
   /** Fills the sheet from the picked order, but for what is typed already, and goes on to the challan number. */
   async function linkOrder({ id }: SearchHit) {
+    const wanted = pick.begin();
     setError(null);
     try {
       const order = await queryClient.fetchQuery(apiQuery("dc.dispatchable", { params: { poId: id } }));
+      if (!wanted()) return;
       reset(mergeDefaults(getValues(), defaultsOf(null), defaultsOf(order)), { keepFieldsRef: true });
       onPick(id);
       setFocus("number");
       // In place of the empty sheet, so Back and Cancel leave in one step.
       void navigate({ to: "/dc/create", search: { po: id }, replace: true, ignoreBlocker: true });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "The order could not be opened. Try again.");
+      if (wanted()) setError(e instanceof Error ? e.message : "The order could not be opened. Try again.");
     }
   }
 
@@ -109,7 +113,7 @@ function DCSheetForm({ data, onPick }: Readonly<DCSheetFormProps>) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={pick.sheet} className="flex flex-col gap-4">
       <PageHeader
         title="New delivery challan"
         subtitle="Type in the yellow cells, as in Excel."

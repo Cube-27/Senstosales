@@ -47,6 +47,8 @@ export function stubApi(handlers: Record<string, Handler>): Call[] {
     if (!handler) return Promise.reject(new Error(`unexpected request ${key}`));
     if (handlers[key]) calls.push(call);
     const answer = handler(call);
+    // A reply held back by the test.
+    if (answer instanceof Promise) return answer.then((body) => new Response(JSON.stringify(body), { status: 200 }));
     if (typeof answer === "object" && answer !== null && "__file" in answer) {
       const headers = { "content-disposition": contentDisposition(String(Reflect.get(answer, "__file"))) };
       return Promise.resolve(new Response(String(Reflect.get(answer, "text")), { status: 200, headers }));

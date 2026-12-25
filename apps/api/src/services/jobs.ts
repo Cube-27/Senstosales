@@ -29,18 +29,17 @@ export function jobsService({ db, clock, jobs }: { db: Db; clock: Clock; jobs: J
   const starting = new Set<string>();
 
   /**
-   * Ends every queued or running job that nothing runs: the app was closed, or the power went, while it ran (EC-28).
+   * A batch that ends every queued or running job that nothing runs: the app was closed, or the power went, while it ran (EC-28).
    * Left alone, its row would refuse each later sync, import, backup and restore.
    */
-  async function endOrphans(): Promise<void> {
+  async function withoutOrphans(): Promise<WriteBatch> {
     const orphans = (await activeJobs(db)).filter(({ id }) => !jobs.holds(id) && !starting.has(id));
-    if (orphans.length === 0) return;
-    const finishedAt = clock.now();
-    await orphans.reduce((batch, row) => batch.add(cancelOrphan(db, row, finishedAt)), new WriteBatch(db)).commit();
+    return orphans.reduce((batch, row) => batch.add(cancelOrphan(db, row, clock.now())), new WriteBatch(db));
   }
 
   async function queue(id: string, start: JobStart): Promise<JobRow> {
-    await new WriteBatch(db).add(queueIfIdle(db, { id, type: start.type, createdAt: clock.now() })).commit();
+    const batch = await withoutOrphans();
+    await batch.add(queueIfIdle(db, { id, type: start.type, createdAt: clock.now() })).commit();
     const row = await findJob(db, id);
     if (row === null) {
       throw new ConflictError("job-running", "Another job is running. Wait for it to finish, or cancel it.");
@@ -50,13 +49,12 @@ export function jobsService({ db, clock, jobs }: { db: Db; clock: Clock; jobs: J
   }
 
   return {
-    endOrphans,
+    endOrphans: async () => (await withoutOrphans()).commit(),
 
     async start(start: JobStart): Promise<JobRow> {
       const id = newId();
       starting.add(id);
       try {
-        await endOrphans();
         return await queue(id, start);
       } finally {
         starting.delete(id);

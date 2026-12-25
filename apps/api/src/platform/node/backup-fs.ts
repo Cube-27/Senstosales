@@ -48,12 +48,13 @@ export function createBackupFiles({ db, dataDir, storage, appVersion, now }: Bac
   return {
     list: async () => (await storage.list(`${FOLDER}/`)).map((key) => key.slice(FOLDER.length + 1)),
 
-    async create(name) {
+    async create(name, safety) {
       const path = pathOf(name);
       const partial = `${path}.partial`;
       await db.backupTo(partial);
       // A damaged database copies without an error, and rotation would then delete the good copies one by one.
-      const { ok } = await inspect(partial, "quick_check").catch(() => ({ ok: false }));
+      // A restore is how a damaged one is repaired, so its safety copy is kept as it is.
+      const ok = safety !== undefined || (await inspect(partial, "quick_check").catch(() => ({ ok: false }))).ok;
       if (!ok) {
         await rm(partial, { force: true });
         throw new Error("Your data file is damaged, so no backup was made. Your older backups are kept.");

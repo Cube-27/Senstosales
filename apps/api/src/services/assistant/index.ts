@@ -53,6 +53,8 @@ interface Conversation {
   last: Promise<unknown>;
   /** Ends the step in progress, when a new question makes it useless. */
   running: AbortController | null;
+  /** How many questions were asked: one still waiting its turn is skipped once another comes. */
+  asked: number;
 }
 
 /** The most steps one question may take; the last one must answer with what it has. */
@@ -132,6 +134,7 @@ export function assistantService({
       checked: false,
       last: Promise.resolve(),
       running: null,
+      asked: 0,
     };
     conversations.set(conversation.id, conversation);
     const [oldest] = conversations.keys();
@@ -271,6 +274,8 @@ export function assistantService({
       await keyOf("claude");
       const conversation = conversationId === null ? start(clock.today()) : conversationOf(conversationId);
       conversation.running?.abort();
+      conversation.asked += 1;
+      const mine = conversation.asked;
       return inTurn(conversation, async (signal) => {
         const today = clock.today();
         const note = dayNote(today, await newestDates(db));
@@ -284,6 +289,7 @@ export function assistantService({
         conversation.waiting = true;
         conversation.checked = false;
         conversation.desk = { ...conversation.desk, today, answer: emptyAnswer() };
+        if (mine !== conversation.asked) return turn(conversation, "failed", PROBLEMS.stopped(""));
         return step(conversation, signal);
       });
     },

@@ -3,15 +3,15 @@
 import {
   fyOf,
   type IsoDate,
-  meanCount,
   meanOf,
+  meanTenths,
   type Money,
   parseIsoDate,
   parseMoney,
   parseQty,
   type Qty,
   type Result,
-  sharePct,
+  shareTenths,
   sumMoney,
   sumQty,
 } from "@senstosales/domain";
@@ -244,12 +244,15 @@ interface Measure {
   of(rows: readonly Row[]): Value;
 }
 
+/** A figure the domain gives in whole tenths, as the table shows it. */
+const decimal = (tenths: number | null): number | null => (tenths === null ? null : tenths / 10);
+
 /** Totals that need no field. */
 function rowMeasure({ fn, field }: Total, every: readonly Row[]): Measure | null {
   if (fn === "count_records") return { kind: "count", of: (rows) => new Set(rows.map(recordOf)).size };
   if (field !== undefined) return null;
   if (fn === "count") return { kind: "count", of: (rows) => rows.length };
-  return fn === "share" ? { kind: "percent", of: (rows) => sharePct(rows.length, every.length) } : null;
+  return fn === "share" ? { kind: "percent", of: (rows) => decimal(shareTenths(rows.length, every.length)) } : null;
 }
 
 /** Totals of any field's values, whatever its kind; empty ones do not count. */
@@ -267,12 +270,12 @@ function valueMeasure({ fn }: Total, name: string, kind: Kind): Measure | null {
 function sumMeasure(fields: Fields, { name, fn, of }: Total, field: string, every: readonly Row[]): Measure {
   const { kind } = fieldOf(fields, field);
   if (fn === "average" && (SUMMED.has(kind) || kind === "rate")) {
-    const mean = kind === "count" ? meanCount : meanOf;
     return {
       kind,
       of(rows) {
         const all = numbers(rows, field);
-        return mean(sumOf(kind, all), all.length);
+        const total = sumOf(kind, all);
+        return kind === "count" ? decimal(meanTenths(total, all.length)) : meanOf(total, all.length);
       },
     };
   }
@@ -281,12 +284,12 @@ function sumMeasure(fields: Fields, { name, fn, of }: Total, field: string, ever
   if (fn === "sum") return { kind, of: (rows) => sum(rows) };
   if (fn === "share") {
     const whole = sum(every);
-    return { kind: "percent", of: (rows) => sharePct(sum(rows), whole) };
+    return { kind: "percent", of: (rows) => decimal(shareTenths(sum(rows), whole)) };
   }
   if (of === undefined || fieldOf(fields, of).kind !== kind) {
     throw new BadQuestion(`The percent "${name}" needs \`of\`, a field of the same kind as ${field}.`);
   }
-  return { kind: "percent", of: (rows) => sharePct(sum(rows), sum(rows, of)) };
+  return { kind: "percent", of: (rows) => decimal(shareTenths(sum(rows), sum(rows, of))) };
 }
 
 /** A total's column; `every` is the rows of all the groups. */
