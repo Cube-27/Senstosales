@@ -39,7 +39,7 @@ interface Conversation {
   readonly id: string;
   /** Fixed when it starts: the instructions must not change under a conversation. */
   readonly system: string;
-  readonly desk: Desk;
+  desk: Desk;
   messages: readonly Message[];
   /** Steps taken for the question being answered. */
   steps: number;
@@ -143,7 +143,7 @@ export function assistantService({
   /** One reply from the model and the lookups it asks for. What it replied is kept only once the step is whole. */
   async function step(conversation: Conversation): Promise<Turn> {
     const key = await keyOf("claude");
-    const { system, messages, desk } = conversation;
+    const { system, messages } = conversation;
     let reply;
     try {
       const mayUseTools = conversation.steps < MAX_STEPS - 1;
@@ -158,7 +158,7 @@ export function assistantService({
     const text = reply.content.filter(isText).map((block) => block.text);
     const words = indianAmounts(text.join("\n").trim());
     const done = () => {
-      desk.answer.text = words || "I could not find an answer. Ask in another way.";
+      conversation.desk.answer.text = words || "I could not find an answer. Ask in another way.";
       conversation.waiting = false;
       return turn(conversation, "done", "");
     };
@@ -167,9 +167,13 @@ export function assistantService({
       if (reply.content.length > 0) conversation.messages = [...messages, said];
       return done();
     }
+    // On a copy: a fault part way leaves nothing behind for the next try to add again.
+    const { today, results: found, answer } = conversation.desk;
+    const desk: Desk = { today, results: new Map(found), answer: structuredClone(answer) };
     const results: ToolResult[] = [];
     // One after another, since each names its result after the ones before it.
     for (const call of calls) results.push(await tools.run(call, desk));
+    conversation.desk = desk;
     conversation.messages = withUser([...messages, said], results);
     conversation.steps += 1;
     // Words with only finishing calls are the whole answer: another reply would add a wait and nothing else.

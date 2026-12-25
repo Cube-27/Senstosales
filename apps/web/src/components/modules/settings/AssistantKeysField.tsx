@@ -46,7 +46,7 @@ export function AssistantKeysField() {
   return (
     <form onSubmit={(e) => void handleSubmit((typed) => save.mutate(typed))(e)} noValidate>
       <div className="flex flex-wrap gap-4">
-        {KEYS.map(({ name, saved, label, help }) => {
+        {KEYS.map(({ name, saved, label, help }, at) => {
           const status = data && (data[saved] ? "Saved" : "Not saved");
           return editing ? (
             <FormField
@@ -55,7 +55,7 @@ export function AssistantKeysField() {
               help={data?.[saved] ? "Saved. Leave this empty to keep it." : help}
               className={COLUMN}
             >
-              <Input type="password" autoComplete="off" {...register(name)} />
+              <Input type="password" autoComplete="off" autoFocus={at === 0} {...register(name)} />
             </FormField>
           ) : (
             <div key={name} className={COLUMN}>

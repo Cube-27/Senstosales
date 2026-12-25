@@ -147,24 +147,26 @@ function ExchangeView({ exchange, conversation, onOpen }: Readonly<ExchangeProps
       <p className="ml-8 w-fit max-w-full justify-self-end break-words rounded-md bg-primary-subtle px-3 py-2 role-body-text">
         {question}
       </p>
-      <div aria-live="polite" className="space-y-3">
+      {/* Read out by a screen reader as it changes; the tables and buttons are not. */}
+      <output className="block">
         {state === "working" && (
-          <p className="flex items-center gap-2 role-helper-text">
+          <span className="flex items-center gap-2 role-helper-text">
             <Loading className="size-4 shrink-0 animate-spin" aria-hidden />
             {note}
-          </p>
+          </span>
         )}
-        {state === "stopped" && <p className="role-helper-text">{note}</p>}
-        {state === "failed" && <p className="text-error role-body-text-sm">{note}</p>}
-        {answer !== null && (
-          <AnswerView
-            answer={answer}
-            downloading={conversation.downloading}
-            onDownload={conversation.download}
-            onOpen={onOpen}
-          />
-        )}
-      </div>
+        {state === "stopped" && <span className="role-helper-text">{note}</span>}
+        {state === "failed" && <span className="text-error role-body-text-sm">{note}</span>}
+        {answer !== null && <span className="whitespace-pre-line break-words role-body-text">{answer.text}</span>}
+      </output>
+      {answer !== null && (
+        <AnswerView
+          answer={answer}
+          downloading={conversation.downloading}
+          onDownload={conversation.download}
+          onOpen={onOpen}
+        />
+      )}
       {state === "failed" && exchange === conversation.exchanges.at(-1) && (
         <Button variant="outline" size="sm" onClick={() => conversation.retry(exchange)}>
           <Reset aria-hidden />

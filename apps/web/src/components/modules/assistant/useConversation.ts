@@ -76,9 +76,17 @@ export function useConversation() {
     }
   }
 
+  /** Turns the microphone off and forgets the recording. */
+  function dropRecording(): void {
+    recording.current?.cancel();
+    recording.current = null;
+    setMic("off");
+    setMicProblem("");
+  }
+
   function ask(question: string): void {
     const id = begin();
-    setMicProblem("");
+    dropRecording();
     // A question still being answered gives way to the new one.
     setExchanges((all) => [
       ...all.map((one) => (one.state === "working" ? { ...one, state: "stopped" as const, note: "Stopped." } : one)),
@@ -97,6 +105,7 @@ export function useConversation() {
       return;
     }
     change(exchange.id, { state: "working", note: "Thinking" });
+    dropRecording();
     current.current = exchange.id;
     void follow(exchange.id, () => api.request("assistant.next", { params: { id } }));
   }
@@ -110,12 +119,17 @@ export function useConversation() {
 
   async function speak(): Promise<void> {
     stop();
+    const id = current.current;
     setMicProblem("");
     setMic("starting");
     try {
-      recording.current = await startRecording(() => void endSpeaking());
+      const started = await startRecording(() => void endSpeaking());
+      // The panel was closed, or something else was asked, while the microphone was being turned on.
+      if (current.current !== id) return started.cancel();
+      recording.current = started;
       setMic("listening");
     } catch (error) {
+      if (current.current !== id) return;
       setMic("off");
       setMicProblem(messageOf(error));
     }
@@ -130,28 +144,27 @@ export function useConversation() {
     try {
       const { text } = await api.request("assistant.hear", { body: await taken.stop() });
       if (current.current !== id) return;
-      if (text === "") setMicProblem("Nothing was heard. Speak close to the microphone and try again.");
-      else ask(text);
+      if (text !== "") return ask(text);
+      setMic("off");
+      setMicProblem("Nothing was heard. Speak close to the microphone and try again.");
     } catch (error) {
-      if (current.current === id) setMicProblem(messageOf(error));
-    } finally {
-      setMic((now) => (now === "reading" ? "off" : now));
+      if (current.current !== id) return;
+      setMic("off");
+      setMicProblem(messageOf(error));
     }
   }
 
-  /** Turns the microphone off without asking. */
+  /** Gives up what is being said, in any state. A question being answered goes on. */
   function cancelSpeaking(): void {
-    recording.current?.cancel();
-    recording.current = null;
-    setMic("off");
+    if (mic !== "off") begin();
+    dropRecording();
   }
 
   function startAgain(): void {
     stop();
-    cancelSpeaking();
+    dropRecording();
     conversationId.current = null;
     setExchanges([]);
-    setMicProblem("");
   }
 
   return {

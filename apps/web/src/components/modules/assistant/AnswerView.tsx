@@ -1,4 +1,4 @@
-// An answer (A-30): the sentence, then the app's own figures as a table or labelled bars, then its files. Every figure
+// What an answer shows under its sentence (A-30): the app's own figures as a table or labelled bars, then its files. Every figure
 // arrives formatted from the API, so nothing here can differ from the screens (INV-122).
 import { fmtCount } from "@senstosales/schemas/formatters";
 import { Link } from "@tanstack/react-router";
@@ -36,7 +36,12 @@ function Cells({ row: { cells, opens }, columns, onOpen }: Readonly<CellsProps>)
 
 function ResultTable({ title, columns, rows, onOpen }: Readonly<TableBlock & { onOpen: () => void }>) {
   return (
-    <div className="max-h-96 overflow-auto rounded-md border border-border">
+    <section
+      aria-label={`${title}, rows`}
+      // Focusable, so the rows can be scrolled from the keyboard.
+      tabIndex={0}
+      className="max-h-96 overflow-auto rounded-md border border-border"
+    >
       <table aria-label={title} className="w-full border-collapse">
         <thead className="sticky top-0 bg-surface-sunken">
           <tr>
@@ -55,7 +60,7 @@ function ResultTable({ title, columns, rows, onOpen }: Readonly<TableBlock & { o
           ))}
         </tbody>
       </table>
-    </div>
+    </section>
   );
 }
 
@@ -114,9 +119,9 @@ function BlockView({ block, downloading, onDownload, onOpen }: Readonly<ViewProp
 
 export function AnswerView({ answer, ...view }: Readonly<ViewProps & { answer: Answer }>) {
   const { downloading, onDownload } = view;
+  if (answer.blocks.length + answer.files.length === 0) return null;
   return (
     <div className="space-y-3">
-      <p className="whitespace-pre-line break-words role-body-text">{answer.text}</p>
       {answer.blocks.map((block, at) => (
         <BlockView key={at} block={block} {...view} />
       ))}

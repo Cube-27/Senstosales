@@ -273,10 +273,10 @@ describe("when it fails", () => {
 
 describe("speaking", () => {
   /** A microphone that records `sound`, or refuses. */
-  function stubMicrophone(refuse?: DOMException) {
+  function stubMicrophone(refuse?: DOMException, ready: Promise<void> = Promise.resolve()) {
     const track = { stop: vi.fn() };
     const getUserMedia = vi.fn(() =>
-      refuse ? Promise.reject(refuse) : Promise.resolve({ getTracks: () => [track] } as unknown as MediaStream),
+      refuse ? Promise.reject(refuse) : ready.then(() => ({ getTracks: () => [track] }) as unknown as MediaStream),
     );
     vi.stubGlobal("navigator", Object.assign(navigator, { mediaDevices: { getUserMedia } }));
     vi.stubGlobal(
@@ -332,6 +332,33 @@ describe("speaking", () => {
     const { panel } = await openPanel({});
     await press(panel, "Speak");
     expect(await within(panel).findByText(/The microphone is blocked/)).toBeTruthy();
+  });
+
+  it("closing the panel while the microphone is turning on leaves it off", async () => {
+    let allow = (): void => {};
+    const { track } = stubMicrophone(undefined, new Promise((resolve) => (allow = resolve)));
+    const { panel } = await openPanel({});
+    await press(panel, "Speak");
+    await press(panel, "Close");
+    await act(async () => allow());
+    await waitFor(() => expect(track.stop).toHaveBeenCalled());
+    await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+    expect(await within(panel).findByRole("button", { name: "Speak" })).toBeTruthy();
+  });
+
+  it("closing the panel while the words are being read asks nothing", async () => {
+    stubMicrophone();
+    let hear = (): void => {};
+    const { calls, panel } = await openPanel({
+      "POST /api/assistant/hear": () => new Promise((resolve) => (hear = () => resolve({ text: "late?" }))),
+      "POST /api/assistant/ask": () => done(),
+    });
+    await press(panel, "Speak");
+    await press(panel, "Done");
+    await waitFor(() => expect(calls.some((c) => c.route === "POST /api/assistant/hear")).toBe(true));
+    await press(panel, "Close");
+    await act(async () => hear());
+    expect(calls.some((c) => c.route === "POST /api/assistant/ask")).toBe(false);
   });
 
   it("closing the panel turns the microphone off and sends nothing", async () => {

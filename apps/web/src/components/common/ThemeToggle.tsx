@@ -1,10 +1,10 @@
 import { useState } from "react";
 
-import { cn } from "../../lib/cn.ts";
-import { Moon } from "../../lib/icons.ts";
+import { Moon, Sun } from "../../lib/icons.ts";
 import { applyTheme, storedTheme } from "../../lib/theme.ts";
+import { Button } from "../ui/button.tsx";
 
-/** The header's dark mode switch, filled while dark mode is on. Its word stays the same, so it keeps its size (C8). */
+/** The header's dark mode switch: only an icon, of what it turns on, with the words in its tooltip (owner, 2026-12-25). */
 export function ThemeToggle() {
   const [theme, setTheme] = useState(storedTheme);
   const isDark = theme === "dark";
@@ -14,18 +14,18 @@ export function ThemeToggle() {
     setTheme(next);
   };
 
+  const Icon = isDark ? Sun : Moon;
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size="icon"
+      aria-label="Dark mode"
+      title={isDark ? "Light mode" : "Dark mode"}
       onClick={toggle}
       aria-pressed={isDark}
-      className={cn(
-        "flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-sm px-3 role-body-text-sm transition-colors hover:bg-surface-sunken",
-        isDark && "bg-primary/10 text-accent",
-      )}
     >
-      <Moon className="size-4" aria-hidden />
-      Dark mode
-    </button>
+      <Icon aria-hidden />
+    </Button>
   );
 }

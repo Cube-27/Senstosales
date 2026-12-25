@@ -369,6 +369,7 @@ describe("the assistant's keys (A-30, INV-81)", () => {
     const section = within(screen.getByRole("region", { name: "Assistant" }));
     expect(await section.findByText("Not saved")).toBeTruthy();
     await userEvent.click(section.getByRole("button", { name: "Change" }));
+    expect(document.activeElement).toBe(section.getByLabelText("Claude key"));
     expect(section.getByLabelText<HTMLInputElement>("Groq key").type).toBe("password");
     await userEvent.type(section.getByLabelText("Groq key"), "test-key-1");
     await userEvent.click(section.getByRole("button", { name: "Save keys" }));

@@ -372,6 +372,27 @@ describe("when a step fails", () => {
     expect(app.asked[2]!.messages).toEqual(app.asked[1]!.messages);
   });
 
+  it("a fault half way through a step leaves nothing in the answer to show twice", async () => {
+    const show = use("show", { result: "r1", title: "Orders", as: "table" }, "a");
+    const step = tools(show, use("query", { from: "lots" }, "b"));
+    const app = assistantApp(tools(use("query", { from: "orders" })), step, step, says("Done."));
+    await app.saveKeys();
+    const { conversationId } = await app.client.request("assistant.ask", {
+      body: { conversationId: null, text: "?" },
+    });
+    const params = { id: conversationId };
+    const { load } = DATASETS["lots"]!;
+    Object.assign(DATASETS["lots"]!, { load: () => Promise.reject(new Error("disk")) });
+    try {
+      await expect(app.client.request("assistant.next", { params })).rejects.toThrow();
+    } finally {
+      Object.assign(DATASETS["lots"]!, { load });
+    }
+    await app.client.request("assistant.next", { params });
+    const { answer } = await app.client.request("assistant.next", { params });
+    expect(answer?.blocks.map((block) => block.title)).toEqual(["Orders"]);
+  });
+
   it("a new question after a failed one keeps the turns alternating", async () => {
     const app = assistantApp(new OutsideError("busy", "busy"), says("Fine."));
     await app.saveKeys();
