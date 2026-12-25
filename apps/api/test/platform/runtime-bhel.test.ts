@@ -56,7 +56,7 @@ test("with a scraper, the wizard opens sessions and app exit closes every one", 
   const runtime = await openRuntime({ dataDir, logger: memoryLogger(), scraper });
   const { services } = runtime;
   await services.onboarding.complete(PROFILE);
-  await services.secrets.set("bhel-password", "portal-pass-synthetic");
+  await services.secrets.set({ "bhel-username": "portal-user", "bhel-password": "portal-pass-synthetic" });
 
   await services.bhel!.start();
   await services.bhel!.start();

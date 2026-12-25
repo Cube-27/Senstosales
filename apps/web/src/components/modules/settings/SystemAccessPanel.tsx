@@ -1,6 +1,6 @@
 // The legacy Access Control panel (INV-80): the default-password notice, change password and reset to defaults (the
-// confirmation phrase only, owner answer 19), each with its own button, plus the BHEL portal password, shown only as
-// saved or not (INV-81). Change password and reset end every session, so both return to the login. No length or
+// confirmation phrase only, owner answer 19), each with its own button, plus the BHEL portal login, its
+// password shown only as saved or not (INV-81). Change password and reset end every session, so both return to the login. No length or
 // complexity rule (C11).
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
@@ -13,7 +13,7 @@ import { AlertCircle, ShieldCheck } from "../../../lib/icons.ts";
 import { LOGIN, sessionQuery } from "../../../lib/session.ts";
 import { Button, FormField, Input, useToast } from "../../common/index.ts";
 import { DEFAULT_CREDENTIALS, RESET_PHRASE, USERNAME, useChangePassword, useResetDefaults } from "../auth/useAuth.ts";
-import { BhelPasswordField } from "./BhelPasswordField.tsx";
+import { BhelLoginField } from "./BhelLoginField.tsx";
 import { FormRootError, TextField } from "./ProfileFields.tsx";
 
 const zChangePassword = z
@@ -42,7 +42,7 @@ export function SystemAccessPanel() {
         <ChangePasswordForm />
         <ResetDefaultsForm />
       </div>
-      <BhelPasswordField />
+      <BhelLoginField />
     </div>
   );
 }

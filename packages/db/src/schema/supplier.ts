@@ -41,7 +41,7 @@ export const settings = sqliteTable(
   (t) => [primaryKey({ columns: [t.supplierId, t.key] })],
 );
 
-/** The BHEL portal password; no read API returns it (INV-81). */
+/** The BHEL portal login: username and password. No read API returns the password (INV-81). */
 export const secret = sqliteTable(
   "secret",
   { supplierId: supplierId(), name: text("name").notNull(), value: text("value").notNull() },

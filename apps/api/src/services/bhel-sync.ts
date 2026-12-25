@@ -1,5 +1,5 @@
 // BHEL sync (SPEC-19 §2, ARCHITECTURE §7.5): the login wizard and the `po.scrape` / `srv.scrape` jobs. The wizard opens
-// a scraper session under a new id and shows its captcha; the API adds the supplier code and the stored password to the
+// a scraper session under a new id and shows its captcha; the API adds the stored username and password to the
 // captcha the user typed (INV-81), then takes the OTP. A scrape job names that session id: it lists PO ids (or takes
 // the ones given), then fetches, stores and ingests each page in turn through the folder-import ingest, so a page that
 // cannot be fetched fails as a job event and the others still commit. The session closes when the job ends (INV-100).
@@ -11,7 +11,6 @@ import { ConflictError, NotFoundError, ValidationError, type AppError } from "..
 import { newId } from "../ids.ts";
 import type { DocumentResult, JobHandler, JobHandlers, JobStart } from "../ports/jobs.ts";
 import type { Secrets } from "../ports/secrets.ts";
-import { findSupplier } from "../repositories/supplier.ts";
 import { flagsSummary } from "./folder-import.ts";
 import { ingestPoFile } from "./po-ingest.ts";
 import { ingestSrvFile } from "./srv-ingest.ts";
@@ -61,19 +60,14 @@ const base64 = (bytes: Uint8Array): string => btoa(Array.from(bytes, (byte) => S
 export function bhelWizardService(deps: SourceDocumentDeps & BhelDeps & { secrets: Secrets }) {
   const { scraper, sessions, secrets } = deps;
 
-  /** The supplier code and the stored password, or the step the user must do in Settings first. */
-  async function login(): Promise<{ supplierCode: string; password: string }> {
-    const supplierCode = (await findSupplier(deps.db))?.bhelSupplierCode ?? null;
-    if (supplierCode === null || supplierCode === "") {
-      throw new ConflictError(
-        "bhel-supplier-code-missing",
-        "Add the BHEL supplier code to the supplier details first.",
-      );
-    }
+  /** The stored username and password, or the step the user must do first. */
+  async function login(): Promise<{ username: string; password: string }> {
+    const username = await secrets.get("bhel-username");
     const password = await secrets.get("bhel-password");
-    if (password === null)
-      throw new ConflictError("bhel-password-missing", "Save the BHEL password in Settings first.");
-    return { supplierCode, password };
+    if (username === null || password === null) {
+      throw new ConflictError("bhel-login-missing", "Enter the BHEL username and password first.");
+    }
+    return { username, password };
   }
 
   return {
@@ -95,10 +89,10 @@ export function bhelWizardService(deps: SourceDocumentDeps & BhelDeps & { secret
     /** A wrong captcha answers a fresh one to type, in place (SPEC-19 §4.2). */
     async captcha(sessionId: string, captcha: string): Promise<Step> {
       const open = openSession(sessions, sessionId);
-      const { supplierCode, password } = await login();
+      const { username, password } = await login();
       return answer(async () => {
         try {
-          await open.submitCaptcha(supplierCode, password, captcha);
+          await open.submitCaptcha(username, password, captcha);
           return { step: "otp", message: null };
         } catch (err) {
           if (!(err instanceof ScraperError) || err.code !== "wrong-captcha") throw err;

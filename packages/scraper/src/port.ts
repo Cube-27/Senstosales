@@ -14,8 +14,8 @@ export interface Scraper {
 export interface ScraperSession {
   /** The captcha image as PNG bytes. Called again after a wrong captcha for a fresh one. */
   prepareLogin(): Promise<Uint8Array>;
-  /** Logs in with the supplier code, the stored password and the captcha the user read; resolves at the OTP step. */
-  submitCaptcha(supplierCode: string, password: string, captcha: string): Promise<void>;
+  /** Logs in with the username, the stored password and the captcha the user read; resolves at the OTP step. */
+  submitCaptcha(username: string, password: string, captcha: string): Promise<void>;
   /** Submits the OTP the user received; resolves on the supplier PO page. A wrong OTP may be retried in place. */
   submitOtp(otp: string): Promise<void>;
   /** The PO ids on the supplier PO page; ids that fail `^\d{1,10}$` are dropped (INV-97). */

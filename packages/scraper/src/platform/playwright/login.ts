@@ -1,5 +1,5 @@
 // The login steps on the portal page (ARCHITECTURE §7.5): open the portal, dismiss the notices, shoot the captcha,
-// submit supplier code + password + captcha, detect the OTP step, submit the OTP and confirm by the supplier PO page.
+// submit username + password + captcha, detect the OTP step, submit the OTP and confirm by the supplier PO page.
 // Pages are read as strings by `selectors.ts`; nothing from a page is evaluated or used as a URL (C17). A Playwright
 // failure here becomes `portal-unreachable` in the session guard (session-guard.ts).
 import type { Locator, Page } from "playwright-core";
@@ -45,7 +45,7 @@ export async function openLogin(page: Page): Promise<Uint8Array> {
 
 /** Submits the login form. Resolves `otp` at the OTP step, or `po-list` when the portal skips it (EC-65). */
 export async function submitLogin(page: Page, login: Login): Promise<"otp" | "po-list"> {
-  await page.locator(LOGIN_FORM.supplierCode).fill(login.supplierCode);
+  await page.locator(LOGIN_FORM.username).fill(login.username);
   await page.locator(LOGIN_FORM.password).fill(login.password);
   await page.locator(LOGIN_FORM.captcha).fill(login.captcha);
   await submitAndLoad(page, page.locator(LOGIN_FORM.submit));

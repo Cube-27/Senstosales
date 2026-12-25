@@ -1,9 +1,9 @@
-// SPEC-19 PR 4: the BHEL login wizard and the scrape jobs over the fake scraper. The wizard adds the supplier code and
-// the stored password to the captcha (INV-81) and asks again in place on a wrong captcha or OTP; a scrape job stores
+// SPEC-19 PR 4: the BHEL login wizard and the scrape jobs over the fake scraper. The wizard adds the stored username
+// and password to the captcha (INV-81) and asks again in place on a wrong captcha or OTP; a scrape job stores
 // and ingests each page through the folder-import ingest, a page that cannot be fetched fails alone, cancel holds
 // between documents, and the session closes when the job ends (INV-100). Real node:sqlite and the in-process runner;
 // synthetic pages only (C1).
-import { auditLog, po, sourceDocument, srv, supplier } from "@senstosales/db";
+import { auditLog, po, sourceDocument, srv } from "@senstosales/db";
 import type { NodeDb } from "@senstosales/db/node";
 import { createFakeScraper, createSessions, type FakeScript, type Scraper, type Sessions } from "@senstosales/scraper";
 import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
@@ -36,7 +36,7 @@ let db: NodeDb;
 let runner: JobRunner;
 let sessions: Sessions;
 let http: ReturnType<typeof testApp>;
-let logins: Array<{ supplierCode: string; password: string }>;
+let logins: Array<{ username: string; password: string }>;
 /** Sessions the scraper opened. */
 let opened: number;
 
@@ -51,9 +51,9 @@ async function setup(script: FakeScript = SCRIPT, wrap: (s: Scraper) => Scraper 
       const session = await fake.openSession();
       return {
         ...session,
-        submitCaptcha: (supplierCode, password, captcha) => {
-          logins.push({ supplierCode, password });
-          return session.submitCaptcha(supplierCode, password, captcha);
+        submitCaptcha: (username, password, captcha) => {
+          logins.push({ username, password });
+          return session.submitCaptcha(username, password, captcha);
         },
       };
     },
@@ -67,9 +67,8 @@ async function setup(script: FakeScript = SCRIPT, wrap: (s: Scraper) => Scraper 
 
 beforeEach(async () => {
   db = await supplierDb();
-  await db.batch([db.build.update(supplier).set({ bhelSupplierCode: "TEST-001" })]);
   await setup();
-  await http.send("/api/settings/bhel-password", json("PUT", { password: PASSWORD }));
+  await http.send("/api/settings/bhel-login", json("PUT", { username: "portal-user", password: PASSWORD }));
 });
 afterEach(() => db.close());
 
@@ -115,10 +114,10 @@ describe("the login wizard", () => {
       message: "The OTP was not accepted. Check the e-mail and try again.",
     });
     expect(await http.client.request("bhel.otp", { params, body: { otp: "123456" } })).toEqual({ step: "ready" });
-    // INV-81: the API, not the request, supplies the supplier code and the stored password.
+    // INV-81: the API, not the request, supplies the stored username and password.
     expect(logins).toEqual([
-      { supplierCode: "TEST-001", password: PASSWORD },
-      { supplierCode: "TEST-001", password: PASSWORD },
+      { username: "portal-user", password: PASSWORD },
+      { username: "portal-user", password: PASSWORD },
     ]);
   });
 
@@ -137,23 +136,18 @@ describe("the login wizard", () => {
     expect(JSON.stringify(http.logger.lines)).not.toContain(PASSWORD);
   });
 
-  test("without a saved password, the wizard asks for one in Settings and opens no session", async () => {
-    await http.client.request("settings.clearBhelPassword", {});
+  test.each([
+    ["no saved login", undefined],
+    ["a username but no password", { username: "portal-user" }],
+  ])("with %s, the wizard asks for both and opens no session", async (_case, body) => {
+    await http.client.request("settings.clearBhelLogin", {});
+    if (body) await http.client.request("settings.setBhelLogin", { body });
     const res = await post("/api/bhel/session");
     expect([res.status, await res.json()]).toEqual([
       409,
-      { code: "bhel-password-missing", message: "Save the BHEL password in Settings first." },
+      { code: "bhel-login-missing", message: "Enter the BHEL username and password first." },
     ]);
     expect(opened).toBe(0);
-  });
-
-  test("without a supplier code, the wizard asks for one", async () => {
-    await db.batch([db.build.update(supplier).set({ bhelSupplierCode: null })]);
-    const res = await post("/api/bhel/session");
-    expect([res.status, await res.json()]).toEqual([
-      409,
-      { code: "bhel-supplier-code-missing", message: "Add the BHEL supplier code to the supplier details first." },
-    ]);
   });
 
   test.each([

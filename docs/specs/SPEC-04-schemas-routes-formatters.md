@@ -57,8 +57,8 @@ Quantities and money cross the wire as decimal strings (`"2.5"`, `"719.27966"`) 
 
 ### 4.3 Route table
 
-Resources per §9: auth, onboarding, supplier, settings (incl. BHEL password status/set/clear, never returning the
-value; INV-81), buyers, po (list, detail, stats, upload, manual create/edit, delete, manual dispatched qty), srv
+Resources per §9: auth, onboarding, supplier, settings (incl. BHEL login status/set/clear, never returning the
+password; INV-81), buyers, po (list, detail, stats, upload, manual create/edit, delete, manual dispatched qty), srv
 (list, by-PO list, detail, stats, upload, delete), dc (list, detail, stats, dispatchable items, create, header
 edit, delete, Excel, GC), invoice (list, detail, stats, previews from DC and from PO, create, header edit, delete,
 Excel), reports and exports (SPEC-13), delivery tracker (list, stats, export), flags (list, stats, acknowledge),

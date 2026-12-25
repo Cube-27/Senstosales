@@ -1,4 +1,4 @@
-// The settings page's reads and writes (SPEC-07 supplier, settings, buyers, BHEL password). Each write puts the
+// The settings page's reads and writes (SPEC-07 supplier, settings, buyers). Each write puts the
 // server's answer into the cache, so the forms show what was stored.
 import type { RouteInput, RouteOutput } from "@senstosales/schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -8,7 +8,6 @@ import { api, apiQuery } from "../../../lib/api.ts";
 export const supplierQuery = apiQuery("supplier.get");
 export const settingsQuery = apiQuery("settings.get");
 export const buyersQuery = apiQuery("buyers.list");
-export const bhelPasswordQuery = apiQuery("settings.bhelPassword");
 
 type Buyer = RouteOutput<"buyers.list">[number];
 type BuyerBody = RouteInput<"buyers.create">["body"];
@@ -53,18 +52,4 @@ export function useDeleteBuyer() {
     onSuccess: (_ok, id) =>
       queryClient.setQueryData(buyersQuery.queryKey, (list = []) => list.filter((b) => b.id !== id)),
   });
-}
-
-/** Set or clear the stored BHEL portal password; the answer is only whether one is saved (INV-81). */
-export function useBhelPassword() {
-  const queryClient = useQueryClient();
-  const store = (status: RouteOutput<"settings.bhelPassword">) =>
-    queryClient.setQueryData(bhelPasswordQuery.queryKey, status);
-  return {
-    set: useMutation({
-      mutationFn: (password: string) => api.request("settings.setBhelPassword", { body: { password } }),
-      onSuccess: store,
-    }),
-    clear: useMutation({ mutationFn: () => api.request("settings.clearBhelPassword"), onSuccess: store }),
-  };
 }
