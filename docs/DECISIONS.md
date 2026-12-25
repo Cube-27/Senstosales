@@ -269,3 +269,17 @@ Cross-cutting, process and owner items.
 - Alternatives: Fixed voice commands (the owner wanted "a more smarter agent"); SQL written by the model (runs model output, forbidden by CLAUDE.md §2); speech recognition on the PC (a large download, turned down by the owner); a paid Indian speech service (turned down by the owner).
 - Why: Owner: "i want to turn the whole app agentic voice led"; "access to all data"; "business data leak is not a concern and claude API cost is also not a concern".
 - Reversible: yes.
+
+### D-0673 — What the audit before v0.3.0 changed
+
+- Date: 2026-12-25 · Spec/PR: release audit · Status: decided
+- Decision:
+  - The assistant may write its sentence and its table with the lookup (`say`, `show`). The app fills in the figures and ends the question there, unless the result is empty, zero, limited or an average, which the model must see first. A wrong document number gets the close ones. A new question ends the call of the one before.
+  - A new job or a restore first ends the job rows a closed app left behind (EC-28), which had blocked every later job.
+  - A backup is checked before it counts; a damaged data file makes none, so good backups are not rotated away.
+  - A GEMC number a person typed stays when the page of the order, which never had one, is read again. One that came from the remarks follows the remarks (INV-19).
+  - `INSPECTION AT BHEL` is a value of INSPECTION BY, not a label. Orders stored earlier show it once their page is read again.
+  - The theme and the searches are kept in cookies, since the address of the app has a new port at each start.
+- Alternatives: Stream the reply (the first word came 3 ms before the last); a smaller or faster model (wrong figures, or its own notes shown as the answer).
+- Why: Measured: on everyday questions the median went from about 6.5 s to about 3.5 s with the same figures.
+- Reversible: yes.
