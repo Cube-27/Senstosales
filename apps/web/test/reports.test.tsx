@@ -132,7 +132,7 @@ describe("reports (SPEC-17 PR 4)", () => {
     await screen.findByText("Item 1");
     await userEvent.click(screen.getByRole("button", { name: "Ordered and received" }));
     await screen.findByText("4500001");
-    expect(headers()).toEqual(["", "Order", "Item", "Ordered", "Sent", "Accepted", "Rejected", "Left to send"]);
+    expect(headers()).toEqual(["", "Order", "Item", "Ordered", "Sent", "Received", "Rejected", "Left to send"]);
     expect(
       within(bodyRows()[0] as HTMLElement)
         .getAllByRole("cell")

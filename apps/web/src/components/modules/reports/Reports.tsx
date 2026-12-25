@@ -41,7 +41,7 @@ const TABS = [
   {
     id: "reconciliation",
     label: "Ordered and received",
-    shows: "What was ordered, sent, accepted and rejected, on orders dated between:",
+    shows: "What was ordered, sent, received and rejected, on orders dated between:",
   },
   { id: "dispatch", label: "Goods sent", shows: "Everything sent on challans dated between:" },
 ] as const;
