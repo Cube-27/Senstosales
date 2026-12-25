@@ -17,7 +17,7 @@ test("Back up now saves a manual copy, and Bring back restores it and reloads", 
     backUpNow,
     sections: page.getByRole("group", { name: "Settings sections" }),
     table: panel.getByRole("table"),
-    pager: panel.getByRole("navigation"),
+    pager: panel.locator("nav[aria-label=Pagination]"),
   };
 
   await expectNoLayoutShift(page, fixed, async () => {

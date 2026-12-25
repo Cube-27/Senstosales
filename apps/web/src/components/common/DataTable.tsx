@@ -259,14 +259,36 @@ function BodyState({ state, error, emptyText, colSpan, visibleRows }: Readonly<B
   );
 }
 
+type FootProps = Pick<DataTableProps<never>, "page" | "pageSize" | "total" | "onPage" | "onPageSize" | "fitRows">;
+
+/**
+ * The pager, once there are more than ten rows. A list keeps its empty place, since a filter can bring the pager back
+ * (C8); a document's own lines do not.
+ */
+function Foot({ page, pageSize, total, onPage, onPageSize, fitRows }: Readonly<FootProps>) {
+  // A later page has it whatever the total, so there is a way back from a page that no longer has rows.
+  const paged = total > PAGE_SIZES[0] || page > 1;
+  if (!paged && fitRows) return null;
+  return (
+    <Pagination
+      page={page}
+      pageSize={pageSize}
+      total={total}
+      onPage={onPage}
+      onPageSize={onPageSize}
+      className={cn("border-t border-border", !paged && "invisible")}
+    />
+  );
+}
+
 /**
  * The shared list table (ARCHITECTURE §12.3, C8, INV-70, INV-71) on TanStack Table: fixed layout with each column's
  * own width, single-line cells truncated with a `title`, a body reserved for a full page (short pages padded with
- * `aria-hidden` filler rows), loading/empty/error inside that body with the header and pager mounted, and the pager
- * always there.
+ * `aria-hidden` filler rows), loading/empty/error inside that body with the header mounted, and the pager's place
+ * always kept. The pager shows once the rows are more than the smallest page (owner, D-0675).
  */
 export function DataTable<Row extends RowData>(props: Readonly<DataTableProps<Row>>) {
-  const { columns, rows, pageSize, state, rowHighlight, onRowClick, selection } = props;
+  const { columns, rows, state, rowHighlight, onRowClick, selection } = props;
   const defs = useMemo<ColumnDef<typeof FEATURES, Row>[]>(
     () =>
       columns.map((column) => ({
@@ -390,14 +412,7 @@ export function DataTable<Row extends RowData>(props: Readonly<DataTableProps<Ro
           </table>
         </section>
       </div>
-      <Pagination
-        page={props.page}
-        pageSize={pageSize}
-        total={props.total}
-        onPage={props.onPage}
-        onPageSize={props.onPageSize}
-        className="border-t border-border"
-      />
+      <Foot {...props} />
     </div>
   );
 }

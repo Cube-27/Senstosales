@@ -130,7 +130,7 @@ test("history: lists the earlier writes as sentences, filters by what they are a
     await expect(page.getByRole("cell", { name: event, exact: true }).first()).toBeVisible();
   }
   await expect(page.getByRole("button", { name: /reset|delete|prune/i })).toHaveCount(0);
-  const around = { table: page.locator("table"), pager: page.getByRole("navigation", { name: "Pagination" }) };
+  const around = { table: page.locator("table"), pager: page.locator("nav[aria-label=Pagination]") };
   await expectNoLayoutShift(page, around, async () => {
     await page.getByRole("combobox", { name: "About" }).click();
     await page.getByRole("option", { name: "Challans" }).click();
@@ -148,7 +148,7 @@ test("delivery tracker: counts and quick filters move nothing; Download saves th
   const around = {
     summary: page.getByRole("region", { name: "Page summary" }),
     table: page.locator("table"),
-    pager: page.getByRole("navigation", { name: "Pagination" }),
+    pager: page.locator("nav[aria-label=Pagination]"),
     download: page.getByRole("button", { name: "Download Excel" }),
   };
   await expectNoLayoutShift(page, around, () => page.getByRole("button", { name: /^Late/ }).click());
@@ -173,7 +173,7 @@ test("reports: tabs move nothing; Download saves the tab's workbook and a select
     header: page.getByRole("heading", { level: 1, name: "Daily reports" }),
     tabs: page.getByRole("group", { name: "Report" }),
     table: page.locator("table"),
-    pager: page.getByRole("navigation", { name: "Pagination" }),
+    pager: page.locator("nav[aria-label=Pagination]"),
     download: page.getByRole("button", { name: "Download Excel" }),
   };
   await expectNoLayoutShift(page, around, async () => {

@@ -14,17 +14,17 @@ export interface SaveBarProps {
 }
 
 /**
- * An entry page's foot, always in view: what will be saved, then the buttons. Two lines are
- * always kept for the message, and a longer one scrolls, so the buttons never move (C8).
+ * An entry page's foot, always in view: what will be saved, level with the buttons, and a message under it when there
+ * is one. The height is fixed and a longer message scrolls, so the buttons never move (C8).
  */
 export function SaveBar({ summary, note = null, error, children }: SaveBarProps) {
   return (
     <div className="sticky bottom-0 z-10 -mx-6 -mb-6 flex items-center gap-3 border-t border-border bg-surface px-6 py-3">
-      <div className="min-w-0 flex-1">
-        <p className="truncate role-body-text">{summary}</p>
+      <div className="flex h-12 min-w-0 flex-1 flex-col justify-center">
+        <p className="shrink-0 truncate role-body-text">{summary}</p>
         <p
           role={error === null ? undefined : "alert"}
-          className={cn("h-10 overflow-y-auto role-body-text-sm", error === null ? "text-warning" : "text-error")}
+          className={cn("min-h-0 overflow-y-auto role-body-text-sm", error === null ? "text-warning" : "text-error")}
         >
           {error ?? note}
         </p>
