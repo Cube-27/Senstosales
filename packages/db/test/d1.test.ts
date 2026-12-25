@@ -1,7 +1,7 @@
 // SPEC-05 PR 4: the Db port over the D1 executor, on a local in-memory D1 (miniflare, no account). A failing
 // statement rolls the whole batch back and surfaces as the same typed errors as on node:sqlite.
 import { sql } from "drizzle-orm";
-import { Miniflare } from "miniflare";
+import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 
 import type { Db } from "../src/index.ts";
@@ -11,7 +11,9 @@ let mf: Miniflare;
 let db: Db;
 
 beforeAll(async () => {
-  mf = new Miniflare({ modules: true, script: "export default {}", d1Databases: { DB: "test" } });
+  mf = new Miniflare(
+    convertV4MiniflareOptions({ modules: true, script: "export default {}", d1Databases: { DB: "test" } }),
+  );
   db = openD1Db(await mf.getD1Database("DB"));
   await db.batch([
     db.build.run(sql`CREATE TABLE parent (id TEXT PRIMARY KEY, k INTEGER NOT NULL UNIQUE)`),

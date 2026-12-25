@@ -2,7 +2,11 @@
 // paths, the CSS selectors the browser acts on, and the checks that read a page as a string. A portal change is fixed
 // here and in the fixtures under packages/scraper/fixtures. Taken from the legacy scraper's visible behaviour until the
 // SPEC-01 spike records the live flow (D-0530). Page content is only ever read, never executed or used as a URL (C17).
-import { load } from "cheerio";
+import { selectAll } from "css-select";
+import type { AnyNode, Element } from "domhandler";
+import { textContent } from "domutils";
+import { parse } from "parse5";
+import { adapter as treeAdapter } from "parse5-htmlparser2-tree-adapter";
 
 /** INV-97: the only origin the adapter ever contacts. */
 export const PORTAL_ORIGIN = "https://bpl.bhel.com";
@@ -40,17 +44,15 @@ const PO_ID_LINK = "table tr td:first-child a";
  * step, or anywhere else. */
 export function classifyPage(url: string, html: string): "po-list" | "otp" | "other" {
   if (new URL(url).pathname.toLowerCase().endsWith("/suppliers_po_page.asp")) return "po-list";
-  const $ = load(html);
-  const text = $.text().toLowerCase();
+  const page = parse(html, { treeAdapter });
+  const text = textContent(page).toLowerCase();
   if (text.includes("purchase orders on:") && text.includes("po status")) return "po-list";
-  return $(OTP_INPUT).length > 0 ? "otp" : "other";
+  return selectAll<AnyNode, Element>(OTP_INPUT, page).length > 0 ? "otp" : "other";
 }
 
 /** The texts of the PO id links on the supplier PO page, in page order. The session guard drops any that is not a PO
  * id (INV-97). */
 export function readPoIds(html: string): string[] {
-  const $ = load(html);
-  return $(PO_ID_LINK)
-    .map((_, a) => $(a).text().trim())
-    .get();
+  const page = parse(html, { treeAdapter });
+  return selectAll<AnyNode, Element>(PO_ID_LINK, page).map((link) => textContent(link).trim());
 }

@@ -8,7 +8,7 @@
     "@senstosales/db": "workspace:*",
     "@senstosales/gen": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "miniflare": "4.20260730.0",
+    "miniflare": "5.20261217.1",
     "yaml": "^2.9.1"
   }
 }

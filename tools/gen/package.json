@@ -11,7 +11,7 @@
     "@senstosales/schemas": "workspace:*"
   },
   "devDependencies": {
-    "@tanstack/router-generator": "^1.167.44",
+    "@tanstack/router-generator": "^1.169.3",
     "exceljs": "^4.4.0"
   }
 }

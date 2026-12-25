@@ -119,7 +119,7 @@ function decode(part: string, schema: z.ZodType, value: unknown): unknown {
 
 /** A repeated key (`types=po&types=dc`) is an array; a single one is a string (D-0106). */
 function readQuery(c: Context): Record<string, string | string[]> {
-  const entries = Object.entries(c.req.queries()).map(([key, values]): [string, string | string[]] => [
+  const entries = Object.entries(c.req.queries()).map(([key, values = []]): [string, string | string[]] => [
     key,
     values.length === 1 && values[0] !== undefined ? values[0] : values,
   ]);
