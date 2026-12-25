@@ -261,3 +261,11 @@ Cross-cutting, process and owner items.
 - Alternatives: No cache headers (every load fetched every script and font again).
 - Why: N-PERF-UI: the dashboard and SRV screens settled over 1 s, with fonts queued behind API work.
 - Reversible: yes.
+
+### D-0672 — An assistant in the app answers typed and spoken questions
+
+- Date: 2026-12-25 · Spec/PR: A-30 · Status: decided (owner)
+- Decision: Claude (`claude-opus-5-6`) answers through five read-only tools; Groq (`whisper-large-v3`) turns speech into text. Claude fills in a question as data (filters, groups, totals, sort) over ten datasets and our own code runs it over whole tables in memory. Results are shown, charted and exported by the app, so their figures are never retyped by the model. Both services are called with `fetch`, without an SDK. This part changes nothing; saving, editing and deleting, each after one confirmation, come in a later PR.
+- Alternatives: Fixed voice commands (the owner wanted "a more smarter agent"); SQL written by the model (runs model output, forbidden by CLAUDE.md §2); speech recognition on the PC (a large download, turned down by the owner); a paid Indian speech service (turned down by the owner).
+- Why: Owner: "i want to turn the whole app agentic voice led"; "access to all data"; "business data leak is not a concern and claude API cost is also not a concern".
+- Reversible: yes.

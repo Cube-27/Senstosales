@@ -28,6 +28,8 @@ function settingsApi(extra: FakeApi = {}, isDefaultPassword = false): FakeApi {
     "PUT /api/settings": (body: unknown) => body,
     "GET /api/buyers": [BUYER],
     "GET /api/settings/bhel-login": { username: "portal-user", passwordSaved: true },
+    // Not answered, so its words stay out of the other sections' tests.
+    "GET /api/assistant": () => new Promise(() => {}),
     "GET /api/backups": [],
     ...extra,
   };
@@ -50,6 +52,7 @@ describe("settings save (SPEC-15 PR 3, INV-72)", () => {
     expect(sections.map((button) => button.textContent)).toEqual([
       "Your company",
       "BHEL login",
+      "Assistant",
       "Buyers",
       "Tax and defaults",
       "Backup",
@@ -352,5 +355,39 @@ describe("buyers (SPEC-15 PR 3)", () => {
     await press("Delete buyer");
     await waitFor(() => expect(screen.queryByRole("list", { name: "Buyers" })).toBeNull());
     expect(routes(calls)).toEqual([`DELETE /api/buyers/${BUYER.id}`]);
+  });
+});
+
+describe("the assistant's keys (A-30, INV-81)", () => {
+  const PATH = "PUT /api/assistant/keys";
+  const ONE_SAVED = { "GET /api/assistant": { claudeKeySaved: true, groqKeySaved: false } };
+
+  it("saves only the key that was typed, and never shows it again", async () => {
+    const calls = stubApi(settingsApi({ ...ONE_SAVED, [PATH]: { claudeKeySaved: true, groqKeySaved: true } }));
+    renderApp("/settings");
+    await openSection("Assistant");
+    const section = within(screen.getByRole("region", { name: "Assistant" }));
+    expect(await section.findByText("Not saved")).toBeTruthy();
+    await userEvent.click(section.getByRole("button", { name: "Change" }));
+    expect(document.activeElement).toBe(section.getByLabelText("Claude key"));
+    expect(section.getByLabelText<HTMLInputElement>("Groq key").type).toBe("password");
+    await userEvent.type(section.getByLabelText("Groq key"), "test-key-1");
+    await userEvent.click(section.getByRole("button", { name: "Save keys" }));
+    await waitFor(() => expect(section.getAllByText("Saved")).toHaveLength(2));
+    expect(calls.find((c) => c.route === PATH)?.body).toEqual({ groqKey: "test-key-1" });
+    await userEvent.click(section.getByRole("button", { name: "Change" }));
+    expect(section.getByLabelText<HTMLInputElement>("Groq key").value).toBe("");
+  });
+
+  it("says why a key was not saved and keeps the form open", async () => {
+    stubApi(settingsApi({ ...ONE_SAVED, [PATH]: reply(500, { code: "internal", message: "Something went wrong." }) }));
+    renderApp("/settings");
+    await openSection("Assistant");
+    const section = within(screen.getByRole("region", { name: "Assistant" }));
+    await userEvent.click(section.getByRole("button", { name: "Change" }));
+    await userEvent.type(section.getByLabelText("Claude key"), "test-key-2");
+    await userEvent.click(section.getByRole("button", { name: "Save keys" }));
+    expect((await section.findByRole("alert")).textContent).toBe("Something went wrong.");
+    expect(section.getByLabelText<HTMLInputElement>("Claude key").value).toBe("test-key-2");
   });
 });

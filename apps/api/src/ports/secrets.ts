@@ -1,6 +1,7 @@
-// The Secrets port (ARCHITECTURE §4.1): the BHEL portal login, stored simply (A-17). The password is never returned by
-// the API or written to logs, audit values, exports or error bodies (INV-81).
-export type SecretName = "bhel-username" | "bhel-password";
+// The Secrets port (ARCHITECTURE §4.1): the BHEL portal login and the assistant's Claude and Groq keys, stored simply
+// (A-17). The password and the keys are never returned by the API or written to logs, audit values, exports or error
+// bodies (INV-81).
+export type SecretName = "bhel-username" | "bhel-password" | "claude-key" | "groq-key";
 
 export interface Secrets {
   /** The stored value, or `null` when none is saved. */

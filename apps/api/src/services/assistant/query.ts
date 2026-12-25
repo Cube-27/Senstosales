@@ -1,0 +1,354 @@
+// The assistant's search and totals (INV-122): a question the model fills in as data, run here over plain rows. The model
+// never writes a query of its own (CLAUDE.md §2) and never adds up a figure; sums stay on the domain's integers (C3).
+import {
+  fyOf,
+  type IsoDate,
+  type Money,
+  parseIsoDate,
+  parseMoney,
+  parseQty,
+  type Qty,
+  type Result,
+  sumMoney,
+  sumQty,
+} from "@senstosales/domain";
+import { z } from "zod";
+
+import { byNumber } from "../paging.ts";
+
+export type Kind = "text" | "count" | "qty" | "money" | "rate" | "date" | "month" | "flag" | "percent";
+export type Value = string | number | boolean | null;
+
+export interface Field {
+  readonly label: string;
+  readonly kind: Kind;
+  /** What the model must know to use the field rightly. */
+  readonly note?: string;
+}
+
+/** The record a row opens in the app. */
+export interface Opens {
+  readonly kind: "order" | "receipt" | "challan" | "invoice";
+  readonly id: string;
+}
+
+export interface Row {
+  readonly values: Readonly<Record<string, Value>>;
+  readonly opens: Opens | null;
+  /** The order it belongs to, which a group of its rows opens when they share it. */
+  readonly orderId: string | null;
+}
+
+export interface Column extends Field {
+  readonly key: string;
+}
+
+export interface Table {
+  readonly columns: readonly Column[];
+  readonly rows: readonly { readonly cells: readonly Value[]; readonly opens: Opens | null }[];
+}
+
+const zFilter = z.strictObject({
+  field: z.string().describe("A field of the dataset, or `any` to look in all its text fields."),
+  op: z.enum(["is", "is_not", "contains", "in", "less_than", "at_most", "more_than", "at_least", "empty", "not_empty"]),
+  value: z
+    .union([z.string(), z.number(), z.boolean(), z.array(z.string())])
+    .optional()
+    .describe("Dates as YYYY-MM-DD; a list for `in`; left out for `empty` and `not_empty`."),
+});
+
+export const zQuestion = z.strictObject({
+  from: z.string().describe("The dataset."),
+  where: z.array(zFilter).optional().describe("Every filter must hold."),
+  columns: z.array(z.string()).optional().describe("Fields to list, one row per record. Leave out when totalling."),
+  group_by: z
+    .array(z.strictObject({ field: z.string(), part: z.enum(["day", "month", "year", "financial_year"]).optional() }))
+    .optional()
+    .describe("One result row per distinct value; `part` cuts a date field. Leave out for one overall total."),
+  totals: z
+    .array(
+      z.strictObject({
+        name: z.string().describe("Short plain column name, for example `Total billed`."),
+        fn: z.enum(["count", "count_distinct", "sum", "average", "smallest", "largest", "percent"]),
+        field: z.string().optional().describe("Needed by every function except `count`."),
+        of: z.string().optional().describe("For `percent`: the field whose sum is the 100%."),
+      }),
+    )
+    .optional(),
+  having: z.array(zFilter).optional().describe("Filters on the totals, by their names."),
+  sort: z
+    .array(z.strictObject({ by: z.string(), direction: z.enum(["ascending", "descending"]) }))
+    .optional()
+    .describe("By field name or total name."),
+  limit: z.int().min(1).max(5000).optional().describe("Keep only the first rows, for a top 10."),
+});
+
+export type Question = z.infer<typeof zQuestion>;
+type Filter = z.infer<typeof zFilter>;
+type Total = NonNullable<Question["totals"]>[number];
+
+/** A question that cannot run; the message goes back to the model, which corrects it. */
+export class BadQuestion extends Error {}
+
+const unwrap = <T>(result: Result<T>): T => {
+  if (!result.ok) throw new BadQuestion(result.error);
+  return result.value;
+};
+
+/** A filter's value in the field's own units: `"2.5"` for a quantity is `2500`. */
+function parsed(kind: Kind, value: string | number | boolean): Value {
+  const text = String(value).trim();
+  switch (kind) {
+    case "qty":
+      return unwrap(parseQty(text));
+    case "money":
+    case "rate":
+      return unwrap(parseMoney(text));
+    case "date":
+      return unwrap(parseIsoDate(text));
+    case "count":
+    case "percent": {
+      const number = Number(text);
+      if (text === "" || Number.isNaN(number)) throw new BadQuestion(`Not a number: "${text}"`);
+      return number;
+    }
+    case "flag":
+      return /^(true|yes)$/i.test(text);
+    case "text":
+    case "month":
+      return text.toLowerCase();
+  }
+}
+
+/** Compares two values of one field; documents numbers compare as numbers, and nothing sorts before something. */
+function compare(a: Value, b: Value): number {
+  if (a === null || b === null) return Number(a !== null) - Number(b !== null);
+  return typeof a === "string" && typeof b === "string" ? byNumber(a, b) : Number(a) - Number(b);
+}
+
+const lower = (value: Value): Value => (typeof value === "string" ? value.toLowerCase() : value);
+
+type Test = (value: Value) => boolean;
+
+/** The filter as a test of one value; an empty value passes only `empty`, `is_not` and nothing else. */
+function testOf({ op, value, field }: Filter, kind: Kind): Test {
+  if (op === "empty") return (v) => v === null || v === "";
+  if (op === "not_empty") return (v) => v !== null && v !== "";
+  if (value === undefined) throw new BadQuestion(`The filter on ${field} needs a value.`);
+  if (op === "contains") {
+    if (kind !== "text" && kind !== "date")
+      throw new BadQuestion(`${field} is not text, so \`contains\` cannot be used.`);
+    const text = String(value).trim().toLowerCase();
+    return (v) => v !== null && String(v).toLowerCase().includes(text);
+  }
+  const wanted = [value].flat().map((v) => parsed(kind, v));
+  if (op === "is" || op === "in") return (v) => wanted.includes(lower(v));
+  if (op === "is_not") return (v) => !wanted.includes(lower(v));
+  const to = wanted[0] ?? null;
+  const holds = {
+    less_than: (c: number) => c < 0,
+    at_most: (c: number) => c <= 0,
+    more_than: (c: number) => c > 0,
+    at_least: (c: number) => c >= 0,
+  }[op];
+  return (v) => v !== null && holds(compare(v, to));
+}
+
+export type Fields = Readonly<Record<string, Field>>;
+
+function fieldOf(fields: Fields, name: string): Field {
+  const field = Object.hasOwn(fields, name) ? fields[name] : undefined;
+  if (field === undefined) throw new BadQuestion(`No field "${name}". Use one of: ${Object.keys(fields).join(", ")}.`);
+  return field;
+}
+
+function filtered(fields: Fields, rows: readonly Row[], filters: readonly Filter[]): readonly Row[] {
+  const textFields = Object.keys(fields).filter((name) => fields[name]?.kind === "text");
+  const tests = filters.map((filter) => {
+    if (filter.field !== "any") {
+      const test = testOf(filter, fieldOf(fields, filter.field).kind);
+      return (row: Row) => test(row.values[filter.field] ?? null);
+    }
+    const test = testOf(filter, "text");
+    return (row: Row) => textFields.some((name) => test(row.values[name] ?? null));
+  });
+  return rows.filter((row) => tests.every((test) => test(row)));
+}
+
+const DATE_PARTS = {
+  day: (date: string) => date,
+  month: (date: string) => date.slice(0, 7),
+  year: (date: string) => date.slice(0, 4),
+  financial_year: (date: string) => fyOf(date as IsoDate),
+};
+
+const PART_KINDS = { day: "date", month: "month", year: "text", financial_year: "text" } as const;
+
+type Group = NonNullable<Question["group_by"]>[number];
+
+function groupColumn(fields: Fields, { field: name, part }: Group) {
+  const field = fieldOf(fields, name);
+  if (part === undefined) return { column: { ...field, key: name }, of: (row: Row) => row.values[name] ?? null };
+  if (field.kind !== "date") throw new BadQuestion(`${name} is not a date, so it has no ${part}.`);
+  const cut = DATE_PARTS[part];
+  return {
+    column: { ...field, key: name, kind: PART_KINDS[part] },
+    of: (row: Row) => {
+      const date = row.values[name];
+      return typeof date === "string" ? cut(date) : null;
+    },
+  };
+}
+
+/** The sum of one field's values; money and quantities add as the domain's integers. */
+function sumOf(kind: Kind, values: readonly number[]): number {
+  if (kind === "money") return sumMoney(values as Money[]);
+  if (kind === "qty") return sumQty(values as Qty[]);
+  return values.reduce((total, value) => total + value, 0);
+}
+
+const SUMMED: ReadonlySet<Kind> = new Set(["count", "qty", "money"]);
+const numbers = (rows: readonly Row[], name: string) =>
+  rows.map((row) => row.values[name]).filter((value) => typeof value === "number");
+
+/** A total's column and how it is worked out from a group's rows. */
+function totalColumn(fields: Fields, { name, fn, field: fieldName, of }: Total) {
+  const column = (kind: Kind): Column => ({ key: name, label: name, kind });
+  if (fn === "count") return { column: column("count"), of: (rows: readonly Row[]): Value => rows.length };
+  if (fieldName === undefined) throw new BadQuestion(`The total "${name}" needs a field.`);
+  const { kind } = fieldOf(fields, fieldName);
+  const values = (rows: readonly Row[]) => rows.map((row) => row.values[fieldName] ?? null).filter((v) => v !== null);
+  if (fn === "count_distinct") {
+    return { column: column("count"), of: (rows: readonly Row[]): Value => new Set(values(rows)).size };
+  }
+  if (fn === "smallest" || fn === "largest") {
+    const sign = fn === "smallest" ? 1 : -1;
+    return {
+      column: column(kind),
+      of: (rows: readonly Row[]): Value =>
+        values(rows).reduce<Value>(
+          (best, value) => (best === null || sign * compare(value, best) < 0 ? value : best),
+          null,
+        ),
+    };
+  }
+  if (fn === "average") {
+    if (!SUMMED.has(kind) && kind !== "rate") throw new BadQuestion(`${fieldName} cannot be averaged.`);
+    return {
+      column: column(kind),
+      of: (rows: readonly Row[]): Value => {
+        const all = numbers(rows, fieldName);
+        if (all.length === 0) return null;
+        const mean = sumOf(kind, all) / all.length;
+        // Stored units are whole; an average count, such as days, keeps one decimal.
+        return kind === "count" ? Math.round(mean * 10) / 10 : Math.round(mean);
+      },
+    };
+  }
+  if (!SUMMED.has(kind)) throw new BadQuestion(`${fieldName} cannot be added up.`);
+  if (fn === "sum") {
+    return { column: column(kind), of: (rows: readonly Row[]): Value => sumOf(kind, numbers(rows, fieldName)) };
+  }
+  if (of === undefined || fieldOf(fields, of).kind !== kind) {
+    throw new BadQuestion(`The percent "${name}" needs \`of\`, a field of the same kind as ${fieldName}.`);
+  }
+  return {
+    column: column("percent"),
+    of: (rows: readonly Row[]): Value => {
+      const whole = sumOf(kind, numbers(rows, of));
+      return whole === 0 ? null : Math.round((sumOf(kind, numbers(rows, fieldName)) * 1000) / whole) / 10;
+    },
+  };
+}
+
+/** What a group of rows opens: the record or the order that every row shares. */
+function sharedOpens(rows: readonly Row[]): Opens | null {
+  const [first] = rows;
+  if (first === undefined) return null;
+  if (first.opens !== null && rows.every((row) => row.opens?.id === first.opens?.id)) return first.opens;
+  if (first.orderId === null || rows.some((row) => row.orderId !== first.orderId)) return null;
+  return { kind: "order", id: first.orderId };
+}
+
+function grouped(fields: Fields, rows: readonly Row[], { group_by = [], totals = [] }: Question): Table {
+  const groups = group_by.map((group) => groupColumn(fields, group));
+  // Groups without totals still say how many records each holds.
+  const sums = (totals.length > 0 ? totals : [{ name: "Records", fn: "count" as const }]).map((total) =>
+    totalColumn(fields, total),
+  );
+  const byKey = new Map<string, { keys: Value[]; rows: Row[] }>();
+  // One overall total has a row even when nothing matched: its count is 0.
+  if (groups.length === 0) byKey.set("[]", { keys: [], rows: [] });
+  for (const row of rows) {
+    const keys = groups.map((group) => group.of(row));
+    const key = JSON.stringify(keys);
+    const group = byKey.get(key);
+    if (group) group.rows.push(row);
+    else byKey.set(key, { keys, rows: [row] });
+  }
+  return {
+    columns: [...groups.map((g) => g.column), ...sums.map((s) => s.column)],
+    rows: [...byKey.values()].map((group) => ({
+      cells: [...group.keys, ...sums.map((sum) => sum.of(group.rows))],
+      opens: groups.length === 0 ? null : sharedOpens(group.rows),
+    })),
+  };
+}
+
+const listed = (fields: Fields, rows: readonly Row[], names: readonly string[]): Table => ({
+  columns: names.map((name) => ({ ...fieldOf(fields, name), key: name })),
+  rows: rows.map((row) => ({ cells: names.map((name) => row.values[name] ?? null), opens: row.opens })),
+});
+
+function columnAt(table: Table, name: string): number {
+  const at = table.columns.findIndex((column) => column.key === name);
+  if (at === -1) {
+    throw new BadQuestion(`No column "${name}" to use. Use one of: ${table.columns.map((c) => c.key).join(", ")}.`);
+  }
+  return at;
+}
+
+function having(table: Table, filters: readonly Filter[]): Table {
+  const tests = filters.map((filter) => {
+    const at = columnAt(table, filter.field);
+    return { at, test: testOf(filter, table.columns[at]!.kind) };
+  });
+  return { ...table, rows: table.rows.filter((row) => tests.every(({ at, test }) => test(row.cells[at] ?? null))) };
+}
+
+function sorted(table: Table, sort: NonNullable<Question["sort"]>): Table {
+  const keys = sort.map(({ by, direction }) => ({
+    at: columnAt(table, by),
+    sign: direction === "descending" ? -1 : 1,
+  }));
+  const order = (a: Table["rows"][number], b: Table["rows"][number]) => {
+    for (const { at, sign } of keys) {
+      const by = compare(a.cells[at] ?? null, b.cells[at] ?? null);
+      if (by !== 0) return sign * by;
+    }
+    return 0;
+  };
+  return { ...table, rows: table.rows.toSorted(order) };
+}
+
+/** Answers `question` over a dataset's rows; `defaults` are the columns of a plain list. */
+export function run(question: Question, fields: Fields, defaults: readonly string[], all: readonly Row[]): Table {
+  const rows = filtered(fields, all, question.where ?? []);
+  const totalled = (question.group_by?.length ?? 0) > 0 || (question.totals?.length ?? 0) > 0;
+  if (!totalled) {
+    const columns = question.columns?.length ? question.columns : defaults;
+    // A list may sort by a field it does not show.
+    const extra = (question.sort ?? []).map(({ by }) => by).filter((by) => !columns.includes(by));
+    const table = sorted(listed(fields, rows, [...columns, ...extra]), question.sort ?? []);
+    return firstRows({ columns: table.columns.slice(0, columns.length), rows: table.rows }, question.limit);
+  }
+  return firstRows(
+    sorted(having(grouped(fields, rows, question), question.having ?? []), question.sort ?? []),
+    question.limit,
+  );
+}
+
+const firstRows = ({ columns, rows }: Table, limit = rows.length): Table => ({
+  columns,
+  rows: rows.slice(0, limit).map((row) => ({ ...row, cells: row.cells.slice(0, columns.length) })),
+});

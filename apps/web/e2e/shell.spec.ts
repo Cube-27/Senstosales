@@ -24,3 +24,15 @@ test("the shell serves every screen and the theme switch moves nothing", async (
   );
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
 });
+
+test("the theme changes everywhere at once, with no line or fill fading after the rest", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/po");
+  const toggle = page.getByRole("button", { name: "Dark mode" });
+  await expect(toggle).toBeVisible();
+  const fading = await toggle.evaluate((button: HTMLElement) => {
+    button.click();
+    return document.getAnimations().filter((animation) => animation instanceof CSSTransition).length;
+  });
+  expect(fading).toBe(0);
+});

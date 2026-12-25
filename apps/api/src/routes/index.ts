@@ -4,6 +4,7 @@ import type { Handlers } from "../app.ts";
 import type { HealthDeps } from "../services/health.ts";
 import type { Services } from "../services/index.ts";
 import type { RestoreService } from "../services/restore.ts";
+import { assistantRoutes } from "./assistant.ts";
 import { auditRoutes } from "./audit.ts";
 import { authRoutes } from "./auth.ts";
 import { bhelSyncRoutes } from "./bhel-sync.ts";
@@ -38,6 +39,7 @@ export function apiRoutes(services: Services): Handlers {
     ...jobsRoutes(services.jobs),
     ...jobStagingRoutes(services.folderImport),
     ...(services.bhel && bhelSyncRoutes(services.bhel)),
+    ...(services.assistant && assistantRoutes(services.assistant)),
     ...poRoutes(services.po),
     ...poManualQtyRoutes(services.poManualQty),
     ...poUploadRoutes(services.poIngest),

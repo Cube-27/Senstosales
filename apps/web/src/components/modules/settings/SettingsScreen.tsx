@@ -12,6 +12,7 @@ import { cn } from "../../../lib/cn.ts";
 import { serverErrors, showServerErrors } from "../../../lib/form-errors.ts";
 import { LOGIN } from "../../../lib/session.ts";
 import { Button, ButtonGroup, ConfirmDialog, PageHeader, useToast } from "../../common/index.ts";
+import { AssistantKeysField } from "./AssistantKeysField.tsx";
 import { BackupPanel } from "./BackupPanel.tsx";
 import { BhelLoginField } from "./BhelLoginField.tsx";
 import { BuyersSection } from "./BuyersSection.tsx";
@@ -32,6 +33,7 @@ import { settingsQuery, supplierQuery, useSaveSettings } from "./useSettings.ts"
 const SECTIONS = [
   { id: "company", label: "Your company" },
   { id: "bhel", label: "BHEL login" },
+  { id: "assistant", label: "Assistant" },
   { id: "buyers", label: "Buyers" },
   { id: "tax", label: "Tax and defaults" },
   { id: "backup", label: "Backup" },
@@ -43,6 +45,7 @@ type SectionId = (typeof SECTIONS)[number]["id"];
 const HELP: Record<SectionId, string> = {
   company: "Printed on every challan and invoice.",
   bhel: "Used to get your orders and store receipts from the BHEL website. Saved only on this computer.",
+  assistant: "Lets you ask about your work by typing or speaking. The keys are saved only on this computer.",
   buyers: "The BHEL units you send goods to.",
   tax: "New invoices use the CGST and SGST rates. Invoices you already made do not change.",
   backup: "A copy of all your work. The app makes one by itself on the first start of each day.",
@@ -196,6 +199,9 @@ export function SettingsScreen() {
             {/* Outside the Save form: these save on their own buttons. */}
             <Section id="bhel" shown={section}>
               <BhelLoginField />
+            </Section>
+            <Section id="assistant" shown={section}>
+              <AssistantKeysField />
             </Section>
             <Section id="buyers" shown={section}>
               <BuyersSection />

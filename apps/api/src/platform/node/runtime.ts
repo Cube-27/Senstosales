@@ -13,6 +13,7 @@ import { createServices, type Services } from "../../services/index.ts";
 import { jobWorker } from "../../services/job-worker.ts";
 import { recomputeAllHandlers } from "../../services/recompute.ts";
 import { restoreService, type RestoreService } from "../../services/restore.ts";
+import { createClaude, createGroq } from "../outside.ts";
 import { createBackupFiles } from "./backup-fs.ts";
 import { createClock } from "./clock.ts";
 import { prepareDataDir } from "./data-dir.ts";
@@ -82,7 +83,8 @@ export async function openRuntime({
       db.close();
     }
   };
-  const services = createServices({ db, clock, jobs, storage, ...(bhel && { bhel }) });
+  const assistant = { model: createClaude(), speech: createGroq(), logger };
+  const services = createServices({ db, clock, jobs, storage, assistant, ...(bhel && { bhel }) });
   return {
     db,
     services,

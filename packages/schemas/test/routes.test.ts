@@ -128,6 +128,18 @@ const RESOURCES: [string, string[]][] = [
   ["search", ["search.query"]],
   ["dashboard", ["dashboard.summary", "dashboard.activity"]],
   ["health", ["health.get"]],
+  [
+    "assistant",
+    [
+      "assistant.status",
+      "assistant.setKeys",
+      "assistant.clearKeys",
+      "assistant.hear",
+      "assistant.ask",
+      "assistant.next",
+      "assistant.resultExcel",
+    ],
+  ],
 ];
 
 describe("every ARCHITECTURE §9 resource has its routes", () => {

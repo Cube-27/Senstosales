@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { AssistantButton } from "./AssistantButton.tsx";
 import { GlobalSearch } from "./GlobalSearch.tsx";
 import { HeaderActions } from "./HeaderActions.tsx";
 import { SidebarNav } from "./SidebarNav.tsx";
@@ -7,7 +8,7 @@ import { ThemeToggle } from "./ThemeToggle.tsx";
 import { ToastProvider } from "./Toast.tsx";
 
 /**
- * The app shell: sidebar, header (search, shortcuts, page actions slot, theme) and the scrolling content area.
+ * The app shell: sidebar, header (search, shortcuts, page actions slot, theme, Ask) and the scrolling content area.
  * Screens that set `data-auth-screen="true"` (login) hide the sidebar and header (`globals.css`).
  */
 export function AppChrome({ children }: { readonly children: ReactNode }) {
@@ -24,6 +25,7 @@ export function AppChrome({ children }: { readonly children: ReactNode }) {
               <HeaderActions />
               <div id="header-action-portal" />
               <ThemeToggle />
+              <AssistantButton />
             </div>
           </header>
           <main className="app-shell-main flex-1 overflow-y-auto bg-background">

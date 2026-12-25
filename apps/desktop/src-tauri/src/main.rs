@@ -3,7 +3,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use std::path::PathBuf;
 
-use tauri::Manager;
+use tauri::{
+    webview::{PermissionKind, PermissionResponse},
+    Manager,
+};
 use tauri_plugin_log::{log::LevelFilter, Target, TargetKind};
 
 fn main() {
@@ -35,6 +38,12 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         // Endpoint and public key are in tauri.conf.json; the shell page drives check, download and install.
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // The app window may use the microphone for the assistant (A-30): its address changes at every start, so Windows
+        // would ask each time. Everything else keeps the default.
+        .on_permission_request(|webview, kind| match kind {
+            PermissionKind::Microphone if webview.label() == "main" => PermissionResponse::Allow,
+            _ => PermissionResponse::Default,
+        })
         .run(tauri::generate_context!())
         .expect("SenstoSales could not open its window");
 }

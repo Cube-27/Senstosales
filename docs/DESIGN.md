@@ -17,7 +17,8 @@ question: is this easier than doing the same job in Excel?
 2. **Work first.** What the user came to do is on screen at 1366×768 without scrolling. Totals and history come after.
 3. **Plain words.** Use the word list below. No abbreviations in headings unless they are printed on the document.
 4. **One main button**, named for what it does ("Save challan", not "Submit"). Every other button is outlined or
-   plain. An icon never stands alone: it has a word beside it. (Exception: a row's calendar or close button.)
+   plain. An icon never stands alone: it has a word beside it. (Exceptions: a row's calendar
+   or close button, and the header's light and dark switch.)
 5. **Never cut a number, date or code.** A column is wide enough for the longest one. Only names and descriptions may
    end in "…", with the full text in the title.
 6. **No pop-up to confirm saving.** Show what will be saved in the save bar. Ask only before something is deleted or
@@ -58,6 +59,16 @@ Dialogs that change a few fields use `FormField`, labels above.
 - Home lists the work that is waiting, one row per job with its button. Figures come below.
 - Charts are plain bars, labelled with their values. No gauges, rings, funnels or decorative graphics.
 
+## The assistant
+
+- One **Ask** button at the right end of the header, on every screen. The panel lies over the right side of the page: nothing moves, and a
+  record opened from an answer can be read beside it. **Full screen** gives wide tables the whole page beside the sidebar; opening a record
+  goes back to the side.
+- An answer starts with one short sentence that holds the figure. A list or a comparison is a table or plain bars under
+  it, with an Excel button. An order, challan or invoice in a table opens when clicked.
+- While it works it says what it is looking at ("Looking through orders"). When it fails it says why and offers Try again.
+- Speaking starts and ends with a press, and what was heard is shown as the question, so a wrong number is seen.
+
 ## Word list
 
 | Use                          | Not                                                   |
@@ -76,6 +87,7 @@ Dialogs that change a few fields use `FormField`, labels above.
 | Save, Change, Delete         | Submit, commit, update, edit, purge                   |
 | Log in, Log out              | Authenticate, session established, local access       |
 | Backup, Bring back a backup  | Restore point, snapshot, restore                      |
+| Ask, assistant               | AI, agent, bot, chat, prompt                          |
 | Late, days late              | Overdue, slippage                                     |
 
 Sentence case everywhere; the only capitals are the titles printed on the documents. Short sentences. No "please",

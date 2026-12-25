@@ -9674,6 +9674,995 @@
         }
       }
     },
+    "/api/assistant": {
+      "get": {
+        "operationId": "assistant.status",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "claudeKeySaved": {
+                      "type": "boolean"
+                    },
+                    "groqKeySaved": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "claudeKeySaved",
+                    "groqKeySaved"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error: `{ code, message, details? }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assistant/keys": {
+      "put": {
+        "operationId": "assistant.setKeys",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "claudeKey": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "groqKey": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "claudeKeySaved": {
+                      "type": "boolean"
+                    },
+                    "groqKeySaved": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "claudeKeySaved",
+                    "groqKeySaved"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error: `{ code, message, details? }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "assistant.clearKeys",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "claudeKeySaved": {
+                      "type": "boolean"
+                    },
+                    "groqKeySaved": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "claudeKeySaved",
+                    "groqKeySaved"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error: `{ code, message, details? }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assistant/hear": {
+      "post": {
+        "operationId": "assistant.hear",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "audio": {
+                    "type": "string",
+                    "minLength": 1,
+                    "format": "base64",
+                    "contentEncoding": "base64",
+                    "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
+                  },
+                  "type": {
+                    "type": "string",
+                    "pattern": "^audio\\/[\\w.+-]+(;.*)?$"
+                  }
+                },
+                "required": [
+                  "audio",
+                  "type"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error: `{ code, message, details? }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assistant/ask": {
+      "post": {
+        "operationId": "assistant.ask",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "conversationId": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Id"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "conversationId",
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "conversationId": {
+                      "$ref": "#/components/schemas/Id"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "working",
+                        "done",
+                        "failed"
+                      ]
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "answer": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "text": {
+                              "type": "string"
+                            },
+                            "blocks": {
+                              "type": "array",
+                              "items": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "table"
+                                      },
+                                      "resultId": {
+                                        "$ref": "#/components/schemas/Id"
+                                      },
+                                      "title": {
+                                        "type": "string"
+                                      },
+                                      "columns": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "label": {
+                                              "type": "string"
+                                            },
+                                            "numeric": {
+                                              "type": "boolean"
+                                            }
+                                          },
+                                          "required": [
+                                            "label",
+                                            "numeric"
+                                          ]
+                                        }
+                                      },
+                                      "rows": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "cells": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "opens": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "kind": {
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "order",
+                                                        "receipt",
+                                                        "challan",
+                                                        "invoice"
+                                                      ]
+                                                    },
+                                                    "id": {
+                                                      "$ref": "#/components/schemas/Id"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "kind",
+                                                    "id"
+                                                  ]
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "cells",
+                                            "opens"
+                                          ]
+                                        }
+                                      },
+                                      "total": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "resultId",
+                                      "title",
+                                      "columns",
+                                      "rows",
+                                      "total"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "bars"
+                                      },
+                                      "resultId": {
+                                        "$ref": "#/components/schemas/Id"
+                                      },
+                                      "title": {
+                                        "type": "string"
+                                      },
+                                      "bars": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "label": {
+                                              "type": "string"
+                                            },
+                                            "value": {
+                                              "type": "string"
+                                            },
+                                            "percent": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 100
+                                            }
+                                          },
+                                          "required": [
+                                            "label",
+                                            "value",
+                                            "percent"
+                                          ]
+                                        }
+                                      },
+                                      "total": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "resultId",
+                                      "title",
+                                      "bars",
+                                      "total"
+                                    ]
+                                  }
+                                ]
+                              }
+                            },
+                            "files": {
+                              "type": "array",
+                              "items": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "file": {
+                                        "type": "string",
+                                        "const": "result"
+                                      },
+                                      "id": {
+                                        "$ref": "#/components/schemas/Id"
+                                      },
+                                      "label": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "file",
+                                      "id",
+                                      "label"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "file": {
+                                        "type": "string",
+                                        "enum": [
+                                          "challan",
+                                          "certificate",
+                                          "invoice"
+                                        ]
+                                      },
+                                      "id": {
+                                        "$ref": "#/components/schemas/Id"
+                                      },
+                                      "label": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "file",
+                                      "id",
+                                      "label"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "file": {
+                                        "type": "string",
+                                        "enum": [
+                                          "order_register",
+                                          "challan_register",
+                                          "invoice_register",
+                                          "pending_report",
+                                          "reconciliation_report",
+                                          "dispatch_report",
+                                          "delivery_report"
+                                        ]
+                                      },
+                                      "from": {
+                                        "$ref": "#/components/schemas/IsoDate"
+                                      },
+                                      "to": {
+                                        "$ref": "#/components/schemas/IsoDate"
+                                      },
+                                      "label": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "file",
+                                      "label"
+                                    ]
+                                  }
+                                ]
+                              }
+                            },
+                            "open": {
+                              "anyOf": [
+                                {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "order",
+                                            "receipt",
+                                            "challan",
+                                            "invoice"
+                                          ]
+                                        },
+                                        "id": {
+                                          "$ref": "#/components/schemas/Id"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "id"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "screen": {
+                                          "type": "string",
+                                          "enum": [
+                                            "home",
+                                            "orders",
+                                            "receipts",
+                                            "challans",
+                                            "invoices",
+                                            "reports",
+                                            "deliveries",
+                                            "mismatches",
+                                            "history",
+                                            "new_challan",
+                                            "new_invoice",
+                                            "bhel_sync",
+                                            "settings"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "screen"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "text",
+                            "blocks",
+                            "files",
+                            "open"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "conversationId",
+                    "state",
+                    "note",
+                    "answer"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error: `{ code, message, details? }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assistant/{id}/next": {
+      "post": {
+        "operationId": "assistant.next",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "conversationId": {
+                      "$ref": "#/components/schemas/Id"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "working",
+                        "done",
+                        "failed"
+                      ]
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "answer": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "text": {
+                              "type": "string"
+                            },
+                            "blocks": {
+                              "type": "array",
+                              "items": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "table"
+                                      },
+                                      "resultId": {
+                                        "$ref": "#/components/schemas/Id"
+                                      },
+                                      "title": {
+                                        "type": "string"
+                                      },
+                                      "columns": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "label": {
+                                              "type": "string"
+                                            },
+                                            "numeric": {
+                                              "type": "boolean"
+                                            }
+                                          },
+                                          "required": [
+                                            "label",
+                                            "numeric"
+                                          ]
+                                        }
+                                      },
+                                      "rows": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "cells": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "opens": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "kind": {
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "order",
+                                                        "receipt",
+                                                        "challan",
+                                                        "invoice"
+                                                      ]
+                                                    },
+                                                    "id": {
+                                                      "$ref": "#/components/schemas/Id"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "kind",
+                                                    "id"
+                                                  ]
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "cells",
+                                            "opens"
+                                          ]
+                                        }
+                                      },
+                                      "total": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "resultId",
+                                      "title",
+                                      "columns",
+                                      "rows",
+                                      "total"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "bars"
+                                      },
+                                      "resultId": {
+                                        "$ref": "#/components/schemas/Id"
+                                      },
+                                      "title": {
+                                        "type": "string"
+                                      },
+                                      "bars": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "label": {
+                                              "type": "string"
+                                            },
+                                            "value": {
+                                              "type": "string"
+                                            },
+                                            "percent": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 100
+                                            }
+                                          },
+                                          "required": [
+                                            "label",
+                                            "value",
+                                            "percent"
+                                          ]
+                                        }
+                                      },
+                                      "total": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "resultId",
+                                      "title",
+                                      "bars",
+                                      "total"
+                                    ]
+                                  }
+                                ]
+                              }
+                            },
+                            "files": {
+                              "type": "array",
+                              "items": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "file": {
+                                        "type": "string",
+                                        "const": "result"
+                                      },
+                                      "id": {
+                                        "$ref": "#/components/schemas/Id"
+                                      },
+                                      "label": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "file",
+                                      "id",
+                                      "label"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "file": {
+                                        "type": "string",
+                                        "enum": [
+                                          "challan",
+                                          "certificate",
+                                          "invoice"
+                                        ]
+                                      },
+                                      "id": {
+                                        "$ref": "#/components/schemas/Id"
+                                      },
+                                      "label": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "file",
+                                      "id",
+                                      "label"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "file": {
+                                        "type": "string",
+                                        "enum": [
+                                          "order_register",
+                                          "challan_register",
+                                          "invoice_register",
+                                          "pending_report",
+                                          "reconciliation_report",
+                                          "dispatch_report",
+                                          "delivery_report"
+                                        ]
+                                      },
+                                      "from": {
+                                        "$ref": "#/components/schemas/IsoDate"
+                                      },
+                                      "to": {
+                                        "$ref": "#/components/schemas/IsoDate"
+                                      },
+                                      "label": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "file",
+                                      "label"
+                                    ]
+                                  }
+                                ]
+                              }
+                            },
+                            "open": {
+                              "anyOf": [
+                                {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "order",
+                                            "receipt",
+                                            "challan",
+                                            "invoice"
+                                          ]
+                                        },
+                                        "id": {
+                                          "$ref": "#/components/schemas/Id"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "id"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "screen": {
+                                          "type": "string",
+                                          "enum": [
+                                            "home",
+                                            "orders",
+                                            "receipts",
+                                            "challans",
+                                            "invoices",
+                                            "reports",
+                                            "deliveries",
+                                            "mismatches",
+                                            "history",
+                                            "new_challan",
+                                            "new_invoice",
+                                            "bhel_sync",
+                                            "settings"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "screen"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "text",
+                            "blocks",
+                            "files",
+                            "open"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "conversationId",
+                    "state",
+                    "note",
+                    "answer"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error: `{ code, message, details? }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assistant/results/{id}/excel": {
+      "get": {
+        "operationId": "assistant.resultExcel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A file, named by `Content-Disposition`.",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "default": {
+            "description": "An error: `{ code, message, details? }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/search": {
       "get": {
         "operationId": "search.query",
