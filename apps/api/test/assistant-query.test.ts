@@ -133,6 +133,41 @@ describe("totals", () => {
     expect(shown("count", 3.7)).toBe("3.7");
   });
 
+  it("counts documents once each, though their numbers repeat every year", () => {
+    const again = [...ROWS, { ...ROWS[0]!, opens: { kind: "invoice" as const, id: "NEXT-YEAR" } }, ROWS[0]!];
+    const totals: Question["totals"] = [
+      { name: "Bills", fn: "count_records" },
+      { name: "Numbers", fn: "count_distinct", field: "invoice" },
+      { name: "Lines", fn: "count" },
+    ];
+    expect(run({ from: "invoices", totals }, FIELDS, [], again).rows[0]?.cells).toEqual([5, 4, 6]);
+  });
+
+  it("counts only the filled values of a named field", () => {
+    expect(cells({ totals: [{ name: "With a buyer", fn: "count", field: "buyer" }] })).toEqual([[3]]);
+  });
+
+  it("gives each group's share of the rows and of a sum", () => {
+    const totals: Question["totals"] = [
+      { name: "Rows %", fn: "share" },
+      { name: "Billed %", fn: "share", field: "total" },
+    ];
+    // 2 of 4 rows each; 12.5 of 13.5 rupees is 92.6%.
+    expect(cells({ group_by: [{ field: "late" }], totals })).toEqual([
+      [false, 50, 7.4],
+      [true, 50, 92.6],
+    ]);
+  });
+
+  it("puts empty values last in both directions, and says how many a limit left out", () => {
+    const list = (direction: "ascending" | "descending") =>
+      cells({ columns: ["invoice"], sort: [{ by: "day", direction }] });
+    expect(list("ascending").flat()).toEqual(["9", "10", "11", "12"]);
+    expect(list("descending").flat()).toEqual(["11", "10", "9", "12"]);
+    expect(JSON.parse(forModel("r1", ask({ limit: 1 })))).toMatchObject({ rows_in_all: 1, matched_before_limit: 4 });
+    expect(JSON.parse(forModel("r1", ask({ limit: 4 })))).not.toHaveProperty("matched_before_limit");
+  });
+
   it("answers 0 when nothing matches", () => {
     const where: Question["where"] = [{ field: "buyer", op: "is", value: "nobody" }];
     expect(cells({ where, totals: [{ name: "Bills", fn: "count" }] })).toEqual([[0]]);
@@ -148,6 +183,11 @@ describe("questions that cannot run say why", () => {
     ["needs `of`", { totals: [{ name: "x", fn: "percent", field: "qty", of: "total" }] }],
     ["is not a date", { group_by: [{ field: "buyer", part: "month" }] }],
     ['No column "Sum"', { group_by: [{ field: "buyer" }], sort: [{ by: "Sum", direction: "ascending" }] }],
+    ["`any` works only", { where: [{ field: "any", op: "is_not", value: "Unit A" }] }],
+    ["`any` works only", { where: [{ field: "any", op: "empty" }] }],
+    ["`having` filters totals", { having: [{ field: "total", op: "more_than", value: 5 }] }],
+    ["`columns` lists records", { columns: ["buyer"], group_by: [{ field: "buyer" }] }],
+    ['called "buyer"', { group_by: [{ field: "buyer" }], totals: [{ name: "buyer", fn: "count" }] }],
     ["is not text", { where: [{ field: "qty", op: "contains", value: "5" }] }],
   ])("%s", (message, question) => {
     expect(() => ask(question)).toThrow(BadQuestion);
@@ -190,6 +230,25 @@ describe("results as people see them", () => {
       ],
     });
     expect(() => barsBlock(result, "By month", ["day"], "day")).toThrow("is not a number");
+  });
+
+  it("keeps one date cut two ways apart, each under its own name", () => {
+    const both = ask({
+      group_by: [
+        { field: "day", part: "financial_year" },
+        { field: "day", part: "month" },
+      ],
+      where: [{ field: "invoice", op: "is", value: "9" }],
+    });
+    expect(tableBlock({ id: "R", table: both, title: "" }, "")).toMatchObject({
+      columns: [{ label: "Invoice date (financial year)" }, { label: "Invoice date (month)" }, { label: "Records" }],
+      rows: [{ cells: ["2025-26", "Mar 2026", "1"] }],
+    });
+  });
+
+  it("refuses bars for a figure below zero, which has no length", () => {
+    const below = { ...table, rows: [{ cells: ["2026-03", -5_00000], opens: null }] };
+    expect(() => barsBlock({ ...result, table: below }, "", ["day"], "Billed")).toThrow("goes below zero");
   });
 
   it("gives the model the first 60 rows and says there are more", () => {

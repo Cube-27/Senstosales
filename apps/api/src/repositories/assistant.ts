@@ -61,7 +61,6 @@ export const allOrderItems = (db: Db) =>
         poItemId: poItem.id,
         status: poItem.status,
         rate: poItem.rate,
-        itemValue: poItem.itemValue,
         ordQty: poItem.ordQty,
         dspQty: poItem.dspQty,
         rcdQty: poItem.rcdQty,
@@ -105,6 +104,7 @@ export const allReceiptLines = (db: Db) =>
         financialYear: srv.financialYear,
         poNumber: srv.poNumber,
         poId: srv.poId,
+        poItemId: srvItem.poItemId,
         poItemNo: srvItem.poItemNo,
         materialCode: srvItem.materialCode,
         description: poItem.description,
@@ -208,6 +208,8 @@ export const allInvoiceLines = (db: Db) =>
       .select({
         ...ORDER,
         ...ITEM,
+        // The invoice's own, which may be edited apart from the order's.
+        gemcNumber: invoice.gemcNumber,
         invoiceId: invoice.id,
         number: invoice.number,
         invoiceDate: invoice.invoiceDate,

@@ -7,6 +7,7 @@ import {
   linePackets,
   manualPoValue,
   poUninvoicedQty,
+  sentNotBilledQty,
   supplyProgressPct,
 } from "../src/index.ts";
 import { money, qty } from "./unwrap.ts";
@@ -178,5 +179,17 @@ describe("linePackets (INV-117)", () => {
     [7, 7],
   ])("%s entered counts as %s", (entered, counted) => {
     expect(linePackets(entered)).toBe(counted);
+  });
+});
+
+describe("sent and not billed", () => {
+  // ordered, sent, left to bill (ordered − billed) -> sent and on no invoice
+  it.each([
+    [10_000, 6_000, 10_000, 6_000],
+    [10_000, 6_000, 6_000, 2_000],
+    [10_000, 6_000, 4_000, 0],
+    [10_000, 0, -2_000, 0],
+  ])("of %i ordered, %i sent, %i left to bill: %i", (ord, dsp, left, expected) => {
+    expect(sentNotBilledQty({ ordQty: ord as Qty, dspQty: dsp as Qty, uninvoicedQty: left as Qty })).toBe(expected);
   });
 });

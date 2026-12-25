@@ -27,12 +27,18 @@ export const defaultReportRange = (today: IsoDate): { from: IsoDate; to: IsoDate
   to: today,
 });
 
+/** Days from the PO date to its first SRV; `null` when the SRV is dated before the PO (D-0102). */
+export function leadTimeDays(poDate: IsoDate, firstSrvDate: IsoDate): number | null {
+  const days = daysBetween(poDate, firstSrvDate);
+  return days < 0 ? null : days;
+}
+
 /**
  * The mean days from PO date to the PO's first SRV, over POs whose first SRV is not earlier than the PO date, in
  * whole days rounded half up (D-0102); `null` when no PO qualifies.
  */
 export function averageLeadTimeDays(pos: readonly { poDate: IsoDate; firstSrvDate: IsoDate }[]): number | null {
-  const days = pos.map((p) => daysBetween(p.poDate, p.firstSrvDate)).filter((d) => d >= 0);
+  const days = pos.map((p) => leadTimeDays(p.poDate, p.firstSrvDate)).filter((d) => d !== null);
   if (days.length === 0) return null;
   const total = days.reduce((sum, d) => sum + d, 0);
   return Math.floor((2 * total + days.length) / (2 * days.length));

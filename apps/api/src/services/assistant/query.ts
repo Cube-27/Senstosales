@@ -3,12 +3,15 @@
 import {
   fyOf,
   type IsoDate,
+  meanCount,
+  meanOf,
   type Money,
   parseIsoDate,
   parseMoney,
   parseQty,
   type Qty,
   type Result,
+  sharePct,
   sumMoney,
   sumQty,
 } from "@senstosales/domain";
@@ -46,6 +49,8 @@ export interface Column extends Field {
 export interface Table {
   readonly columns: readonly Column[];
   readonly rows: readonly { readonly cells: readonly Value[]; readonly opens: Opens | null }[];
+  /** How many rows there were, when a limit left some out. */
+  readonly matched?: number;
 }
 
 const zFilter = z.strictObject({
@@ -69,8 +74,22 @@ export const zQuestion = z.strictObject({
     .array(
       z.strictObject({
         name: z.string().describe("Short plain column name, for example `Total billed`."),
-        fn: z.enum(["count", "count_distinct", "sum", "average", "smallest", "largest", "percent"]),
-        field: z.string().optional().describe("Needed by every function except `count`."),
+        fn: z
+          .enum([
+            "count",
+            "count_records",
+            "count_distinct",
+            "sum",
+            "average",
+            "smallest",
+            "largest",
+            "percent",
+            "share",
+          ])
+          .describe(
+            "`count` is rows, or rows where `field` is filled in. `count_records` is the different orders, receipts, challans or invoices the rows belong to; use it to count documents. `share` is this group's percent of all the groups together, of the sum of `field` or else of the rows.",
+          ),
+        field: z.string().optional().describe("Needed by every function except `count`, `count_records` and `share`."),
         of: z.string().optional().describe("For `percent`: the field whose sum is the 100%."),
       }),
     )
@@ -162,6 +181,9 @@ function fieldOf(fields: Fields, name: string): Field {
   return field;
 }
 
+/** The tests that make sense of "some text field". "No field is" and "some field is empty" would pass nearly every row. */
+const ANY_OPS: ReadonlySet<Filter["op"]> = new Set(["contains", "is", "in"]);
+
 function filtered(fields: Fields, rows: readonly Row[], filters: readonly Filter[]): readonly Row[] {
   const textFields = Object.keys(fields).filter((name) => fields[name]?.kind === "text");
   const tests = filters.map((filter) => {
@@ -169,6 +191,8 @@ function filtered(fields: Fields, rows: readonly Row[], filters: readonly Filter
       const test = testOf(filter, fieldOf(fields, filter.field).kind);
       return (row: Row) => test(row.values[filter.field] ?? null);
     }
+    if (!ANY_OPS.has(filter.op))
+      throw new BadQuestion("`any` works only with `contains`, `is` and `in`. Name the field.");
     const test = testOf(filter, "text");
     return (row: Row) => textFields.some((name) => test(row.values[name] ?? null));
   });
@@ -211,54 +235,72 @@ const SUMMED: ReadonlySet<Kind> = new Set(["count", "qty", "money"]);
 const numbers = (rows: readonly Row[], name: string) =>
   rows.map((row) => row.values[name]).filter((value) => typeof value === "number");
 
-/** A total's column and how it is worked out from a group's rows. */
-function totalColumn(fields: Fields, { name, fn, field: fieldName, of }: Total) {
-  const column = (kind: Kind): Column => ({ key: name, label: name, kind });
-  if (fn === "count") return { column: column("count"), of: (rows: readonly Row[]): Value => rows.length };
-  if (fieldName === undefined) throw new BadQuestion(`The total "${name}" needs a field.`);
-  const { kind } = fieldOf(fields, fieldName);
-  const values = (rows: readonly Row[]) => rows.map((row) => row.values[fieldName] ?? null).filter((v) => v !== null);
-  if (fn === "count_distinct") {
-    return { column: column("count"), of: (rows: readonly Row[]): Value => new Set(values(rows)).size };
-  }
-  if (fn === "smallest" || fn === "largest") {
-    const sign = fn === "smallest" ? 1 : -1;
+/** The document a row belongs to; a row of none stands for itself. */
+const recordOf = (row: Row): unknown => row.opens?.id ?? row;
+
+/** How a total is worked out from a group's rows, and the kind of figure it gives. */
+interface Measure {
+  readonly kind: Kind;
+  of(rows: readonly Row[]): Value;
+}
+
+/** Totals that need no field. */
+function rowMeasure({ fn, field }: Total, every: readonly Row[]): Measure | null {
+  if (fn === "count_records") return { kind: "count", of: (rows) => new Set(rows.map(recordOf)).size };
+  if (field !== undefined) return null;
+  if (fn === "count") return { kind: "count", of: (rows) => rows.length };
+  return fn === "share" ? { kind: "percent", of: (rows) => sharePct(rows.length, every.length) } : null;
+}
+
+/** Totals of any field's values, whatever its kind; empty ones do not count. */
+function valueMeasure({ fn }: Total, name: string, kind: Kind): Measure | null {
+  const values = (rows: readonly Row[]) => rows.map((row) => row.values[name] ?? null).filter((v) => v !== null);
+  if (fn === "count") return { kind: "count", of: (rows) => values(rows).length };
+  if (fn === "count_distinct") return { kind: "count", of: (rows) => new Set(values(rows)).size };
+  if (fn !== "smallest" && fn !== "largest") return null;
+  const sign = fn === "smallest" ? 1 : -1;
+  const better = (best: Value, value: Value) => (best === null || sign * compare(value, best) < 0 ? value : best);
+  return { kind, of: (rows) => values(rows).reduce<Value>(better, null) };
+}
+
+/** Totals that add a field up. */
+function sumMeasure(fields: Fields, { name, fn, of }: Total, field: string, every: readonly Row[]): Measure {
+  const { kind } = fieldOf(fields, field);
+  if (fn === "average" && (SUMMED.has(kind) || kind === "rate")) {
+    const mean = kind === "count" ? meanCount : meanOf;
     return {
-      column: column(kind),
-      of: (rows: readonly Row[]): Value =>
-        values(rows).reduce<Value>(
-          (best, value) => (best === null || sign * compare(value, best) < 0 ? value : best),
-          null,
-        ),
-    };
-  }
-  if (fn === "average") {
-    if (!SUMMED.has(kind) && kind !== "rate") throw new BadQuestion(`${fieldName} cannot be averaged.`);
-    return {
-      column: column(kind),
-      of: (rows: readonly Row[]): Value => {
-        const all = numbers(rows, fieldName);
-        if (all.length === 0) return null;
-        const mean = sumOf(kind, all) / all.length;
-        // Stored units are whole; an average count, such as days, keeps one decimal.
-        return kind === "count" ? Math.round(mean * 10) / 10 : Math.round(mean);
+      kind,
+      of(rows) {
+        const all = numbers(rows, field);
+        return mean(sumOf(kind, all), all.length);
       },
     };
   }
-  if (!SUMMED.has(kind)) throw new BadQuestion(`${fieldName} cannot be added up.`);
-  if (fn === "sum") {
-    return { column: column(kind), of: (rows: readonly Row[]): Value => sumOf(kind, numbers(rows, fieldName)) };
+  if (!SUMMED.has(kind)) throw new BadQuestion(`${field} cannot be added up or averaged.`);
+  const sum = (rows: readonly Row[], of = field) => sumOf(kind, numbers(rows, of));
+  if (fn === "sum") return { kind, of: (rows) => sum(rows) };
+  if (fn === "share") {
+    const whole = sum(every);
+    return { kind: "percent", of: (rows) => sharePct(sum(rows), whole) };
   }
   if (of === undefined || fieldOf(fields, of).kind !== kind) {
-    throw new BadQuestion(`The percent "${name}" needs \`of\`, a field of the same kind as ${fieldName}.`);
+    throw new BadQuestion(`The percent "${name}" needs \`of\`, a field of the same kind as ${field}.`);
   }
-  return {
-    column: column("percent"),
-    of: (rows: readonly Row[]): Value => {
-      const whole = sumOf(kind, numbers(rows, of));
-      return whole === 0 ? null : Math.round((sumOf(kind, numbers(rows, fieldName)) * 1000) / whole) / 10;
-    },
+  return { kind: "percent", of: (rows) => sharePct(sum(rows), sum(rows, of)) };
+}
+
+/** A total's column; `every` is the rows of all the groups. */
+function totalColumn(fields: Fields, total: Total, every: readonly Row[]) {
+  const { name, field } = total;
+  const measureOf = (): Measure => {
+    const plain = rowMeasure(total, every);
+    if (plain !== null) return plain;
+    if (field === undefined) throw new BadQuestion(`The total "${name}" needs a field.`);
+    return valueMeasure(total, field, fieldOf(fields, field).kind) ?? sumMeasure(fields, total, field, every);
   };
+  const { kind, of } = measureOf();
+  const column: Column = { key: name, label: name, kind };
+  return { column, of };
 }
 
 /** What a group of rows opens: the record or the order that every row shares. */
@@ -271,11 +313,21 @@ function sharedOpens(rows: readonly Row[]): Opens | null {
 }
 
 function grouped(fields: Fields, rows: readonly Row[], { group_by = [], totals = [] }: Question): Table {
-  const groups = group_by.map((group) => groupColumn(fields, group));
+  const groups = group_by.map((group) => {
+    const { column, of } = groupColumn(fields, group);
+    // One date cut two ways, such as by year and by month, needs a name for each.
+    const twice = group_by.filter(({ field }) => field === group.field).length > 1;
+    if (!twice || group.part === undefined) return { column, of };
+    const part = group.part.replace("_", " ");
+    return { column: { ...column, key: `${group.field}_${group.part}`, label: `${column.label} (${part})` }, of };
+  });
   // Groups without totals still say how many records each holds.
   const sums = (totals.length > 0 ? totals : [{ name: "Records", fn: "count" as const }]).map((total) =>
-    totalColumn(fields, total),
+    totalColumn(fields, total, rows),
   );
+  const columns = [...groups.map((g) => g.column), ...sums.map((s) => s.column)];
+  const same = columns.find(({ key }, at) => columns.findIndex((column) => column.key === key) !== at);
+  if (same !== undefined) throw new BadQuestion(`Two columns are called "${same.key}". Give each its own name.`);
   const byKey = new Map<string, { keys: Value[]; rows: Row[] }>();
   // One overall total has a row even when nothing matched: its count is 0.
   if (groups.length === 0) byKey.set("[]", { keys: [], rows: [] });
@@ -287,7 +339,7 @@ function grouped(fields: Fields, rows: readonly Row[], { group_by = [], totals =
     else byKey.set(key, { keys, rows: [row] });
   }
   return {
-    columns: [...groups.map((g) => g.column), ...sums.map((s) => s.column)],
+    columns,
     rows: [...byKey.values()].map((group) => ({
       cells: [...group.keys, ...sums.map((sum) => sum.of(group.rows))],
       opens: groups.length === 0 ? null : sharedOpens(group.rows),
@@ -323,32 +375,44 @@ function sorted(table: Table, sort: NonNullable<Question["sort"]>): Table {
   }));
   const order = (a: Table["rows"][number], b: Table["rows"][number]) => {
     for (const { at, sign } of keys) {
-      const by = compare(a.cells[at] ?? null, b.cells[at] ?? null);
-      if (by !== 0) return sign * by;
+      const [x, y] = [a.cells[at] ?? null, b.cells[at] ?? null];
+      const by = compare(x, y);
+      // Nothing comes last either way: the oldest order is not one without a date.
+      if (by !== 0) return x === null || y === null ? -by : sign * by;
     }
     return 0;
   };
   return { ...table, rows: table.rows.toSorted(order) };
 }
 
+/** One row per record. A list may sort by a field it does not show. */
+function list(question: Question, fields: Fields, defaults: readonly string[], rows: readonly Row[]): Table {
+  const { columns = [], sort = [] } = question;
+  if (question.having?.length) throw new BadQuestion("`having` filters totals. Filter records with `where`.");
+  const shown = columns.length > 0 ? columns : defaults;
+  const extra = sort.map(({ by }) => by).filter((by) => !shown.includes(by));
+  const table = sorted(listed(fields, rows, [...shown, ...extra]), sort);
+  return { columns: table.columns.slice(0, shown.length), rows: table.rows };
+}
+
+/** One row per group, or one for everything. */
+function totalled(question: Question, fields: Fields, rows: readonly Row[]): Table {
+  if (question.columns?.length) {
+    throw new BadQuestion("`columns` lists records, so it cannot go with `group_by` or `totals`. Leave it out.");
+  }
+  return sorted(having(grouped(fields, rows, question), question.having ?? []), question.sort ?? []);
+}
+
 /** Answers `question` over a dataset's rows; `defaults` are the columns of a plain list. */
 export function run(question: Question, fields: Fields, defaults: readonly string[], all: readonly Row[]): Table {
-  const rows = filtered(fields, all, question.where ?? []);
-  const totalled = (question.group_by?.length ?? 0) > 0 || (question.totals?.length ?? 0) > 0;
-  if (!totalled) {
-    const columns = question.columns?.length ? question.columns : defaults;
-    // A list may sort by a field it does not show.
-    const extra = (question.sort ?? []).map(({ by }) => by).filter((by) => !columns.includes(by));
-    const table = sorted(listed(fields, rows, [...columns, ...extra]), question.sort ?? []);
-    return firstRows({ columns: table.columns.slice(0, columns.length), rows: table.rows }, question.limit);
-  }
-  return firstRows(
-    sorted(having(grouped(fields, rows, question), question.having ?? []), question.sort ?? []),
-    question.limit,
-  );
+  const { where = [], group_by = [], totals = [], limit } = question;
+  const rows = filtered(fields, all, where);
+  const adds = group_by.length > 0 || totals.length > 0;
+  return firstRows(adds ? totalled(question, fields, rows) : list(question, fields, defaults, rows), limit);
 }
 
 const firstRows = ({ columns, rows }: Table, limit = rows.length): Table => ({
   columns,
   rows: rows.slice(0, limit).map((row) => ({ ...row, cells: row.cells.slice(0, columns.length) })),
+  ...(rows.length > limit && { matched: rows.length }),
 });

@@ -317,6 +317,58 @@ describe("the datasets", () => {
     ]);
     for (const name of ["invoice_items", "mismatches", "history"]) await load(name);
   });
+
+  it("tell goods sent but not billed from goods still on order, and time the first receipt", async () => {
+    // 10 ordered, 6 sent, none on an invoice line: 6 sent and not billed, though 10 are left to bill.
+    expect((await load("order_items"))[0]).toMatchObject({
+      left_to_bill: 10_000,
+      sent_not_billed: 6_000,
+      sent_not_billed_value: 600_00000,
+    });
+    expect(await load("orders")).toMatchObject([
+      { first_receipt: "2025-05-10", days_to_first_receipt: 30, first_due: "2025-05-20", late: true },
+      { first_receipt: null, days_to_first_receipt: null, first_due: "2025-07-01", late: false },
+    ]);
+  });
+
+  it("count a line without packets as one, as the invoice prints it (INV-117)", async () => {
+    const r = rows(db);
+    await db.batch([
+      r.dcItem({ id: id("E2"), dcId: DC1, poItemId: id("A1"), dspQty: 1_000 }),
+      r.invoiceItem({ id: id("M1"), invoiceId: INV1, poItemId: id("A1"), qty: 1_000 }),
+    ]);
+    expect(await load("challans")).toMatchObject([{ packets: 3 }]);
+    expect((await load("challan_items")).map((row) => row["packets"])).toEqual([2, 1]);
+    expect(await load("invoice_items")).toMatchObject([{ packets: 1 }]);
+  });
+
+  it("give an invoice's lines the GEMC number of the invoice, not of its order", async () => {
+    const r = rows(db);
+    await db.batch([
+      r.invoice({
+        id: id("N2"),
+        poId: PO2,
+        number: "82",
+        invoiceDate: "2025-05-07",
+        total: 118_00000,
+        createdAt: "2025-05-07T00:00:00.000Z",
+        gemcNumber: "GEMC-EDITED",
+      }),
+      r.invoiceItem({ id: id("M2"), invoiceId: id("N2"), poItemId: id("A2"), qty: 1_000 }),
+    ]);
+    expect((await load("invoices")).find((row) => row["invoice"] === "82")).toMatchObject({
+      gemc_number: "GEMC-EDITED",
+    });
+    expect(await load("invoice_items")).toMatchObject([{ invoice: "82", gemc_number: "GEMC-EDITED" }]);
+  });
+
+  it("say which receipt lines match no item of an order (INV-40)", async () => {
+    await db.batch([rows(db).srvItem({ id: id("V2"), srvId: id("S1"), poItemId: null, poItemNo: 99, rcdQty: 7_000 })]);
+    expect((await load("receipt_lines")).map((row) => [row["received"], row["on_order_item"]])).toEqual([
+      [5_000, true],
+      [7_000, false],
+    ]);
+  });
 });
 
 describe("it changes nothing (INV-121)", () => {

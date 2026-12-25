@@ -72,7 +72,8 @@ export function barsBlock({ id, table }: Result, title: string, labels: readonly
   const [measure] = columnsAt(table, [value]);
   if (measure === undefined || !isNumeric(measure.column.kind)) throw new BadQuestion(`"${value}" is not a number.`);
   const rows = table.rows.slice(0, CHART_BARS);
-  const lengthOf = (row: (typeof rows)[number]) => Math.max(0, Number(row.cells[measure.at] ?? 0));
+  const lengthOf = (row: (typeof rows)[number]) => Number(row.cells[measure.at] ?? 0);
+  if (rows.some((row) => lengthOf(row) < 0)) throw new BadQuestion(`"${value}" goes below zero. Show a table.`);
   const longest = Math.max(...rows.map(lengthOf), 0);
   return {
     kind: "bars",
@@ -91,10 +92,12 @@ export function barsBlock({ id, table }: Result, title: string, labels: readonly
 const MODEL_ROWS = 60;
 
 /** A result as the model reads it: named, with the same text the user would see. */
-export const forModel = (name: string, { columns, rows }: Table): string =>
+export const forModel = (name: string, { columns, rows, matched }: Table): string =>
   JSON.stringify({
     result: name,
     rows_in_all: rows.length,
+    // A limit must not read as the count of all there is.
+    ...(matched !== undefined && { matched_before_limit: matched }),
     ...(rows.length > MODEL_ROWS && { note: `Only the first ${MODEL_ROWS} rows are below. Use totals for figures.` }),
     columns: columns.map((column) => column.key),
     rows: rows.slice(0, MODEL_ROWS).map((row) => row.cells.map((cell, at) => shown(columns[at]?.kind ?? "text", cell))),
