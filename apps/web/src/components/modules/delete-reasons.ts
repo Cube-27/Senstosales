@@ -1,10 +1,10 @@
 import { deleteBlock, type DeleteBlockReason } from "@senstosales/domain";
 
-/** The plain reason shown on a disabled delete button (INV-35, A-14), in the legacy list's words. */
+/** The plain reason shown on a disabled delete button (INV-35, A-14). */
 const REASON: Partial<Record<DeleteBlockReason, string>> = {
-  "dc-has-invoice": "DC linked to invoice cannot be deleted",
-  "dc-linked-srv": "DC linked to SRV cannot be deleted",
-  "invoice-linked-srv": "Invoice linked to SRV cannot be deleted",
+  "dc-has-invoice": "This challan has an invoice, so it cannot be deleted",
+  "dc-linked-srv": "This challan is on a store receipt (SRV), so it cannot be deleted",
+  "invoice-linked-srv": "This invoice is on a store receipt (SRV), so it cannot be deleted",
 };
 
 const reasonOf = (block: DeleteBlockReason | null): string | null => (block === null ? null : (REASON[block] ?? null));

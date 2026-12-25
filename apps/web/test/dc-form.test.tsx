@@ -227,6 +227,18 @@ describe("/dc/create (SPEC-18 PR 2)", () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Challan No.")));
   });
 
+  it("saves at once after a missing number is typed, without waiting for the number check", async () => {
+    api({ "POST /api/dc": () => dc() });
+    const { router } = renderApp(`/dc/create?po=${PO_ID}`);
+    fireEvent.change(await screen.findByLabelText("Quantity of item 10"), { target: { value: "1" } });
+    save();
+    expect(screen.getByRole("alert").textContent).toBe("Type the challan number.");
+    fireEvent.change(screen.getByLabelText("Challan No."), { target: { value: "17" } });
+    expect(screen.queryByText("Type the challan number.")).toBeNull();
+    save();
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/dc/${DC_ID}`));
+  });
+
   it("fills in everything left of every item", async () => {
     api();
     renderApp(`/dc/create?po=${PO_ID}`);

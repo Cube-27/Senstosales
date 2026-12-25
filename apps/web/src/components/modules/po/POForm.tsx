@@ -72,7 +72,7 @@ function POFormView({ detail }: POFormProps) {
           subtitle="Type in the yellow cells, or paste the items from Excel."
           onBack={() => router.history.back()}
         />
-        <Sheet title="PURCHASE ORDER">
+        <Sheet title="PURCHASE ORDER" onEdit={() => setError(null)}>
           <OrderCells />
           <ItemGrid storedItemNos={storedItemNos} total={total} gemc={gemc} />
           <OrderFoot />

@@ -85,7 +85,7 @@ function InvoiceFormView({ preview }: { readonly preview: Preview | null }) {
           subtitle="Type in the yellow cells, as in Excel."
           onBack={() => router.history.back()}
         />
-        <Sheet title="TAX INVOICE">
+        <Sheet title="TAX INVOICE" onEdit={() => setError(null)}>
           <InvoiceCells preview={preview} numberError={check.taken ? "Already used" : undefined} />
           <InvoiceGrid preview={preview} taxes={taxes} totals={totals} />
           <AmountInWords total={totals.total} />
@@ -94,11 +94,7 @@ function InvoiceFormView({ preview }: { readonly preview: Preview | null }) {
           <Button variant="outline" onClick={() => router.history.back()} disabled={saving}>
             Cancel
           </Button>
-          <Button
-            onClick={() => void save()}
-            loading={saving}
-            disabled={preview === null || check.taken || check.checking}
-          >
+          <Button onClick={() => void save()} loading={saving} disabled={preview === null || check.taken}>
             <Save aria-hidden />
             Save invoice
           </Button>

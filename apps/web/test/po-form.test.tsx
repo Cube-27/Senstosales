@@ -168,8 +168,8 @@ describe("/po/create (SPEC-16 PR 3)", () => {
     };
     expect([sent.gemcNumber, sent.items.map((i) => i.rateSource)]).toEqual(["GEMC-1", ["848.75"]]);
     // The PO page shows the net rate the API stored.
-    const row = (await screen.findByText("#10")).closest("tr") as HTMLElement;
-    expect(within(row).getByText("719.27966")).toBeTruthy();
+    const rates = await screen.findByRole("region", { name: "Rates and due dates" });
+    expect(within(rates).getByText("719.27966")).toBeTruthy();
   });
 
   it("says what an item is missing, goes to its cell and sends nothing", async () => {

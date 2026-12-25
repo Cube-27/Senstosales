@@ -100,16 +100,14 @@ test("a quantity sent without a challan changes Sent and Left to send and is the
 
 test("creates a GEMC PO by hand from the GST-inclusive rate and shows the stored net (INV-20)", async ({ page }) => {
   await page.goto("/po/create");
-  await page.getByLabel("PO Number").fill("4100000901");
-  await page.getByLabel("GEMC No").fill("GEMC-E2E-1");
-  await page.getByRole("button", { name: "Add Item" }).click();
-  await page.getByLabel("Description of item 1").fill("Synthetic flange");
-  await page.getByLabel("Code of item 1").fill("SYN900010");
-  await page.getByLabel("Unit of item 1").fill("NOS");
-  await page.getByLabel("Qty of item 1").fill("4");
-  await page.getByLabel("Rate of item 1").fill("118");
-  await page.getByRole("button", { name: "Save PO" }).click();
-  await page.getByRole("button", { name: "Create PO" }).click();
+  await page.getByLabel("PO No.", { exact: true }).fill("4100000901");
+  await page.getByLabel("GEMC No", { exact: true }).fill("GEMC-E2E-1");
+  await page.getByLabel("Description of item 10").fill("Synthetic flange");
+  await page.getByLabel("Material code of item 10").fill("SYN900010");
+  await page.getByLabel("Unit of item 10").fill("NOS");
+  await page.getByLabel("Quantity of item 10").fill("4");
+  await page.getByLabel("Rate of item 10").fill("118");
+  await page.getByRole("button", { name: "Save order" }).click();
   await expect(page).toHaveURL(/\/po\/[0-9A-Z]{26}$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/4100000901/);
   // 18% GST (the onboarded 9% + 9%) taken out of 118.

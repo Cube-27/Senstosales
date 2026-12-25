@@ -136,6 +136,8 @@ export interface SheetProps {
   /** Printed above the title: the supplier. */
   readonly heading?: ReactNode;
   readonly className?: string;
+  /** Any cell changed: clears a message about the last save. */
+  onEdit?(): void;
   readonly children: ReactNode;
 }
 
@@ -143,12 +145,13 @@ export interface SheetProps {
  * A document typed in as the user's Excel sheet of it: the printed layout, tinted cells to type in, and Excel's keys.
  * Enter and the arrows move between the cells marked with `sheetCell`; a block copied from Excel pastes over them.
  */
-export function Sheet({ title, heading, className, children }: SheetProps) {
+export function Sheet({ title, heading, className, onEdit, children }: SheetProps) {
   return (
     <section
       aria-label={title}
       onKeyDown={move}
       onPaste={paste}
+      onChange={onEdit}
       className={cn("sheet border border-sheet-line bg-surface", className)}
     >
       <header className="border-b border-sheet-line px-4 py-3 text-center">

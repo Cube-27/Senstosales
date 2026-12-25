@@ -9,8 +9,6 @@ import { api } from "../lib/api.ts";
 const NUMBER_CHECK_DELAY_MS = 500;
 
 export interface NumberCheck {
-  /** A check for the current number and date has not answered yet. */
-  readonly checking: boolean;
   /** `(number, FY of date)` is taken (INV-22): by the live check, or by a save the API refused for it. */
   readonly taken: boolean;
   /** After a refused save: marks the number and date taken when the API refused that number (INV-22). */
@@ -38,7 +36,7 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 
 /**
  * A create form's live duplicate check of its typed number (INV-22, INV-27), for numbers of at least `minLength`
- * characters (the legacy invoice form checked from 3). Each keystroke is a new query that first waits out the
+ * characters (the legacy invoice form checked from 3). Saving does not wait for it: the API refuses a taken number too. Each keystroke is a new query that first waits out the
  * typing pause on its abort signal, so the query client cancels a superseded check before it reaches the API.
  */
 export function useNumberCheck(
@@ -60,7 +58,6 @@ export function useNumberCheck(
   });
   const [refusedAt, setRefusedAt] = useState<{ readonly number: string; readonly date: IsoDate } | null>(null);
   return {
-    checking: query.isFetching,
     // A refusal stays on its number and date only: another date may fall in a free FY.
     taken: query.data?.taken === true || (refusedAt?.number === number && refusedAt.date === date),
     refused: (error, at) => {

@@ -85,7 +85,7 @@ function DCSheetForm({ data }: { readonly data: Dispatchable | null }) {
         onBack={() => router.history.back()}
         action={<FillAllButton data={data} />}
       />
-      <Sheet title="DELIVERY CHALLAN" heading={data?.defaults.supplierName}>
+      <Sheet title="DELIVERY CHALLAN" heading={data?.defaults.supplierName} onEdit={() => setError(null)}>
         <ChallanCells data={data} numberError={check.taken ? "Already used" : undefined} />
         <DispatchGrid data={data} />
         <RemarkLines total={total} />
@@ -94,7 +94,7 @@ function DCSheetForm({ data }: { readonly data: Dispatchable | null }) {
         <Button variant="outline" onClick={() => router.history.back()} disabled={saving}>
           Cancel
         </Button>
-        <Button onClick={() => void save()} loading={saving} disabled={data === null || check.taken || check.checking}>
+        <Button onClick={() => void save()} loading={saving} disabled={data === null || check.taken}>
           <Save aria-hidden />
           Save challan
         </Button>
