@@ -32,12 +32,9 @@ export function AssistantPanel({ open, onClose }: Readonly<{ open: boolean; onCl
   const ready = status.data?.claudeKeySaved === true;
   const missing = status.data?.claudeKeySaved === false;
 
-  const close = (): void => {
-    conversation.cancelSpeaking();
-    onClose();
-  };
   return (
     <section
+      ref={open ? conversation.whileOpen : null}
       aria-label="Ask about your work"
       hidden={!open}
       className={cn(
@@ -62,13 +59,14 @@ export function AssistantPanel({ open, onClose }: Readonly<{ open: boolean; onCl
             <Plus aria-hidden />
             New
           </Button>
-          <Button variant="ghost" size="sm" onClick={close}>
+          <Button variant="ghost" size="sm" onClick={onClose}>
             <X aria-hidden />
             Close
           </Button>
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      {/* The scrollbar's 6px come out of the right padding, so the answers and the question box share their edges. */}
+      <div className="min-h-0 flex-1 overflow-y-auto py-4 pr-2.5 pl-4 [container-type:size] [scrollbar-gutter:stable]">
         <div className={cn(full && COLUMN)}>
           {conversation.exchanges.length === 0 ? (
             <Start ready={ready} missing={missing} onAsk={conversation.ask} />
@@ -88,7 +86,7 @@ export function AssistantPanel({ open, onClose }: Readonly<{ open: boolean; onCl
       </div>
       <Composer
         full={full}
-        onEscape={full ? () => setFullOn(null) : close}
+        onEscape={full ? () => setFullOn(null) : onClose}
         open={open}
         conversation={conversation}
         ready={ready}
@@ -135,7 +133,7 @@ function Start(props: Readonly<{ ready: boolean; missing: boolean; onAsk: (quest
   );
 }
 
-/** Brings a new question to the top of the panel once, as it appears. */
+/** Brings a new question to the top of the panel once, as it appears; the last one is as tall as the panel to allow it. */
 const bringUp = (item: HTMLLIElement | null): void => item?.scrollIntoView?.({ block: "start" });
 
 type ExchangeProps = { exchange: Exchange; conversation: Conversation; onOpen: () => void };
@@ -143,7 +141,7 @@ type ExchangeProps = { exchange: Exchange; conversation: Conversation; onOpen: (
 function ExchangeView({ exchange, conversation, onOpen }: Readonly<ExchangeProps>) {
   const { question, state, note, answer } = exchange;
   return (
-    <li ref={bringUp} className="scroll-mt-4 space-y-3">
+    <li ref={bringUp} className="scroll-mt-4 space-y-3 last:min-h-[calc(100cqh-2rem)]">
       <p className="ml-8 w-fit max-w-full justify-self-end break-words rounded-md bg-primary-subtle px-3 py-2 role-body-text">
         {question}
       </p>
@@ -157,7 +155,9 @@ function ExchangeView({ exchange, conversation, onOpen }: Readonly<ExchangeProps
         )}
         {state === "stopped" && <span className="role-helper-text">{note}</span>}
         {state === "failed" && <span className="text-error role-body-text-sm">{note}</span>}
-        {answer !== null && <span className="whitespace-pre-line break-words role-body-text">{answer.text}</span>}
+        {state === "done" && answer !== null && (
+          <span className="whitespace-pre-line break-words role-body-text">{answer.text}</span>
+        )}
       </output>
       {answer !== null && (
         <AnswerView

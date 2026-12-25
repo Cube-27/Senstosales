@@ -2,7 +2,7 @@
 // say what is being looked up. The state lives with the header, so the panel can close and pages change under it.
 import { ApiError, type RouteOutput } from "@senstosales/schemas";
 import { useNavigate } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { api } from "../../../lib/api.ts";
 import { useDownload } from "../../../lib/download.ts";
@@ -33,14 +33,23 @@ export function useConversation() {
   const navigate = useNavigate();
   const downloads = useDownload();
   const [exchanges, setExchanges] = useState<readonly Exchange[]>([]);
-  const [mic, setMic] = useState<MicState>("off");
+  const [mic, showMic] = useState<MicState>("off");
+  const micNow = useRef<MicState>("off");
   const [micProblem, setMicProblem] = useState("");
   const conversationId = useRef<string | null>(null);
   const recording = useRef<Recording | null>(null);
   /** The question or recording under way; what finishes for an earlier one is dropped. */
   const current = useRef(0);
   const lastId = useRef(0);
-  const begin = (): number => (current.current = ++lastId.current);
+  const begin = useCallback((): number => {
+    lastId.current += 1;
+    current.current = lastId.current;
+    return lastId.current;
+  }, []);
+  const setMic = useCallback((state: MicState): void => {
+    micNow.current = state;
+    showMic(state);
+  }, []);
 
   const change = (id: number, changes: Partial<Exchange>): void =>
     setExchanges((all) => all.map((one) => (one.id === id ? { ...one, ...changes } : one)));
@@ -60,7 +69,7 @@ export function useConversation() {
       let turn = await first();
       while (current.current === id && turn.state === "working") {
         conversationId.current = turn.conversationId;
-        change(id, { note: turn.note, received: true });
+        change(id, { note: turn.note, answer: turn.answer, received: true });
         turn = await api.request("assistant.next", { params: { id: turn.conversationId } });
       }
       if (current.current !== id) return;
@@ -77,14 +86,26 @@ export function useConversation() {
   }
 
   /** Turns the microphone off and forgets the recording. */
-  function dropRecording(): void {
+  const dropRecording = useCallback((): void => {
     recording.current?.cancel();
     recording.current = null;
     setMic("off");
     setMicProblem("");
-  }
+  }, [setMic]);
 
-  function ask(question: string): void {
+  /**
+   * A ref for the panel while it is open. When it goes away, by any button or by logging out, what is being said is given up,
+   * so the microphone is never on unseen. A question being answered goes on.
+   */
+  const whileOpen = useCallback(
+    (_panel: HTMLElement | null) => () => {
+      if (micNow.current !== "off") begin();
+      dropRecording();
+    },
+    [begin, dropRecording],
+  );
+
+  function ask(question: string, before = exchanges): void {
     const id = begin();
     dropRecording();
     // A question still being answered gives way to the new one.
@@ -92,7 +113,10 @@ export function useConversation() {
       ...all.map((one) => (one.state === "working" ? { ...one, state: "stopped" as const, note: "Stopped." } : one)),
       { id, question, state: "working", note: "Thinking", answer: null, received: false },
     ]);
-    const body = { conversationId: conversationId.current, text: question };
+    // Until the first reply there is no conversation to go on with: "I meant May" then takes the question it corrects along.
+    const unheard = conversationId.current === null ? before.filter((one) => !one.received) : [];
+    const text = [...unheard.map((one) => one.question), question].join("\n");
+    const body = { conversationId: conversationId.current, text };
     void follow(id, () => api.request("assistant.ask", { body }));
   }
 
@@ -100,8 +124,9 @@ export function useConversation() {
   function retry(exchange: Exchange): void {
     const id = conversationId.current;
     if (id === null || !exchange.received) {
-      setExchanges((all) => all.filter((one) => one.id !== exchange.id));
-      ask(exchange.question);
+      const others = exchanges.filter((one) => one.id !== exchange.id);
+      setExchanges(others);
+      ask(exchange.question, others);
       return;
     }
     change(exchange.id, { state: "working", note: "Thinking" });
@@ -154,12 +179,6 @@ export function useConversation() {
     }
   }
 
-  /** Gives up what is being said, in any state. A question being answered goes on. */
-  function cancelSpeaking(): void {
-    if (mic !== "off") begin();
-    dropRecording();
-  }
-
   function startAgain(): void {
     stop();
     dropRecording();
@@ -171,14 +190,20 @@ export function useConversation() {
     exchanges,
     mic,
     micProblem,
-    ask,
+    ask: (question: string): void => ask(question),
     retry,
     stop,
-    speak: () => void speak(),
-    endSpeaking: () => void endSpeaking(),
-    cancelSpeaking,
+    speak: (): void => {
+      void speak();
+    },
+    endSpeaking: (): void => {
+      void endSpeaking();
+    },
+    whileOpen,
     startAgain,
-    download: (file: OfferedFile) => void download(file),
+    download: (file: OfferedFile): void => {
+      void download(file);
+    },
     downloading: downloads.busy !== null,
   };
 }
