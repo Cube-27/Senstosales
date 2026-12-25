@@ -7,8 +7,17 @@ import { z } from "zod";
 
 import { newId } from "../../ids.ts";
 import type { ToolCall, ToolResult, ToolSpec } from "../../ports/assistant.ts";
+import { closeNumbers } from "./close-numbers.ts";
 import { DATASETS } from "./datasets.ts";
-import { BadQuestion, type Opens, run as runQuestion, zQuestion } from "./query.ts";
+import {
+  BadQuestion,
+  type Opens,
+  type Question,
+  type Row,
+  run as runQuestion,
+  type Table,
+  zQuestion,
+} from "./query.ts";
 import { barsBlock, forModel, type Result, tableBlock } from "./results.ts";
 
 export type Answer = NonNullable<RouteOutput<"assistant.ask">["answer"]>;
@@ -27,6 +36,8 @@ export interface Desk {
   readonly today: IsoDate;
   readonly results: Map<string, Result>;
   answer: Answer;
+  /** The answer the model wrote before seeing its result, for the app to fill in. */
+  draft: { readonly say: string; readonly table: Table; readonly question: Question } | null;
 }
 
 export const emptyAnswer = (): Answer => ({ text: "", blocks: [], files: [], open: null });
@@ -41,14 +52,35 @@ const zRecord = {
 };
 
 const zRecordInput = z.strictObject(zRecord);
-const zShow = z.strictObject({
-  result: z.string().describe("A result's name from `query`, such as r1."),
+const SHOW = {
   title: z.string().describe("A short title in the language of the question."),
   as: z.enum(["table", "bars"]),
   columns: z.array(z.string()).optional().describe("For a table: which columns, in order. All when left out."),
-  labels: z.array(z.string()).optional().describe("For bars: the columns that name each bar."),
-  value: z.string().optional().describe("For bars: the number column."),
+  labels: z
+    .array(z.string())
+    .optional()
+    .describe("For bars: the columns that name each bar. The groups when left out."),
+  value: z.string().optional().describe("For bars: the number column. The first when left out."),
+};
+const zShow = z.strictObject({ result: z.string().describe("A result's name from `query`, such as r1."), ...SHOW });
+const zShown = z.strictObject(SHOW);
+const zQuery = zQuestion.extend({
+  show: zShown.optional().describe("Puts this result on the person's screen, when it is the answer."),
+  say: z
+    .string()
+    .optional()
+    .describe("The whole answer, when this query settles it, with {column name} in place of each figure."),
 });
+
+/** Totals that can be told before they are seen. An average or a share needs a look at what it rests on. */
+const TOLD_UNSEEN: ReadonlySet<string> = new Set([
+  "count",
+  "count_records",
+  "count_distinct",
+  "sum",
+  "smallest",
+  "largest",
+]);
 const REPORTS = {
   order_register: "Order register",
   challan_register: "Challan register",
@@ -80,6 +112,19 @@ const RECORDS = {
   challan: { dataset: "challans", field: "challan", fy: "financial_year" },
   invoice: { dataset: "invoices", field: "invoice", fy: "financial_year" },
 } as const;
+
+/** Adds `item` to an answer's list, in place of an earlier one of the same name: the model may do a step again. */
+function put<T>(list: T[], item: T, name: (item: T) => string): void {
+  const at = list.findIndex((one) => name(one) === name(item));
+  if (at === -1) list.push(item);
+  else list[at] = item;
+}
+
+function show(desk: Desk, result: Result, { title, as, columns, labels, value }: z.infer<typeof zShown>): void {
+  result.title = title;
+  const block = as === "table" ? tableBlock(result, title, columns) : barsBlock(result, title, labels, value);
+  put(desk.answer.blocks, block, (one) => one.title);
+}
 
 /** The tools that add to the answer and look nothing up. */
 const FINISHING: ReadonlySet<string> = new Set(["show", "download", "open"]);
@@ -126,9 +171,32 @@ export function assistantTools({ db, records }: ToolDeps) {
         `${kind} ${number} exists in several financial years: ${[...matches.values()].join(", ")}.`,
       );
     }
-    const close = [...new Set(rows.map(numberOf).filter((n) => n.includes(wanted) || wanted.includes(n)))].slice(0, 8);
+    const close = closeNumbers(wanted, rows.map(numberOf));
     const nearby = close.length > 0 ? ` Close ones: ${close.join(", ")}.` : "";
     throw new BadQuestion(`No ${kind} has the number ${number}.${nearby}`);
+  }
+
+  /** What the model must know when a filter names a document that is not there: whether it exists, and the close ones. */
+  async function absent({ from, where = [] }: Question, rows: readonly Row[], today: IsoDate): Promise<string> {
+    const lines: string[] = [];
+    for (const { field, op, value } of where) {
+      if (!Object.hasOwn(RECORDS, field) || (op !== "is" && op !== "contains") || typeof value !== "string") continue;
+      const wanted = value.trim().toLowerCase();
+      const numberOf = (row: Row) => String(row.values[field] ?? "").toLowerCase();
+      const has = (row: Row) => (op === "is" ? numberOf(row) === wanted : numberOf(row).includes(wanted));
+      if (wanted === "" || rows.some(has)) continue;
+      const kind = field as keyof typeof RECORDS;
+      const { rows: records } = await rowsOf(RECORDS[kind].dataset, today);
+      if (records.some(has)) {
+        lines.push(`The ${kind} ${value} is in the app but has nothing in ${from}.`);
+        continue;
+      }
+      const close = closeNumbers(wanted, records.map(numberOf)).join(", ") || "none";
+      lines.push(
+        `No ${kind} has the number ${value}. Close ones: ${close}. Offer these; there is no need to look further.`,
+      );
+    }
+    return lines.join("\n");
   }
 
   async function detail({ kind, id }: Opens): Promise<string> {
@@ -179,14 +247,30 @@ export function assistantTools({ db, records }: ToolDeps) {
   const tools = {
     query: tool(
       "Search the app's data, or total it. Give `columns` for a list of records, or `group_by` and `totals` for figures. The result gets a name (r1, r2, …) for `show` and `download`.",
-      zQuestion,
+      zQuery,
       ({ from }) => `Looking through ${from.replaceAll("_", " ")}`,
-      async (question, desk) => {
+      async ({ show: wanted, say, ...question }, desk) => {
         const { dataset, rows } = await rowsOf(question.from, desk.today);
         const table = runQuestion(question, dataset.fields, dataset.defaults, rows);
         const name = `r${desk.results.size + 1}`;
-        desk.results.set(name, { id: newId(), table, title: "Result" });
-        return forModel(name, table);
+        const result: Result = { id: newId(), table, title: "Result" };
+        desk.results.set(name, result);
+        const lines = [forModel(name, table), await absent(question, rows, desk.today)];
+        let shownWell = true;
+        // An empty table would only be in the way of the words that explain it.
+        if (wanted !== undefined && table.rows.length > 0) {
+          try {
+            show(desk, result, wanted);
+            lines.push("Shown to the user under your answer.");
+          } catch (error) {
+            if (!(error instanceof BadQuestion)) throw error;
+            shownWell = false;
+            lines.push(`Not shown: ${error.message}`);
+          }
+        }
+        const told = (question.totals ?? []).every(({ fn }) => TOLD_UNSEEN.has(fn));
+        if (say !== undefined && shownWell && told) desk.draft = { say, table, question };
+        return lines.filter((line) => line !== "").join("\n");
       },
     ),
     record: tool(
@@ -196,15 +280,11 @@ export function assistantTools({ db, records }: ToolDeps) {
       async (input, desk) => detail(await find(input, desk.today)),
     ),
     show: tool(
-      "Put a result on the user's screen under your answer, as a table or as bars. The app fills in the figures itself.",
+      "Put an earlier result on the user's screen under your answer, as a table or as bars. The app fills in the figures itself.",
       zShow,
       () => "Preparing the answer",
-      ({ result: name, title, as, columns, labels, value }, desk) => {
-        const result = resultOf(desk, name);
-        result.title = title;
-        if (as === "table") desk.answer.blocks.push(tableBlock(result, title, columns));
-        else if (labels === undefined || value === undefined) throw new BadQuestion("Bars need `labels` and `value`.");
-        else desk.answer.blocks.push(barsBlock(result, title, labels, value));
+      ({ result, ...how }, desk) => {
+        show(desk, resultOf(desk, result), how);
         return "Shown to the user under your answer.";
       },
     ),
@@ -214,7 +294,7 @@ export function assistantTools({ db, records }: ToolDeps) {
       () => "Preparing the file",
       async (input, desk) => {
         const file = await offered(input, desk);
-        desk.answer.files.push(file);
+        put(desk.answer.files, file, ({ label }) => label);
         return `${file.label} will download with your answer.`;
       },
     ),

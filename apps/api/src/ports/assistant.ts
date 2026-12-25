@@ -3,7 +3,7 @@
 // never appears in an error (INV-81).
 
 /** Why an outside service gave no answer, for the plain message the user reads. */
-export type OutsideProblem = "key" | "billing" | "limit" | "busy" | "offline" | "too-long" | "other";
+export type OutsideProblem = "key" | "billing" | "limit" | "busy" | "offline" | "too-long" | "stopped" | "other";
 
 export class OutsideError extends Error {
   readonly problem: OutsideProblem;
@@ -68,6 +68,8 @@ export interface ModelRequest {
   readonly messages: readonly Message[];
   /** False on a question's last step: the model must answer with what it has. */
   readonly mayUseTools: boolean;
+  /** Ends the call when the question is given up; the problem is then `stopped`. */
+  readonly signal: AbortSignal;
 }
 
 export interface ModelReply {

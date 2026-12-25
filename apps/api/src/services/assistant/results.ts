@@ -66,8 +66,14 @@ export function tableBlock({ id, table }: Result, title: string, keys = table.co
   };
 }
 
-/** One bar per row: `labels` name it (joined when several), `value` is its length. */
-export function barsBlock({ id, table }: Result, title: string, labels: readonly string[], value: string): Block {
+/** One bar per row: `labels` name it (joined when several) and `value` is its length; else the words and the first number. */
+export function barsBlock(
+  { id, table }: Result,
+  title: string,
+  labels = table.columns.filter(({ kind }) => !isNumeric(kind)).map(({ key }) => key),
+  value = table.columns.find(({ kind, key }) => isNumeric(kind) && !labels.includes(key))?.key,
+): Block {
+  if (labels.length === 0 || value === undefined) throw new BadQuestion("Bars need `labels` and `value`.");
   const names = columnsAt(table, labels);
   const [measure] = columnsAt(table, [value]);
   if (measure === undefined || !isNumeric(measure.column.kind)) throw new BadQuestion(`"${value}" is not a number.`);

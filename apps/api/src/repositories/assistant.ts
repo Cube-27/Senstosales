@@ -15,7 +15,7 @@ import {
   srv,
   srvItem,
 } from "@senstosales/db";
-import { eq } from "drizzle-orm";
+import { eq, max } from "drizzle-orm";
 
 /** The order a row belongs to. */
 const ORDER = { poId: po.id, poNumber: po.poNumber, poDate: po.poDate, gemcNumber: po.gemcNumber };
@@ -28,6 +28,22 @@ const ITEM = {
   drawingNo: poItem.drawingNo,
   unit: poItem.unit,
 };
+
+/** The date of the newest document of each kind; null when there is none. */
+export async function newestDates(db: Db) {
+  const [[order], [challan], [bill], [receipt]] = await Promise.all([
+    db.query(db.build.select({ date: max(po.poDate) }).from(po)),
+    db.query(db.build.select({ date: max(dc.dcDate) }).from(dc)),
+    db.query(db.build.select({ date: max(invoice.invoiceDate) }).from(invoice)),
+    db.query(db.build.select({ date: max(srv.srvDate) }).from(srv)),
+  ]);
+  return {
+    order: order?.date ?? null,
+    challan: challan?.date ?? null,
+    invoice: bill?.date ?? null,
+    receipt: receipt?.date ?? null,
+  };
+}
 
 export const allOrders = (db: Db) =>
   db.query(

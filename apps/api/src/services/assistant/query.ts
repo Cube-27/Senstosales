@@ -98,7 +98,7 @@ export const zQuestion = z.strictObject({
   sort: z
     .array(z.strictObject({ by: z.string(), direction: z.enum(["ascending", "descending"]) }))
     .optional()
-    .describe("By field name or total name."),
+    .describe("By field name or total name. Groups by date come oldest first without it."),
   limit: z.int().min(1).max(5000).optional().describe("Keep only the first rows, for a top 10."),
 });
 
@@ -395,12 +395,20 @@ function list(question: Question, fields: Fields, defaults: readonly string[], r
   return { columns: table.columns.slice(0, shown.length), rows: table.rows };
 }
 
+/** Dates and months read in order when the question names none. */
+const oldestFirst = ({ columns }: Table): NonNullable<Question["sort"]> =>
+  columns
+    .filter(({ kind }) => kind === "date" || kind === "month")
+    .slice(0, 1)
+    .map(({ key }) => ({ by: key, direction: "ascending" }));
+
 /** One row per group, or one for everything. */
 function totalled(question: Question, fields: Fields, rows: readonly Row[]): Table {
   if (question.columns?.length) {
     throw new BadQuestion("`columns` lists records, so it cannot go with `group_by` or `totals`. Leave it out.");
   }
-  return sorted(having(grouped(fields, rows, question), question.having ?? []), question.sort ?? []);
+  const table = having(grouped(fields, rows, question), question.having ?? []);
+  return sorted(table, question.sort ?? oldestFirst(table));
 }
 
 /** Answers `question` over a dataset's rows; `defaults` are the columns of a plain list. */

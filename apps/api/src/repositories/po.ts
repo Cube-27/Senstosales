@@ -33,7 +33,14 @@ export async function hasPoPage(db: Db, supplierId: string, poNumber: string): P
 export async function findPoByNumber(db: Db, supplierId: string, poNumber: string) {
   const rows = await db.query(
     db.build
-      .select({ id: po.id, poDate: po.poDate, amendNo: po.amendNo, version: po.version })
+      .select({
+        id: po.id,
+        poDate: po.poDate,
+        amendNo: po.amendNo,
+        version: po.version,
+        gemcNumber: po.gemcNumber,
+        remarks: po.remarks,
+      })
       .from(po)
       .where(and(eq(po.supplierId, supplierId), eq(po.poNumber, poNumber))),
   );

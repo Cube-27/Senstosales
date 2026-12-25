@@ -17,7 +17,7 @@ import {
   WriteBatch,
 } from "@senstosales/db";
 import type { Qty } from "@senstosales/domain";
-import { acceptIncoming, gemcNetRate, gemcSourceRate, matchSrvItem } from "@senstosales/domain";
+import { acceptIncoming, gemcNetRate, gemcNumberOf, gemcSourceRate, matchSrvItem } from "@senstosales/domain";
 import type { PoDocument } from "@senstosales/parsers";
 import { parsePo } from "@senstosales/parsers";
 import type { RouteOutput } from "@senstosales/schemas";
@@ -40,7 +40,8 @@ export interface UploadFile {
 
 export type FileResult = RouteOutput<"po.upload">["results"][number];
 
-export type StoredPo = NonNullable<Awaited<ReturnType<typeof findPoByNumber>>>;
+type FoundPo = NonNullable<Awaited<ReturnType<typeof findPoByNumber>>>;
+export type StoredPo = Pick<FoundPo, "id" | "poDate" | "amendNo" | "version">;
 type DocItem = PoDocument["items"][number];
 
 /** What storing a PO reads from its page or from the manual form, whose text fields may be blank. */
@@ -130,14 +131,19 @@ export async function ingestPoFile(
   return { name, status: "accepted", reason: null };
 }
 
+/** The stored GEMC number when a person typed it: its page never had one, so reading the page again must not lose it. */
+const typedGemcNumber = (stored: FoundPo | undefined): string | null =>
+  stored === undefined || gemcNumberOf(null, stored.remarks) !== null ? null : stored.gemcNumber;
+
 async function ingestStatements(
   deps: PoIngestDeps,
   doc: PoDocument,
-  stored: StoredPo | undefined,
+  stored: FoundPo | undefined,
   ctx: IngestContext,
 ): Promise<Statement[]> {
   const now = deps.clock.now();
-  const { poId, plan, statements } = await storePoStatements(deps, doc, stored, { supplierId: ctx.supplierId, now });
+  const values = { ...doc, gemcNumber: doc.gemcNumber ?? typedGemcNumber(stored) };
+  const { poId, plan, statements } = await storePoStatements(deps, values, stored, { supplierId: ctx.supplierId, now });
   return [
     ...statements,
     deps.db.build.insert(auditLog).values({

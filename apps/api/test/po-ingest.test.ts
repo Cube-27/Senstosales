@@ -155,6 +155,21 @@ describe("GEMC rates (INV-16, INV-17)", () => {
     expect((await items()).map((i) => [i.rateSource, i.rate])).toEqual([[84_875_000, 71_927_966]]);
   });
 
+  test("keeps a GEMC number a person typed when the page, which has none, is read again", async () => {
+    const page = { date: "10/04/2025", items: [{ no: 10, rate: "848.75" }] };
+    await uploadOne(page);
+    await db.batch([db.build.update(po).set({ gemcNumber: "7788", isGemc: true })]);
+    await uploadOne(page);
+    expect(await poRow()).toMatchObject({ isGemc: true, gemcNumber: "7788" });
+    expect((await items()).map((i) => i.rate)).toEqual([71_927_966]);
+  });
+
+  test("drops a GEMC number that an amended page no longer names", async () => {
+    await uploadOne(GEMC);
+    await uploadOne({ ...GEMC, amend: 1, remarks: "No contract" });
+    expect(await poRow()).toMatchObject({ isGemc: false, gemcNumber: null });
+  });
+
   test("a non-GEMC rate is stored as on the page", async () => {
     await uploadOne({ date: "10/04/2025", items: [{ no: 10, rate: "848.75" }] });
 
