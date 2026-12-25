@@ -316,14 +316,19 @@ export function DataTable<Row extends RowData>(props: Readonly<DataTableProps<Ro
       )}
     >
       <div className="overflow-x-auto">
-        {/* The gutter is always reserved, so a scrollbar appearing never narrows the columns. */}
+        {/* It scrolls only with more rows than fit: at 125% the borders alone are a part of a pixel too tall, which would
+            draw a scrollbar with nothing to scroll. The gutter is always reserved, in the header's colour beside the
+            header, so a scrollbar appearing never narrows the columns. */}
         <section
           aria-label="Table rows"
           // Focusable, so the rows of a larger page can be scrolled from the keyboard.
           tabIndex={0}
           // As wide as the table plus the gutter, and at least the container, so only the outer box scrolls sideways.
-          className="w-fit min-w-full overflow-y-auto [scrollbar-gutter:stable]"
-          style={{ height: HEADER_HEIGHT + visibleRows * ROW_HEIGHT }}
+          className={cn(
+            "w-fit min-w-full bg-[linear-gradient(var(--sheet-head),var(--sheet-head))] bg-no-repeat [scrollbar-gutter:stable]",
+            showRows && bodyRows.length > visibleRows ? "overflow-y-auto" : "overflow-y-hidden",
+          )}
+          style={{ height: HEADER_HEIGHT + visibleRows * ROW_HEIGHT, backgroundSize: `100% ${HEADER_HEIGHT}px` }}
         >
           <table
             className="w-full table-fixed border-collapse text-left"

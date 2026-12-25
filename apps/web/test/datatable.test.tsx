@@ -127,6 +127,16 @@ describe("DataTable", () => {
     expect(nav === null ? "none" : shown).toBe(expected);
   });
 
+  it.each<[string, number, Partial<DataTableProps<Po>>, string]>([
+    ["10 rows fit", 10, {}, "overflow-y-hidden"],
+    ["11 rows scroll", 11, { pageSize: 25 }, "overflow-y-auto"],
+    ["a document's 3 lines fit", 3, { total: 3, fitRows: true }, "overflow-y-hidden"],
+    ["a message never scrolls", 11, { pageSize: 25, state: "error" }, "overflow-y-hidden"],
+  ])("scrollbar: %s", (_, count, props, expected) => {
+    table({ rows: Array.from({ length: count }, (__, i) => po(i + 1)), ...props });
+    expect(screen.getByRole("region", { name: "Table rows" }).className).toContain(expected);
+  });
+
   it("keeps the rows on screen while the next page loads", () => {
     const { container } = table({ state: "loading" });
     expect([bodyRows().length, container.querySelector("table")?.getAttribute("aria-busy")]).toEqual([3, "true"]);
