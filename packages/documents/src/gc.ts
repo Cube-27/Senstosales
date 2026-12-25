@@ -2,7 +2,7 @@
 // it, for any number of items (A-2, INV-69). Eight item rows fit the template; more are inserted above its bottom row.
 import type { IsoDate } from "@senstosales/domain";
 import { fmtDate } from "@senstosales/schemas";
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 
 import type { DcDocument } from "./dc.ts";
 import {
@@ -15,7 +15,7 @@ import {
   type ItemRow,
 } from "./layout.ts";
 import { fillSupplier, type DocumentSupplier } from "./supplier.ts";
-import { templateBytes } from "./templates.ts";
+import { openTemplate } from "./templates.ts";
 
 /** The parts of a DC its certificate prints; a `DcDocument` is one. */
 export interface GcDocument {
@@ -45,10 +45,7 @@ function writeHeader(ws: ExcelJS.Worksheet, { dc, po }: GcDocument): void {
 
 /** The GC as an xlsx file. Items print in PO item order, as legacy listed them. */
 export async function buildGcWorkbook(doc: GcDocument): Promise<Uint8Array> {
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(templateBytes("gc").buffer);
-  const ws = wb.getWorksheet("Sheet1");
-  if (!ws) throw new Error("The GC template has no Sheet1");
+  const { wb, ws } = await openTemplate("gc");
   const items = doc.items.toSorted((a, b) => a.poItemNo - b.poItemNo);
   const extra = Math.max(0, items.length - ITEM_SLOTS);
 

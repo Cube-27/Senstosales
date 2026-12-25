@@ -4,7 +4,7 @@
 import type { IsoDate, Money } from "@senstosales/domain";
 import { qtyValue, sumMoney } from "@senstosales/domain";
 import { fmtDate, fmtPlain } from "@senstosales/schemas";
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 
 import {
   consigneeLines,
@@ -19,7 +19,7 @@ import {
   type Value,
 } from "./layout.ts";
 import { fillSupplier, type DocumentSupplier } from "./supplier.ts";
-import { templateBytes } from "./templates.ts";
+import { openTemplate } from "./templates.ts";
 
 export interface DcDocument {
   supplier: DocumentSupplier;
@@ -130,10 +130,7 @@ function writeFooter(ws: ExcelJS.Worksheet, { dc, items }: DcDocument, invoice: 
 
 /** The DC as an xlsx file. Items print in PO item order, as legacy listed them. */
 export async function buildDcWorkbook(doc: DcDocument): Promise<Uint8Array> {
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(templateBytes("dc").buffer);
-  const ws = wb.getWorksheet("Sheet1");
-  if (!ws) throw new Error("The DC template has no Sheet1");
+  const { wb, ws } = await openTemplate("dc");
   const items = doc.items.toSorted((a, b) => a.poItemNo - b.poItemNo);
   const extra = Math.max(0, items.length - ITEM_SLOTS);
 
