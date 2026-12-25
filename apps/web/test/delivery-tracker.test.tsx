@@ -90,13 +90,13 @@ describe("delivery tracker (SPEC-17 PR 3)", () => {
   it("shows the counts and each lot's order, dates, lateness and quantities, late lots highlighted", async () => {
     const calls = trackerApi();
     renderApp("/delivery-tracker");
-    expect(await screen.findByRole("heading", { level: 1, name: "Delivery Tracker" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Delivery tracker" })).toBeTruthy();
     await waitFor(() =>
       expect(cards()).toEqual([
         ["Late", "1"],
         ["Due in the next 7 days", "2"],
         ["Due this month", "3"],
-        ["Value left to send", "₹ rupees 1.50 L"],
+        ["Value left to send", "₹ rupees 1.50L"],
       ]),
     );
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([

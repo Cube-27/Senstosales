@@ -95,7 +95,7 @@ describe("reports (SPEC-17 PR 4)", () => {
   it("opens on Items left to send for the current FY to today, and says what it shows", async () => {
     const calls = reportsApi();
     renderApp("/reports");
-    expect(await screen.findByRole("heading", { level: 1, name: "Daily Reports" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Daily reports" })).toBeTruthy();
     expect(
       within(screen.getByRole("group", { name: "Report" }))
         .getAllByRole("button")

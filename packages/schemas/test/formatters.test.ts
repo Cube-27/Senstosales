@@ -17,7 +17,6 @@ import {
   fmtInstantDateTime,
   fmtMoney,
   fmtMoneyCompact,
-  fmtMoneyCompactSpaced,
   fmtQty,
   fmtQtyInput,
   fmtRate,
@@ -186,20 +185,6 @@ describe("fmtMoneyCompact: whole rupees, lakh and crore", () => {
     ["-0.4", "₹0"],
   ])("%s -> %s", (m, expected) => {
     expect(fmtMoneyCompact(money(m))).toBe(expected);
-  });
-
-  it.each([
-    ["0", "₹0"],
-    ["848.75", "₹849"],
-    ["99999.5", "₹1,00,000"],
-    ["150000", "₹1.50 L"],
-    ["123456789", "₹12.35 Cr"],
-    ["-150000", "- ₹1.50 L"],
-    ["-2.5", "- ₹3"],
-    ["-0.5", "- ₹1"],
-    ["-0.4", "₹0"], // legacy "- ₹0"
-  ])("fmtMoneyCompactSpaced: %s -> %s", (m, expected) => {
-    expect(fmtMoneyCompactSpaced(money(m))).toBe(expected);
   });
 });
 

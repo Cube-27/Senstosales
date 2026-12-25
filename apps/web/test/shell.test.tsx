@@ -34,18 +34,18 @@ describe("SidebarNav (INV-67)", () => {
         "Work",
         [
           ["Home", "/"],
-          ["Purchase Orders", "/po"],
-          ["Delivery Challans", "/dc"],
+          ["Purchase orders", "/po"],
+          ["Delivery challans", "/dc"],
           ["Invoices", "/invoice"],
-          ["Store Receipts (SRV)", "/srv"],
+          ["Store receipts (SRV)", "/srv"],
         ],
       ],
       [
         "Reports",
         [
-          ["Delivery Tracker", "/delivery-tracker"],
+          ["Delivery tracker", "/delivery-tracker"],
           ["Mismatches", "/deviations"],
-          ["Daily Reports", "/reports"],
+          ["Daily reports", "/reports"],
         ],
       ],
       [
@@ -60,7 +60,7 @@ describe("SidebarNav (INV-67)", () => {
   });
 
   it.each([
-    ["/po/7000123", "Purchase Orders"],
+    ["/po/7000123", "Purchase orders"],
     ["/system/ledger", "History"],
     ["/", "Home"],
   ])("on %s marks %s as the current page, and only it", async (path, current) => {

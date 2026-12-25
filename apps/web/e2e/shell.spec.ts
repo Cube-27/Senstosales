@@ -18,7 +18,7 @@ test("the shell serves every screen and the theme switch moves nothing", async (
   await signIn(page);
   await page.goto("/po");
   const sidebar = page.getByRole("complementary", { name: "Main navigation" });
-  await expect(sidebar.getByRole("link", { name: "Purchase Orders" })).toBeVisible();
+  await expect(sidebar.getByRole("link", { name: "Purchase orders" })).toBeVisible();
   await expectNoLayoutShift(page, { sidebar, header: page.locator("header"), main: page.locator("main") }, () =>
     page.getByRole("button", { name: "Dark mode" }).click(),
   );

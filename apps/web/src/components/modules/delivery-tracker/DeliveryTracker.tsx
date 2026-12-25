@@ -1,4 +1,4 @@
-import { fmtCount, fmtDate, fmtMoneyCompactSpaced, type RouteOutput } from "@senstosales/schemas";
+import { fmtCount, fmtDate, fmtMoneyCompact, type RouteOutput } from "@senstosales/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
@@ -119,7 +119,7 @@ function TrackerStats({ search, onToggle }: Readonly<{ search: TrackerSearch; on
           isActive={search.status === status}
         />
       ))}
-      <StatCard title="Value left to send" value={stats ? fmtMoneyCompactSpaced(stats.pendingValue) : "—"} />
+      <StatCard title="Value left to send" value={stats ? fmtMoneyCompact(stats.pendingValue) : "—"} />
     </StatCardRow>
   );
 }
@@ -156,7 +156,7 @@ export function DeliveryTracker() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Delivery Tracker"
+        title="Delivery tracker"
         subtitle="What is still to be sent, and what is late? Quantities are for the whole item, not one lot."
         action={
           <DownloadButton busy={download.busy} onClick={() => void exportFile()}>

@@ -147,7 +147,7 @@ function fileNote(tab: Tab, ticked: number): string {
 }
 
 /**
- * `/reports` (SPEC-17 §2): the Daily Reports screen. Three reports, each saying what it shows, a date range with
+ * `/reports` (SPEC-17 §2): the Daily reports screen. Three reports, each saying what it shows, a date range with
  * Reset, a search box, and Download Excel: the report's workbook for the range, or the selected rows' POs
  * (export-selected). Goods sent (A-16 reversed) shares the range: one day picked as both ends gives that day's summary.
  */
@@ -193,7 +193,7 @@ export function Reports() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Daily Reports"
+        title="Daily reports"
         subtitle="Choose a report and the dates, then download it."
         action={
           <DownloadButton busy={download.busy} onClick={() => void exportFile()} className="w-48">

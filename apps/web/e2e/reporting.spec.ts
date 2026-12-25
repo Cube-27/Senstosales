@@ -170,7 +170,7 @@ test("reports: tabs move nothing; Download saves the tab's workbook and a select
   await expect(page.getByRole("button", { name: "Goods sent" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Synthetic part 20" })).toBeVisible();
   const around = {
-    header: page.getByRole("heading", { level: 1, name: "Daily Reports" }),
+    header: page.getByRole("heading", { level: 1, name: "Daily reports" }),
     tabs: page.getByRole("group", { name: "Report" }),
     table: page.locator("table"),
     pager: page.getByRole("navigation", { name: "Pagination" }),
@@ -201,8 +201,8 @@ test("reports: tabs move nothing; Download saves the tab's workbook and a select
 const SCREENS = [
   { name: "deviations", path: "/deviations?resolved=true", heading: "Mismatches" },
   { name: "ledger", path: "/system/ledger", heading: "History" },
-  { name: "delivery-tracker", path: "/delivery-tracker", heading: "Delivery Tracker" },
-  { name: "reports", path: "/reports", heading: "Daily Reports" },
+  { name: "delivery-tracker", path: "/delivery-tracker", heading: "Delivery tracker" },
+  { name: "reports", path: "/reports", heading: "Daily reports" },
 ] as const;
 
 for (const theme of ["light", "dark"] as const) {

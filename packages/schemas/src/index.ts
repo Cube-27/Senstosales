@@ -15,7 +15,6 @@ export {
   fmtInstantDateTime,
   fmtMoney,
   fmtMoneyCompact,
-  fmtMoneyCompactSpaced,
   fmtQty,
   fmtQtyInput,
   fmtRate,
