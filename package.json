@@ -26,9 +26,9 @@
     "build:desktop": "pnpm --filter @senstosales/web --filter @senstosales/desktop build && node tools/release/src/build-sidecar.ts && pnpm --filter @senstosales/desktop exec tauri build"
   },
   "devDependencies": {
-    "@types/node": "^26.6.5",
-    "typescript": "^7.0.2",
-    "vite-plus": "^1.2.0"
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite-plus": "^1.12.0"
   },
   "engines": {
     "node": ">=26"

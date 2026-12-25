@@ -17,6 +17,6 @@
   },
   "devDependencies": {
     "@types/readable-stream": "^4.0.25",
-    "fflate": "^0.8.3"
+    "fflate": "^0.8.4"
   }
 }

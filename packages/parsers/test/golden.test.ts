@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 
 import { fyOf } from "@senstosales/domain";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 

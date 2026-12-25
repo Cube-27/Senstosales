@@ -3,7 +3,7 @@
 // in-memory D1: no Cloudflare account, nothing persisted.
 // Usage: node tools/checks/src/d1-dialect.ts (from the repo root)
 import { sql } from "drizzle-orm";
-import { Miniflare } from "miniflare";
+import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 
 import {
   applyMigrations,
@@ -43,7 +43,9 @@ async function migrate(label: string, db: Db, migrations: readonly Migration[]) 
 /** Where D1 and node:sqlite disagree on `migrations`; empty when both apply them to the same schema. Throws when
  * either refuses them. */
 export async function d1DialectFindings(migrations: readonly Migration[] = MIGRATIONS): Promise<string[]> {
-  const mf = new Miniflare({ modules: true, script: "export default {}", d1Databases: { DB: "dialect-check" } });
+  const mf = new Miniflare(
+    convertV4MiniflareOptions({ modules: true, script: "export default {}", d1Databases: { DB: "dialect-check" } }),
+  );
   const node = openNodeDb(":memory:");
   try {
     const d1 = await migrate("D1", openD1Db(await mf.getD1Database("DB")), migrations);

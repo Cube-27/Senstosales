@@ -9,7 +9,7 @@
     "./node": "./src/platform/node/runtime.ts"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.5",
+    "@hono/node-server": "^2.2.0",
     "@senstosales/db": "workspace:*",
     "@senstosales/documents": "workspace:*",
     "@senstosales/domain": "workspace:*",
@@ -17,7 +17,7 @@
     "@senstosales/schemas": "workspace:*",
     "@senstosales/scraper": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "hono": "^4.13.13",
+    "hono": "^5.0.5",
     "pino": "^10.4.0",
     "zod": "^4.6.7"
   },

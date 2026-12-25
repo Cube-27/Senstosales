@@ -1,6 +1,10 @@
 // Page reading (SPEC-06 §4.1). The only module that touches HTML: it turns a page into plain cell text, and nothing
 // in it is evaluated or fetched (C17). Everything else in the parser works on that text.
-import { load } from "cheerio";
+import { selectAll } from "css-select";
+import type { AnyNode, Element } from "domhandler";
+import { textContent } from "domutils";
+import { parse } from "parse5";
+import { adapter as treeAdapter } from "parse5-htmlparser2-tree-adapter";
 
 /** Each `<table>` of a page (nested ones as their own entries), as its rows of cleaned cell text; comments dropped. */
 export type Page = string[][][];
@@ -14,25 +18,30 @@ export const decodePage = (bytes: Uint8Array): string => new TextDecoder("utf-8"
 /** Runs of whitespace, `&nbsp;` included (`\s` matches U+00A0), become one space; trimmed. */
 const clean = (text: string): string => text.replace(/\s+/g, " ").trim();
 
+const isElement = (node: AnyNode | null, ...names: string[]): node is Element =>
+  node !== null && "name" in node && names.includes(node.name);
+
+/** The table a row belongs to: the innermost one when tables nest. */
+function tableOf(row: Element): AnyNode | null {
+  let node: AnyNode | null = row.parent;
+  while (node !== null && !isElement(node, "table")) node = node.parent;
+  return node;
+}
+
+/** A cell's text, without its comments, scripts and styles. */
+function cellText(node: AnyNode): string {
+  if (isElement(node, "script", "style")) return "";
+  return "children" in node ? node.children.map(cellText).join("") : textContent(node);
+}
+
 export function loadPage(html: string): Page {
-  const $ = load(html);
-  // Comments need no stripping: a commented-out table is not an element, and `text()` skips comment nodes.
-  // Script and style text it does include.
-  $("script, style").remove();
-  return $("table")
-    .toArray()
-    .map((table) =>
-      $(table)
-        .find("tr")
-        .filter((_, tr) => $(tr).closest("table")[0] === table)
-        .toArray()
-        .map((tr) =>
-          $(tr)
-            .children("td, th")
-            .toArray()
-            .map((cell) => clean($(cell).text())),
-        ),
-    );
+  // Comments need no stripping: a commented-out table is not an element.
+  const page = parse(html, { treeAdapter });
+  return selectAll<AnyNode, Element>("table", page).map((table) =>
+    selectAll<AnyNode, Element>("tr", table)
+      .filter((row) => tableOf(row) === table)
+      .map((row) => row.children.filter((cell) => isElement(cell, "td", "th")).map((cell) => clean(cellText(cell)))),
+  );
 }
 
 /**
