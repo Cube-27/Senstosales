@@ -1,8 +1,22 @@
-import { type ClipboardEvent, type KeyboardEvent, type ReactElement, type ReactNode, useId } from "react";
+import {
+  type ClipboardEvent,
+  type ComponentProps,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+  useId,
+} from "react";
 import { Slot } from "radix-ui";
 
 import { cn } from "../../lib/cn.ts";
-import type { LineColumn } from "./LineTable.tsx";
+import { Textarea } from "../ui/textarea.tsx";
+
+export interface LineColumn {
+  readonly label: string;
+  /** A width class (`w-24`); one column without it takes the rest. */
+  readonly width?: string;
+  readonly align: "left" | "center" | "right";
+}
 
 /**
  * Marks an input as the sheet cell at `row`, `col`, for the arrow keys, Enter and pasting. Rows and columns count
@@ -10,19 +24,21 @@ import type { LineColumn } from "./LineTable.tsx";
  */
 export const sheetCell = (row: number, col: number) => ({ "data-cell": `${row},${col}` }) as const;
 
+type CellInput = HTMLInputElement | HTMLTextAreaElement;
+
 interface Cell {
-  readonly input: HTMLInputElement;
+  readonly input: CellInput;
   readonly row: number;
   readonly col: number;
 }
 
-function cellAt(input: HTMLInputElement): Cell {
+function cellAt(input: CellInput): Cell {
   const [row = 0, col = 0] = (input.dataset["cell"] ?? "").split(",").map(Number);
   return { input, row, col };
 }
 
 const cellsIn = (root: Element): Cell[] =>
-  [...root.querySelectorAll<HTMLInputElement>("input[data-cell]:not(:disabled)")].map(cellAt);
+  [...root.querySelectorAll<CellInput>("[data-cell]:not(:disabled)")].map(cellAt);
 
 const nearest = (cells: readonly Cell[], distance: (cell: Cell) => number): Cell | undefined =>
   cells.toSorted((a, b) => distance(a) - distance(b))[0];
@@ -40,8 +56,8 @@ const horizontal = (cells: readonly Cell[], from: Cell, step: 1 | -1): Cell | un
     (c) => Math.abs(c.col - from.col),
   );
 
-/** Left and right leave a cell only from its edge, or while its whole text is selected, as it is on arrival. */
-function leaves(input: HTMLInputElement, step: 1 | -1): boolean {
+/** An arrow leaves the text only from its edge, or while the whole of it is selected, as it is on arrival. */
+function leaves(input: CellInput, step: 1 | -1): boolean {
   const { selectionStart: start, selectionEnd: end, value } = input;
   if (start === 0 && end === value.length) return true;
   return start === end && start === (step === 1 ? value.length : 0);
@@ -49,18 +65,33 @@ function leaves(input: HTMLInputElement, step: 1 | -1): boolean {
 
 function target(key: string, shift: boolean, from: Cell, cells: readonly Cell[]): Cell | undefined {
   if (key === "Enter") return vertical(cells, from, shift ? -1 : 1);
-  if (key === "ArrowDown") return vertical(cells, from, 1);
-  if (key === "ArrowUp") return vertical(cells, from, -1);
+  // Up and down first move between the lines of a cell that has several.
+  const lines = from.input instanceof HTMLTextAreaElement;
+  if (key === "ArrowDown" && (!lines || leaves(from.input, 1))) return vertical(cells, from, 1);
+  if (key === "ArrowUp" && (!lines || leaves(from.input, -1))) return vertical(cells, from, -1);
   if (key === "ArrowRight" && leaves(from.input, 1)) return horizontal(cells, from, 1);
   if (key === "ArrowLeft" && leaves(from.input, -1)) return horizontal(cells, from, -1);
   return undefined;
 }
 
-const isCell = (element: EventTarget): element is HTMLInputElement =>
-  element instanceof HTMLInputElement && element.dataset["cell"] !== undefined;
+const isCell = (element: EventTarget): element is CellInput =>
+  (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) &&
+  element.dataset["cell"] !== undefined;
+
+/** Alt+Enter starts a new line inside a cell, as in Excel. */
+function newLine(input: HTMLTextAreaElement): void {
+  input.setRangeText("\n", input.selectionStart, input.selectionEnd, "end");
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
 
 function move(e: KeyboardEvent<HTMLElement>): void {
-  if (!isCell(e.target) || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (!isCell(e.target)) return;
+  if (e.key === "Enter" && e.altKey && e.target instanceof HTMLTextAreaElement) {
+    e.preventDefault();
+    newLine(e.target);
+    return;
+  }
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
   // A cell's own control may use the key (a date's calendar); Enter commits there and still moves on.
   if (e.defaultPrevented && e.key !== "Enter") return;
   const to = target(e.key, e.shiftKey, cellAt(e.target), cellsIn(e.currentTarget));
@@ -72,10 +103,11 @@ function move(e: KeyboardEvent<HTMLElement>): void {
 }
 
 /** Types `text` into a cell as the user would, so the form behind it hears the change. */
-function type(input: HTMLInputElement, text: string): void {
+function type(input: CellInput, text: string): void {
   const plain = text.trim();
   const value = input.inputMode === "decimal" || input.inputMode === "numeric" ? plain.replaceAll(",", "") : plain;
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+  const kind = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
+  Object.getOwnPropertyDescriptor(kind.prototype, "value")?.set?.call(input, value);
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
@@ -168,6 +200,38 @@ export function SheetField({ label, error, className, children, readOnly = false
         </div>
       )}
     </div>
+  );
+}
+
+/** A cell of the sheet's top part that is only read: "—" when there is nothing to show. */
+export function SheetValue({
+  label,
+  value,
+  className = "",
+}: {
+  readonly label: string;
+  readonly value: ReactNode;
+  readonly className?: string;
+}) {
+  return (
+    <SheetField label={label} readOnly className={className}>
+      <span className="min-w-0 py-1 break-words whitespace-pre-wrap">
+        {value === null || value === "" ? "—" : value}
+      </span>
+    </SheetField>
+  );
+}
+
+/** A cell for text of several lines (an address, remarks): Enter moves on, Alt+Enter starts a new line. */
+export function SheetTextarea({ className, ...props }: ComponentProps<"textarea">) {
+  return (
+    <Textarea
+      className={cn(
+        "block h-full min-h-18 resize-none rounded-none border-0 bg-transparent role-table-cell outline-none hover:bg-transparent",
+        className,
+      )}
+      {...props}
+    />
   );
 }
 

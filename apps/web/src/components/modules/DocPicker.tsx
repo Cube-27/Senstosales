@@ -1,26 +1,30 @@
 import type { RouteOutput } from "@senstosales/schemas";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type KeyboardEvent, useState } from "react";
 
 import { apiQuery } from "../../lib/api.ts";
-import { Autocomplete, Button } from "../common/index.ts";
+import { Autocomplete, type AutocompleteProps } from "../common/index.ts";
 
 export type SearchHit = RouteOutput<"search.query">[number];
 
-interface DocPickerProps {
+/** The cell around it names the field and its state (`SheetField`). */
+type FieldProps = Pick<AutocompleteProps, "id" | "aria-describedby" | "aria-invalid">;
+
+interface DocPickerProps extends FieldProps {
   /** The document types offered: POs for a DC, DCs and POs for an invoice. */
   readonly types: readonly ("po" | "dc")[];
   readonly placeholder: string;
   onLink(hit: SearchHit): void;
 }
 
+const KIND: Partial<Record<SearchHit["type"], string>> = { dc: "Challan", po: "Order" };
+
 /**
- * The create forms' source search (legacy header autocomplete and Link): the global search's hits of `types`; picking
- * one links it, as does Link after a pick.
+ * The entry sheets' box to find an order or challan by its number: the global search's hits of `types`. Picking one
+ * links it, as does Enter on a number that is typed in full.
  */
-export function DocPicker({ types, placeholder, onLink }: Readonly<DocPickerProps>) {
+export function DocPicker({ types, placeholder, onLink, ...field }: Readonly<DocPickerProps>) {
   const [q, setQ] = useState("");
-  const [chosen, setChosen] = useState<SearchHit | null>(null);
   const query = q.trim();
   const hits = useQuery({
     ...apiQuery("search.query", { query: { q: query, types: [...types] } }),
@@ -31,27 +35,31 @@ export function DocPicker({ types, placeholder, onLink }: Readonly<DocPickerProp
   const options = found.map((hit) => ({
     value: hit.id,
     label: hit.number,
-    subLabel: [hit.type.toUpperCase(), hit.party].filter(Boolean).join(" • "),
+    subLabel: [KIND[hit.type], hit.party].filter(Boolean).join(" • "),
   }));
+
+  const linkTyped = (e: KeyboardEvent) => {
+    if (e.key !== "Enter" || e.defaultPrevented || hits.isPlaceholderData) return;
+    // Two documents may share a number (another year's challan): then the user picks.
+    const [hit, another] = found.filter((h) => h.number.toLowerCase() === query.toLowerCase());
+    if (hit && !another) onLink(hit);
+  };
+
   return (
-    <div className="mr-2 flex items-center gap-2">
+    <div className="w-full" onKeyDown={linkTyped}>
       <Autocomplete
-        className="w-52"
+        {...field}
         aria-label={placeholder}
         placeholder={placeholder}
         options={options}
-        value={chosen?.id ?? ""}
+        value=""
         loading={hits.isFetching}
         onSearch={setQ}
         onChange={(id) => {
-          const hit = found.find((h) => h.id === id) ?? null;
-          setChosen(hit);
+          const hit = found.find((h) => h.id === id);
           if (hit) onLink(hit);
         }}
       />
-      <Button variant="outline" size="sm" disabled={chosen === null} onClick={() => chosen && onLink(chosen)}>
-        Link
-      </Button>
     </div>
   );
 }
