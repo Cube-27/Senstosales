@@ -138,6 +138,10 @@ describe("INV-19: whether a PO's rates hold GST already", () => {
     // The traps: the opposite, an amended column's name, and words about something else.
     [null, "AS PO RATE IS NOT INCLUSIVE OF GST, HENCE PO IS AMENDED", false],
     [null, "TO CHANGE PO RATE INCLUDING GST COLUMN TO 'N'", false],
+    [null, "PO RATE IS INCLUSIVE OF 18% GST", true],
+    [null, "PRICES INCLUDE 18 % GST", true],
+    [null, "PO RATE IS INCLUSIVE OF 12% GST", false],
+    [null, "RATES ARE INCLUSIVE OF ALL TAXES. GST EXTRA", false],
     [null, "RATE DOES NOT INCLUDE GST", false],
     [null, "GST EXTRA AS APPLICABLE.", false],
     [null, "INVOICES WITH A NET AMOUNT (INCLUDING TAXES)", false],

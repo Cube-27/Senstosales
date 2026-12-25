@@ -172,6 +172,16 @@ describe("/po/create (SPEC-16 PR 3)", () => {
     expect(within(rates).getByText("719.27966")).toBeTruthy();
   });
 
+  it("asks for rates with GST when only the remarks say that GST is in them (INV-19)", async () => {
+    stubApi({});
+    renderApp("/po/create");
+    const remarks = await screen.findByLabelText("Remarks");
+    fireEvent.change(remarks, { target: { value: "ALL RATES ARE INCLUSIVE OF GST" } });
+    expect(screen.getByText(/type each rate with GST included/)).toBeTruthy();
+    fireEvent.change(remarks, { target: { value: "PO RATE IS NOT INCLUSIVE OF GST" } });
+    expect(screen.queryByText(/type each rate with GST included/)).toBeNull();
+  });
+
   it("says what an item is missing, goes to its cell and sends nothing", async () => {
     const calls = stubApi({});
     renderApp("/po/create");
