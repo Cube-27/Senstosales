@@ -125,7 +125,9 @@ function HitRow({ hit, chosen, onHover, onOpen }: { hit: Hit; chosen: boolean; o
     >
       <Icon className="size-4 shrink-0 text-accent" aria-hidden />
       <span className="min-w-0 break-words role-body-text">
-        {DOC_WORDS[hit.type].one} {withFy(hit.match, hit.financialYear)}
+        {DOC_WORDS[hit.type].one} {withFy(hit.number, hit.financialYear)}
+        {/* Found by something else on it: its order number, an item or a name. */}
+        {hit.match !== hit.number && <span className="block role-helper-text">Has {hit.match}</span>}
       </span>
     </div>
   );

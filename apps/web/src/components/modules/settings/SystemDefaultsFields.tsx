@@ -34,7 +34,7 @@ function FinancialYearField() {
 
 export function SystemDefaultsFields() {
   return (
-    <div className="grid max-w-2xl grid-cols-2 gap-x-4 gap-y-1 md:grid-cols-4">
+    <div className="grid max-w-2xl grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4">
       <RateField name="rates.cgstPct" label="CGST %" />
       <RateField name="rates.sgstPct" label="SGST %" />
       <RateField name="defaults.igstPct" label="IGST %" />

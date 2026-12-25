@@ -60,7 +60,7 @@ export function FormRootError({ className = "" }: { readonly className?: string 
 /** The company's fields, in the legacy order (three columns). */
 export function SupplierProfileFields() {
   return (
-    <div className="grid grid-cols-1 gap-x-4 gap-y-1 md:grid-cols-3">
+    <div className="grid grid-cols-1 gap-x-4 gap-y-3 md:grid-cols-3">
       <TextField name="supplier.name" label="Company name" placeholder="Example Industries" />
       <TextField name="supplier.contact" label="Phone" />
       <TextField name="supplier.email" label="Email" placeholder="name@example.com" />

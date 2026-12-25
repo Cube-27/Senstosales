@@ -173,6 +173,15 @@ describe("global search (SPEC-15 PR 5, INV-24)", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/srv/${id("SV1")}`));
   });
 
+  it("names a receipt found by its order number by its own number, saying what matched", async () => {
+    searchApi(() => [hit({ type: "srv", id: id("SV1"), number: "800012", match: "4500012" })]);
+    renderApp("/");
+    const dialog = await openSearch();
+    await userEvent.type(searchBox(dialog), "4500012");
+    const row = await within(dialog).findByRole("option");
+    expect(row.textContent).toBe("Store receipt 800012Has 4500012");
+  });
+
   it("says when nothing matches", async () => {
     searchApi(() => []);
     renderApp("/");
