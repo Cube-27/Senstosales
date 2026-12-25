@@ -1,4 +1,4 @@
-// The sidebar's groups and labels, frozen from legacy (INV-67) without the Sourcing entry (`/procurement`, A-16).
+// The sidebar's groups and labels, in plain words (A-29).
 import type { LinkProps } from "@tanstack/react-router";
 
 import {
@@ -28,27 +28,27 @@ export interface NavGroup {
 
 export const NAV_GROUPS: readonly NavGroup[] = [
   {
-    label: "Core",
+    label: "Work",
     items: [
-      { name: "Dashboard", to: "/", icon: Dashboard },
+      { name: "Home", to: "/", icon: Dashboard },
       { name: "Purchase Orders", to: "/po", icon: PurchaseOrder },
-      { name: "Delivery Challan", to: "/dc", icon: DeliveryChallan },
-      { name: "GST Invoices", to: "/invoice", icon: Invoice },
-      { name: "Receipts (SRV)", to: "/srv", icon: StoreReceipt },
+      { name: "Delivery Challans", to: "/dc", icon: DeliveryChallan },
+      { name: "Invoices", to: "/invoice", icon: Invoice },
+      { name: "Store Receipts (SRV)", to: "/srv", icon: StoreReceipt },
     ],
   },
   {
     label: "Reports",
     items: [
       { name: "Delivery Tracker", to: "/delivery-tracker", icon: DeliveryTracker },
-      { name: "Deviations", to: "/deviations", icon: AlertTriangle },
+      { name: "Mismatches", to: "/deviations", icon: AlertTriangle },
       { name: "Daily Reports", to: "/reports", icon: Reports },
     ],
   },
   {
-    label: "System",
+    label: "More",
     items: [
-      { name: "Audit Logs", to: "/system/ledger", icon: AuditLogs },
+      { name: "History", to: "/system/ledger", icon: AuditLogs },
       { name: "Settings", to: "/settings", icon: Settings },
     ],
   },

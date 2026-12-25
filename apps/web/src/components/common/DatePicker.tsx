@@ -1,4 +1,4 @@
-import { fmtDateInput, parseDateInput } from "@senstosales/schemas/formatters";
+import { fmtDate, parseDateInput } from "@senstosales/schemas/formatters";
 import { type ComponentProps, useState } from "react";
 
 import { CalendarIcon } from "../../lib/icons.ts";
@@ -8,7 +8,7 @@ import { Input } from "../ui/input.tsx";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "../ui/popover.tsx";
 
 /** A `YYYY-MM-DD` calendar date (C3). */
-type IsoDate = Parameters<typeof fmtDateInput>[0];
+type IsoDate = NonNullable<ReturnType<typeof parseDateInput>>;
 
 export interface DatePickerProps extends Omit<ComponentProps<"input">, "value" | "onChange" | "type"> {
   /** `YYYY-MM-DD`, or `""` for no date. */
@@ -19,7 +19,7 @@ export interface DatePickerProps extends Omit<ComponentProps<"input">, "value" |
 // The calendar works on local `Date`s; they never leave this module, so the app sees only `YYYY-MM-DD` (C3).
 const toDate = (d: IsoDate): Date => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
 const fromDate = (d: Date): IsoDate | null => parseDateInput(`${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`);
-const shown = (value: IsoDate | ""): string => (value === "" ? "" : fmtDateInput(value));
+const shown = (value: IsoDate | ""): string => (value === "" ? "" : fmtDate(value));
 
 /**
  * The legacy date field: type a date in any of the legacy formats (committed on blur or Enter; text that is no
@@ -31,7 +31,7 @@ export function DatePicker({
   onChange,
   className,
   disabled,
-  placeholder = "Mon DD, YYYY",
+  placeholder = "DD/MM/YYYY",
   "aria-label": ariaLabel,
   onBlur,
   onKeyDown,

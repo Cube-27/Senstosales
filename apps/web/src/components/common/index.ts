@@ -32,6 +32,8 @@ export { PageHeader, type PageHeaderProps } from "./PageHeader.tsx";
 export { Pagination, type PaginationProps } from "./Pagination.tsx";
 export { QueryState, type QueryStateProps } from "./QueryState.tsx";
 export { QuantityInput, type QuantityInputProps } from "./QuantityInput.tsx";
+export { SaveBar, type SaveBarProps } from "./SaveBar.tsx";
+export { Sheet, SheetField, sheetCell, SheetTable } from "./Sheet.tsx";
 export { StatCard, type StatCardProps, StatCardRow, type StatColor } from "./StatCard.tsx";
 export { type Status, StatusBadge, type StatusBadgeProps } from "./StatusBadge.tsx";
 export { type ToastApi, type ToastType, useToast } from "./Toast.tsx";

@@ -285,3 +285,11 @@ Template, statuses and rules: [DECISIONS.md](../DECISIONS.md).
 - Alternatives: Keep the shared date width and cut Days Overdue further.
 - Why: N-TRK-VAL, measured on the owner's data. Badges of items overdue 1000+ days and 3-digit lots still overflow in sorted views, as before.
 - Reversible: yes.
+
+### D-0671 — Screens are redesigned to work like Excel
+
+- Date: 2026-12-25 · Spec/PR: SPEC-14, SPEC-15 to SPEC-19 · Status: decided (owner)
+- Decision: The screen freeze (C7, D-0016) is lifted for look, wording and data entry. Entry screens become sheets with the printed layout, Excel's keys and paste from Excel. Routes, business rules and the CSV/Excel layouts do not change (A-29, ADR 0005, `docs/DESIGN.md`).
+- Alternatives: Keep the legacy screens; a step-by-step wizard.
+- Why: Owner: "he felt excel was easier"; "output should not be changed at all"; "what i expect from you is now design upgrade font families screens data entry etc keeping this constraint in mind".
+- Reversible: yes.

@@ -206,19 +206,19 @@ function Dated({ initial, onValue }: { initial: string; onValue(v: string): void
 }
 
 describe("DatePicker", () => {
-  it("shows the value as Mon DD, YYYY and commits a typed date on Enter", () => {
+  it("shows the value as DD/MM/YYYY and commits a typed date on Enter", () => {
     const onValue = vi.fn();
     render(<Dated initial="2019-12-22" onValue={onValue} />);
     const input = screen.getByRole("textbox", { name: "PO date" }) as HTMLInputElement;
-    expect(input.value).toBe("Dec 22, 2019");
+    expect(input.value).toBe("22/12/2019");
     fireEvent.change(input, { target: { value: "05/01/2025" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    expect([onValue.mock.calls, input.value]).toEqual([[["2025-01-05"]], "Jan 05, 2025"]);
+    expect([onValue.mock.calls, input.value]).toEqual([[["2025-01-05"]], "05/01/2025"]);
   });
 
   it("hints the format, not a real-looking date, while empty (UI-MISC)", () => {
     render(<Dated initial="" onValue={() => {}} />);
-    expect(screen.getByRole("textbox", { name: "PO date" })).toHaveProperty("placeholder", "Mon DD, YYYY");
+    expect(screen.getByRole("textbox", { name: "PO date" })).toHaveProperty("placeholder", "DD/MM/YYYY");
   });
 
   it("puts text that is no date back to the current value on blur, and clears on empty", () => {
@@ -227,7 +227,7 @@ describe("DatePicker", () => {
     const input = screen.getByRole("textbox", { name: "PO date" }) as HTMLInputElement;
     fireEvent.change(input, { target: { value: "31/02/2024" } });
     fireEvent.blur(input);
-    expect([onValue.mock.calls.length, input.value]).toEqual([0, "Mar 01, 2024"]);
+    expect([onValue.mock.calls.length, input.value]).toEqual([0, "01/03/2024"]);
     fireEvent.change(input, { target: { value: " " } });
     fireEvent.blur(input);
     expect([onValue.mock.calls, input.value]).toEqual([[[""]], ""]);
@@ -238,7 +238,7 @@ describe("DatePicker", () => {
     const input = screen.getByRole("textbox", { name: "PO date" }) as HTMLInputElement;
     fireEvent.change(input, { target: { value: "garbage" } });
     fireEvent.keyDown(input, { key: "Escape" });
-    expect(input.value).toBe("Mar 01, 2024");
+    expect(input.value).toBe("01/03/2024");
   });
 
   it("picks a day from the calendar opened by the named button", () => {
@@ -247,7 +247,7 @@ describe("DatePicker", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open PO date calendar" }));
     fireEvent.click(within(screen.getByRole("grid")).getByText("15"));
     expect(onValue.mock.calls).toEqual([["2024-03-15"]]);
-    expect((screen.getByRole("textbox", { name: "PO date" }) as HTMLInputElement).value).toBe("Mar 15, 2024");
+    expect((screen.getByRole("textbox", { name: "PO date" }) as HTMLInputElement).value).toBe("15/03/2024");
   });
 });
 

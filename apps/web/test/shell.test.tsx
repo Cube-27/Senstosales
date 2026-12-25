@@ -18,7 +18,7 @@ afterEach(() => {
 function sidebarGroups(): Array<[string, Array<[string, string | null]>]> {
   const nav = screen.getByRole("navigation");
   return Array.from(nav.children, (group) => [
-    group.querySelector(".role-section-title")?.textContent ?? "",
+    group.querySelector(".role-field-label")?.textContent ?? "",
     within(group as HTMLElement)
       .getAllByRole("link")
       .map((link) => [link.textContent ?? "", link.getAttribute("href")]),
@@ -26,44 +26,43 @@ function sidebarGroups(): Array<[string, Array<[string, string | null]>]> {
 }
 
 describe("SidebarNav (INV-67)", () => {
-  it("shows the legacy groups and labels, without Sourcing", async () => {
+  it("groups every screen under plain words, without Sourcing", async () => {
     renderAt(<SidebarNav />);
     await screen.findByRole("navigation");
     expect(sidebarGroups()).toEqual([
       [
-        "Core",
+        "Work",
         [
-          ["Dashboard", "/"],
+          ["Home", "/"],
           ["Purchase Orders", "/po"],
-          ["Delivery Challan", "/dc"],
-          ["GST Invoices", "/invoice"],
-          ["Receipts (SRV)", "/srv"],
+          ["Delivery Challans", "/dc"],
+          ["Invoices", "/invoice"],
+          ["Store Receipts (SRV)", "/srv"],
         ],
       ],
       [
         "Reports",
         [
           ["Delivery Tracker", "/delivery-tracker"],
-          ["Deviations", "/deviations"],
+          ["Mismatches", "/deviations"],
           ["Daily Reports", "/reports"],
         ],
       ],
       [
-        "System",
+        "More",
         [
-          ["Audit Logs", "/system/ledger"],
+          ["History", "/system/ledger"],
           ["Settings", "/settings"],
         ],
       ],
     ]);
-    expect(screen.getByRole("link", { name: "Go to Dashboard" }).getAttribute("href")).toBe("/");
-    expect(screen.getByText("System Online")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Go to Home" }).getAttribute("href")).toBe("/");
   });
 
   it.each([
     ["/po/7000123", "Purchase Orders"],
-    ["/system/ledger", "Audit Logs"],
-    ["/", "Dashboard"],
+    ["/system/ledger", "History"],
+    ["/", "Home"],
   ])("on %s marks %s as the current page, and only it", async (path, current) => {
     renderAt(<SidebarNav />, path);
     const nav = await screen.findByRole("navigation");
@@ -91,27 +90,23 @@ describe("AppChrome", () => {
       "/po",
     );
     const header = await screen.findByRole("banner");
-    expect(within(header).getByRole("button", { name: /Search\.\.\./ })).toBeTruthy();
+    expect(within(header).getByRole("button", { name: /Search any number or name/ })).toBeTruthy();
     expect(
       within(header)
         .getAllByRole("link")
-        .map((l) => [l.getAttribute("aria-label"), l.getAttribute("href")]),
-    ).toEqual([
-      ["Delivery Tracker", "/delivery-tracker"],
-      ["Ingest BHEL", "/po/ingest-bhel"],
-    ]);
-    expect(within(header).getByRole("button", { name: "Logout" })).toBeTruthy();
+        .map((l) => [l.textContent, l.getAttribute("href")]),
+    ).toEqual([["Get from BHEL", "/po/ingest-bhel"]]);
+    expect(within(header).getByRole("button", { name: "Log out" })).toBeTruthy();
     expect(within(header).getByRole("button", { name: "Dark mode" })).toBeTruthy();
     expect(within(screen.getByRole("main")).getByText("page body")).toBeTruthy();
     expect(screen.getByRole("complementary", { name: "Main navigation" })).toBeTruthy();
   });
 
-  it("Logout ends the session, says so and goes to the login screen", async () => {
+  it("Log out ends the session, says so and goes to the login screen", async () => {
     fetched.length = 0;
     const { router } = renderAt(<AppChrome>body</AppChrome>, "/po");
-    await userEvent.click(await screen.findByRole("button", { name: "Logout" }));
-    expect(await screen.findByText("Signed Out")).toBeTruthy();
-    expect(screen.getByText("Authentication session ended.")).toBeTruthy();
+    await userEvent.click(await screen.findByRole("button", { name: "Log out" }));
+    expect(await screen.findByText("Logged out")).toBeTruthy();
     expect(fetched).toEqual(["/api/auth/logout"]);
     expect(router.state.location.pathname).toBe("/auth/login");
   });
