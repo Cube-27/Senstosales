@@ -149,6 +149,23 @@ describe("PUT /api/dc/:id", () => {
     expect(await conflicts()).toEqual([[other.poId, [r.dc7.id]]]);
   });
 
+  test("creating a DC that an SRV of another PO already cites flags that PO at once (INV-53)", async () => {
+    const r = await ready();
+    const po = await r.storedPo();
+    const other = await r.storedPo({ ...PO, poNumber: "4500002" });
+    await srvCiting(r, "4500002", "25/04/2025", "7");
+    const conflicts = async () =>
+      (await r.flags()).filter((f) => f.type === "DOC_NUMBER_CONFLICT").map((f) => [f.poId, f.details.docIds]);
+    expect(await conflicts()).toEqual([]);
+    const { body } = await r.createDc({
+      poId: po.poId,
+      number: "7",
+      dcDate: "2025-04-02",
+      items: [{ poItemId: po.item10, dspQty: "4" }],
+    });
+    expect(await conflicts()).toEqual([[other.poId, [body.id]]]);
+  });
+
   test("renumbering links the SRV items citing the new number in the DC's FY (INV-37)", async () => {
     const r = await withDc7();
     await srvCiting(r, "4500001", "25/04/2025", "8");

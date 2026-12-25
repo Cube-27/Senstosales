@@ -215,6 +215,7 @@ export function invoiceService({ db, clock, supplierId }: Pick<SupplierDeps, "db
         row.version,
         links.changes,
       ),
+      ...(await otherPos(links.poIds, poId, links.changes)),
       audit(db, now, {
         action: "invoice.create",
         entityType: "invoice",

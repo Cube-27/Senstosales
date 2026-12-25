@@ -11,6 +11,7 @@ import type { BackupFiles } from "../ports/backups.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { Logger } from "../ports/logger.ts";
 import { activeJobs, cancelOrphan, findActiveJob } from "../repositories/jobs.ts";
+import type { JobsService } from "./jobs.ts";
 import { parseBackupName, safetyBackupName } from "./backup.ts";
 
 type Backup = z.output<(typeof routes)["backups.list"]["response"]>[number];
@@ -19,10 +20,11 @@ export interface RestoreDeps {
   readonly db: Db;
   readonly clock: Clock;
   readonly backups: BackupFiles;
+  readonly jobs: Pick<JobsService, "endOrphans">;
   readonly logger: Logger;
 }
 
-export function restoreService({ db, clock, backups, logger }: RestoreDeps) {
+export function restoreService({ db, clock, backups, jobs, logger }: RestoreDeps) {
   /** The backups, newest first. */
   async function list(): Promise<Backup[]> {
     const parsed = (await backups.list()).flatMap((name) => {
@@ -46,6 +48,7 @@ export function restoreService({ db, clock, backups, logger }: RestoreDeps) {
   }
 
   async function restore(name: string): Promise<{ restored: string; safety: string }> {
+    await jobs.endOrphans();
     if ((await findActiveJob(db)) !== null) {
       throw new ConflictError("job-running", "A job is running. Wait for it to finish, then restore.");
     }

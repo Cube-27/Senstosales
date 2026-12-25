@@ -36,6 +36,13 @@
       "when": 1792119293195,
       "tag": "0005_dc_lot_no",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798187563907,
+      "tag": "0006_line_indexes",
+      "breakpoints": true
     }
   ]
 }

@@ -196,7 +196,7 @@ describe("one job at a time (INV-98)", () => {
     expect(processed).toEqual(["a", "b", "c"]);
   });
 
-  it("answers 409 when the table holds a running job this process did not start", async () => {
+  it("ends a job an earlier run of the app left running, and starts the new one (EC-28)", async () => {
     await db.batch([
       db.build.insert(job).values({
         id: ID,
@@ -206,10 +206,14 @@ describe("one job at a time (INV-98)", () => {
         progress: { total: 0, done: 0, skipped: 0, failed: 0, current: null },
       }),
     ]);
-    const { send } = setup();
-    const res = await send("/api/jobs", START);
-    expect(res.status).toBe(409);
-    expect(await res.json()).toEqual(RUNNING);
+    const { client, send } = setup();
+    expect((await send("/api/jobs", START)).status).toBe(200);
+    await runner.idle();
+    expect(processed).toEqual(["a", "b", "c"]);
+    expect((await client.request("jobs.detail", { params: { id: ID } })).job).toMatchObject({
+      status: "cancelled",
+      finishedAt: "2025-06-01T05:30:00.000Z",
+    });
   });
 });
 
@@ -230,7 +234,7 @@ describe("cancel", () => {
     expect(cancelled.finishedAt).not.toBeNull();
   });
 
-  it("ends at once a job left running by an earlier run of the app, so a new job can start (EC-28)", async () => {
+  it("ends at once a job left running by an earlier run of the app (EC-28)", async () => {
     await db.batch([
       db.build.insert(job).values({
         id: ID,
@@ -241,13 +245,12 @@ describe("cancel", () => {
         progress: { total: 10, done: 2, skipped: 0, failed: 1, current: "d" },
       }),
     ]);
-    const { client, send } = setup();
-    expect((await send("/api/jobs", START)).status).toBe(409);
+    const { client } = setup();
     const cancelled = await client.request("jobs.cancel", { params: { id: ID } });
     expect(cancelled).toMatchObject({
       status: "cancelled",
       cancelRequested: true,
-      finishedAt: "2025-06-01T05:30:01.000Z",
+      finishedAt: "2025-06-01T05:30:00.000Z",
       progress: { total: 10, done: 2, skipped: 0, failed: 1, current: null },
     });
     const { id } = await client.request("jobs.start", { body: { type: "recompute-all" } });

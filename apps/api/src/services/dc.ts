@@ -135,6 +135,8 @@ export function dcService({ db, clock, supplierId }: Pick<SupplierDeps, "db" | "
     const issues = validateDcLines({ poItemIds: new Set(snapshot.items.map((i) => i.id)), lines });
     if (issues.length > 0) throw linesError(issues, dcBodyPath);
 
+    // A receipt of another order may already cite this number: that order gets its mismatch now (INV-53).
+    const others = await otherPos(links.poIds, body.poId, links.changes);
     const now = clock.now();
     const financialYear = fyOf(body.dcDate);
     const gc = gcOf(body, number);
@@ -149,6 +151,7 @@ export function dcService({ db, clock, supplierId }: Pick<SupplierDeps, "db" | "
       ...links.statements,
       // A DC is a user change to the PO's quantities: an edit or create built from the PO before it fails (D-0220).
       ...guardedRecompute({ ...snapshot, dcLines: [...snapshot.dcLines, ...itemRows] }, row.version, links.changes),
+      ...others,
       audit(db, now, {
         action: "dc.create",
         entityType: "dc",

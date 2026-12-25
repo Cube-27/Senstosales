@@ -45,6 +45,25 @@ export interface Runtime {
   startDailyBackup(): Promise<void>;
 }
 
+const DAMAGED = /not a database|malformed/;
+
+/** A damaged file in words for the start-up message; the user cannot reach Settings to restore from there. */
+const explained = (err: unknown, backups: string): unknown =>
+  err instanceof Error && DAMAGED.test(err.message)
+    ? new Error(
+        `Your SenstoSales data file is damaged. Do not delete anything. Copies of your data are in ${backups}. Ask for help to bring one back.`,
+        { cause: err },
+      )
+    : err;
+
+function opened(paths: { db: string; backups: string }): NodeDb {
+  try {
+    return openNodeDb(paths.db);
+  } catch (err) {
+    throw explained(err, paths.backups);
+  }
+}
+
 /** Opens the database in `dataDir`, upgrading it first if it is older (C9), and builds the services. The caller
  * runs `close` (or closes `db` when it opened no scraper session). */
 export async function openRuntime({
@@ -55,12 +74,12 @@ export async function openRuntime({
 }: RuntimeOptions): Promise<Runtime> {
   const paths = await prepareDataDir(dataDir);
   const clock = createClock();
-  const db = openNodeDb(paths.db);
+  const db = opened(paths);
   try {
     await upgradeGate(db, { backupsDir: paths.backups, appVersion: version, now: clock.now() });
   } catch (err) {
     db.close();
-    throw err;
+    throw explained(err, paths.backups);
   }
   // Jobs run only when a user starts one or once the app serves (the daily backup), never at startup (C9).
   const storage = createFsStorage(dataDir);
@@ -90,7 +109,7 @@ export async function openRuntime({
     services,
     jobs,
     close,
-    restore: restoreService({ db, clock, backups, logger }),
+    restore: restoreService({ db, clock, backups, jobs: services.jobs, logger }),
     startDailyBackup: () => startDailyBackup({ clock, backups, jobs: services.jobs, logger }),
   };
 }

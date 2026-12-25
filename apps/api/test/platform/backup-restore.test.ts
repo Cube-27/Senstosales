@@ -1,7 +1,7 @@
 // SPEC-21 PRs 1 and 2: the backup job, rotation on disk and restore, over a real data folder and the online backup
 // API. Backups open and pass `PRAGMA integrity_check`; a restore round-trips; it is refused while a job runs and
 // takes a safety copy first (INV-103). Synthetic values only (C1).
-import { copyFile, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, open, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -65,7 +65,7 @@ function harness(wrap: (files: BackupFiles) => BackupFiles = (files) => files) {
     storage: memoryStorage(),
     supplierId,
   });
-  const restore = restoreService({ db, clock: fixedClock, backups, logger });
+  const restore = restoreService({ db, clock: fixedClock, backups, jobs, logger });
   const { send } = testApp({ ...jobsRoutes(jobs), ...restoreRoutes(restore) });
   const daily = () => startDailyBackup({ clock: fixedClock, backups, jobs, logger });
   return { send, daily, logger, onboarding };
@@ -125,7 +125,7 @@ describe("the backup job", () => {
     expect(await db.query(db.build.select({ id: job.id }).from(job))).toHaveLength(1);
   });
 
-  it("skips the daily backup when a job left by an earlier run blocks it, and logs why (EC-28)", async () => {
+  it("makes the daily backup though the app was closed during a job (EC-28)", async () => {
     await db.batch([
       db.build.insert(job).values({
         id: "J1",
@@ -138,9 +138,34 @@ describe("the backup job", () => {
     ]);
     const { daily, logger } = harness();
     await daily();
+    await runner.idle();
 
-    expect(await readdir(backupsDir)).toEqual([]);
-    expect(logger.lines.map((line) => line.message)).toEqual(["daily backup not started"]);
+    expect(await readdir(backupsDir)).toEqual([TODAY]);
+    expect(logger.lines).toEqual([]);
+    expect(await db.query(db.build.select({ status: job.status }).from(job).where(eq(job.id, "J1")))).toEqual([
+      { status: "cancelled" },
+    ]);
+  });
+
+  it("a damaged data file makes no backup and deletes none of the good ones", async () => {
+    const good = Array.from({ length: 16 }, (_, i) => `daily-2025-05-${String(i + 10)}.db`);
+    for (const name of good) await writeFile(join(backupsDir, name), "");
+    // One page of the live file overwritten: most screens still work, and a plain copy raises no error.
+    const [page] = await db.query(
+      db.build.values<[number]>(sql`SELECT rootpage FROM sqlite_master WHERE name = 'audit_log'`),
+    );
+    const [size] = await db.query(db.build.values<[number]>(sql`PRAGMA page_size`));
+    db.close();
+    const path = join(tmp, "db", "senstosales.db");
+    const file = await open(path, "r+");
+    await file.write(new Uint8Array(size![0]).fill(0xff), 0, size![0], (page![0] - 1) * size![0]);
+    await file.close();
+    db = openNodeDb(path);
+    await backupNow(harness().send);
+
+    expect(await readdir(backupsDir)).toEqual(good);
+    const [row] = await db.query(db.build.select({ status: job.status, error: job.error }).from(job));
+    expect(row).toEqual({ status: "failed", error: expect.stringContaining("Your data file is damaged") });
   });
 
   it("Backup now writes its own manual copy and leaves today's daily copy as it was (UI-SET)", async () => {
@@ -228,6 +253,22 @@ describe("restore", () => {
     const rows = await db.query(db.build.select({ status: job.status, finishedAt: job.finishedAt }).from(job));
     expect(rows).toEqual([{ status: "cancelled", finishedAt: NOW }]);
     expect((await dailyJob(send)).status).toBe(200);
+  });
+
+  it("works though the app was closed during a job (EC-28)", async () => {
+    const { send } = harness();
+    await dailyJob(send);
+    await db.batch([
+      db.build.insert(job).values({
+        id: "J1",
+        type: "recompute-all",
+        status: "running",
+        createdAt: NOW,
+        cancelRequested: false,
+        progress: { total: 0, done: 0, skipped: 0, failed: 0, current: null },
+      }),
+    ]);
+    expect((await restore(send, TODAY)).status).toBe(200);
   });
 
   it("is refused while a job runs, and changes nothing", async () => {

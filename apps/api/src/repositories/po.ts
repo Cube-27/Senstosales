@@ -61,14 +61,17 @@ export const poItemsOf = (db: Db, poId: string) =>
   );
 
 /**
- * Removes the PO with its items, lots and flags. Its SRVs stay, keeping `po_number`, and become "PO not found" until
+ * Removes the PO with its items, lots, flags and the record of its BHEL page, so the number typed in again by hand is
+ * a manual PO (INV-115). Its SRVs stay, keeping `po_number`, and become "PO not found" until
  * the PO is stored again (INV-40, A2-9). Children go first, while their subqueries can still find the PO's items.
  */
 export function deletePoStatements(db: Db, poId: string): Statement[] {
   const b = db.build;
   const items = b.select({ id: poItem.id }).from(poItem).where(eq(poItem.poId, poId));
   const srvs = b.select({ id: srv.id }).from(srv).where(eq(srv.poId, poId));
+  const numbers = b.select({ key: po.poNumber }).from(po).where(eq(po.id, poId));
   return [
+    b.delete(sourceDocument).where(and(eq(sourceDocument.kind, "po"), inArray(sourceDocument.key, numbers))),
     b.update(srvItem).set({ poItemId: null }).where(inArray(srvItem.srvId, srvs)),
     b.update(srv).set({ poId: null }).where(eq(srv.poId, poId)),
     b.delete(reconciliationIssue).where(eq(reconciliationIssue.poId, poId)),

@@ -59,6 +59,21 @@ type AnyHandler = (input: Record<"params" | "query" | "body", unknown>, c: Conte
 const INTERNAL = { code: "internal", message: "Something went wrong. Please try again." };
 const NOT_FOUND = { code: "not-found", message: "This page or item was not found." };
 
+/** A save the disk refused, in words that say what to do; `null` for any other error. */
+function diskProblem(err: unknown): typeof INTERNAL | null {
+  const text = String(err);
+  if (/disk is full/.test(text)) {
+    return { code: "disk-full", message: "The disk is full. Free some space, then try again. Nothing was saved." };
+  }
+  if (/readonly database/.test(text)) {
+    return {
+      code: "read-only",
+      message: "SenstoSales cannot write to its data folder. Restart the PC, then try again.",
+    };
+  }
+  return null;
+}
+
 export function createApp(deps: AppDeps, handlers: Handlers): Hono {
   const app = new Hono();
   app.use(hostGuard(deps.port), jsonOnly, bodyLimit);
@@ -85,7 +100,7 @@ export function createApp(deps: AppDeps, handlers: Handlers): Hono {
       { method: c.req.method, path: c.req.path, error: String(err), stack: err.stack },
       "request failed",
     );
-    return c.json(INTERNAL, 500);
+    return c.json(diskProblem(err) ?? INTERNAL, 500);
   });
   return app;
 }

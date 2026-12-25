@@ -87,5 +87,9 @@ export const invoiceItem = sqliteTable(
     hsn: text("hsn"),
     packets: integer("packets"),
   },
-  (t) => [index("invoice_item_invoice_id_idx").on(t.invoiceId)],
+  (t) => [
+    index("invoice_item_invoice_id_idx").on(t.invoiceId),
+    index("invoice_item_po_item_id_idx").on(t.poItemId),
+    index("invoice_item_dc_item_id_idx").on(t.dcItemId),
+  ],
 );

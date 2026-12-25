@@ -7,10 +7,11 @@ import { drizzle } from "drizzle-orm/sqlite-proxy";
 import { wrapDrizzle, type Db } from "../../port.ts";
 
 const PRAGMAS = [
+  // First, so the others wait out another program holding the file, such as a virus scan.
+  "busy_timeout = 30000",
   "journal_mode = WAL",
   "synchronous = NORMAL",
   "foreign_keys = ON",
-  "busy_timeout = 30000",
   "cache_size = -32000",
   "temp_store = MEMORY",
 ];
