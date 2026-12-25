@@ -190,22 +190,22 @@ describe("/dc/create (SPEC-18 PR 2)", () => {
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 
+  const HIT = {
+    type: "po",
+    id: PO_ID,
+    number: "4100000101",
+    financialYear: null,
+    date: "2025-04-05",
+    party: null,
+    match: "4100000101",
+    status: "Pending",
+    hasFlags: false,
+    qty: null,
+    value: null,
+    links: { dcs: [], invoices: [], srvs: [], po: null },
+  };
   it("links a PO picked from the search", async () => {
-    const hit = {
-      type: "po",
-      id: PO_ID,
-      number: "4100000101",
-      financialYear: null,
-      date: "2025-04-05",
-      party: null,
-      match: "4100000101",
-      status: "Pending",
-      hasFlags: false,
-      qty: null,
-      value: null,
-      links: { dcs: [], invoices: [], srvs: [], po: null },
-    };
-    const calls = api({ "GET /api/search": () => [hit] });
+    const calls = api({ "GET /api/search": () => [HIT] });
     const { router } = renderApp("/dc/create");
     expect(await screen.findByText("Type the order number to begin.")).toBeTruthy();
     expect(screen.getByText("Type the order number above.")).toBeTruthy();
@@ -216,6 +216,81 @@ describe("/dc/create (SPEC-18 PR 2)", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({ po: PO_ID }));
     expect(await screen.findByText("Synthetic part 20")).toBeTruthy();
     expect(calls.find((c) => c.path === "/api/search")?.query).toEqual({ q: "41000", types: "po" });
+  });
+
+  /** Finds the order by its number and picks it. */
+  async function pickOrder() {
+    const search = await screen.findByRole("combobox", { name: "Type the order number" });
+    fireEvent.focus(search);
+    fireEvent.change(search, { target: { value: "41000" } });
+    fireEvent.mouseDown(await screen.findByRole("option", { name: /4100000101/ }));
+    await screen.findByText("Synthetic part 20");
+  }
+
+  it("keeps what was typed before the order was picked, fills the rest, and Back leaves in one step", async () => {
+    let body: unknown;
+    api({
+      "GET /api/search": () => [HIT],
+      "POST /api/dc": (call) => {
+        body = call.body;
+        return dc();
+      },
+    });
+    const { router } = renderApp("/dc/create");
+    await fill("17");
+    fireEvent.change(screen.getByLabelText("Our Ref"), { target: { value: "MY-REF" } });
+    fireEvent.change(screen.getByLabelText("GC No."), { target: { value: "17A" } });
+    fireEvent.change(screen.getByLabelText("Note 1"), { target: { value: "Packed in two cases" } });
+    const before = router.history.length;
+    await pickOrder();
+    const value = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+    expect(["Challan No.", "Date", "Our Ref", "GC No.", "Note 1", "Consignee"].map(value)).toEqual([
+      "17",
+      "02/05/2025",
+      "MY-REF",
+      "17A",
+      "Packed in two cases",
+      "Example Consignee",
+    ]);
+    expect(router.history.length).toBe(before);
+    fireEvent.change(screen.getByLabelText("Quantity of item 20"), { target: { value: "2" } });
+    save();
+    await waitFor(() =>
+      expect(body).toMatchObject({
+        number: "17",
+        dcDate: "2025-05-02",
+        gcNumber: "17A",
+        ourRef: "MY-REF",
+        consigneeName: "Example Consignee",
+        remarks: "Packed in two cases",
+        items: [{ poItemId: ITEM_B, dspQty: "2", packets: null }],
+      }),
+    );
+  });
+
+  it("an order that cannot be opened leaves the sheet as typed and says why", async () => {
+    api({
+      "GET /api/search": () => [HIT],
+      [`GET /api/dc/dispatchable/${PO_ID}`]: () => fail(404, "not-found", "This order is not there any more."),
+    });
+    renderApp("/dc/create");
+    await fill("17");
+    const search = screen.getByRole("combobox", { name: "Type the order number" });
+    fireEvent.focus(search);
+    fireEvent.change(search, { target: { value: "41000" } });
+    fireEvent.mouseDown(await screen.findByRole("option", { name: /4100000101/ }));
+    expect((await screen.findByRole("alert")).textContent).toBe("This order is not there any more.");
+    expect((screen.getByLabelText("Challan No.") as HTMLInputElement).value).toBe("17");
+  });
+
+  it("another order in the address starts another sheet", async () => {
+    api({ "GET /api/search": () => [HIT] });
+    const { router } = renderApp("/dc/create");
+    await fill("17");
+    await pickOrder();
+    await router.navigate({ to: "/dc/create" });
+    await screen.findByText("Type the order number to begin.");
+    expect((screen.getByLabelText("Challan No.") as HTMLInputElement).value).toBe("");
   });
 
   it("says what is missing and goes to its cell", async () => {

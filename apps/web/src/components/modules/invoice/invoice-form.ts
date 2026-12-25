@@ -4,6 +4,7 @@
 import { invoiceLineTax, invoiceTotals, type IsoDate, type LineTax, type Qty, sumQty } from "@senstosales/domain";
 import type { RouteOutput } from "@senstosales/schemas";
 
+import { mergeDefaults, sameValue } from "../../../lib/form-defaults.ts";
 import { blankToNull, countOrNull } from "../../../lib/text.ts";
 
 export type Preview = RouteOutput<"invoice.previewPo">;
@@ -69,6 +70,20 @@ export function formDefaults(preview: Preview | null, today: IsoDate | ""): Invo
     hsn: (preview?.lines ?? []).map((line) => line.hsn ?? ""),
     packets: (preview?.lines ?? []).map((line) => (line.packets === null ? "" : String(line.packets))),
   };
+}
+
+const BUYER = ["buyerName", "buyerAddress", "buyerGstin", "buyerState", "buyerStateCode"] as const;
+
+/**
+ * The sheet's values once a challan or an order is picked: its header and lines, but for what is typed already. A buyer
+ * chosen or changed before stays whole, so one buyer's name never gets another's address.
+ */
+export function withPreview(typed: InvoiceFormValues, preview: Preview, today: IsoDate | ""): InvoiceFormValues {
+  const before = formDefaults(null, today);
+  const merged = mergeDefaults(typed, before, formDefaults(preview, today));
+  if (BUYER.every((key) => sameValue(typed[key], before[key]))) return merged;
+  const { buyerName, buyerAddress, buyerGstin, buyerState, buyerStateCode } = typed;
+  return { ...merged, buyerName, buyerAddress, buyerGstin, buyerState, buyerStateCode };
 }
 
 /** Each line's invoiced quantity: the DC's when DC-sourced (locked, INV-29), else the typed one. */

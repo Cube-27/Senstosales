@@ -3,7 +3,6 @@
 import { type LineTax, sumQty } from "@senstosales/domain";
 import { fmtDate, fmtQty } from "@senstosales/schemas";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Controller, useFormContext } from "react-hook-form";
 
@@ -19,7 +18,7 @@ import {
   SheetTextarea,
   SheetValue,
 } from "../../common/index.ts";
-import { DocPicker } from "../DocPicker.tsx";
+import { DocPicker, type SearchHit } from "../DocPicker.tsx";
 import { type InvoiceFormValues, lineQty, type Preview } from "./invoice-form.ts";
 import { CellPair, invoiceColumns, InvoiceRow, InvoiceTop, InvoiceTotalRow } from "./InvoiceSheet.tsx";
 import { ChallanLink, OrderLink, SupplierBlock } from "./parties.tsx";
@@ -103,19 +102,19 @@ function DateCell({
   );
 }
 
+interface InvoiceCellsProps {
+  readonly preview: Preview | null;
+  readonly numberError: string | undefined;
+  /** A challan or an order was picked for the invoice. */
+  onLink(hit: SearchHit): void;
+}
+
 /** Where the invoice comes from: its challan once linked, else the box to find the challan or order by. */
-function SourceCells({ preview }: { readonly preview: Preview | null }) {
-  const navigate = useNavigate();
+function SourceCells({ preview, onLink }: Pick<InvoiceCellsProps, "preview" | "onLink">) {
   if (preview === null) {
     return (
       <SheetField label="Challan or order">
-        <DocPicker
-          types={["dc", "po"]}
-          placeholder="Type the challan or order number"
-          onLink={(hit) =>
-            void navigate({ to: "/invoice/create", search: hit.type === "dc" ? { dc: hit.id } : { po: hit.id } })
-          }
-        />
+        <DocPicker types={["dc", "po"]} placeholder="Type the challan or order number" onLink={onLink} />
       </SheetField>
     );
   }
@@ -128,13 +127,7 @@ function SourceCells({ preview }: { readonly preview: Preview | null }) {
 }
 
 /** The sheet's top part. The number is typed, never suggested (INV-27). */
-export function InvoiceCells({
-  preview,
-  numberError,
-}: {
-  readonly preview: Preview | null;
-  readonly numberError: string | undefined;
-}) {
+export function InvoiceCells({ preview, numberError, onLink }: Readonly<InvoiceCellsProps>) {
   const { register } = useFormContext<InvoiceFormValues>();
   const text = (name: TextField, label: string, row: number, col: number) => (
     <SheetField label={label}>
@@ -160,7 +153,7 @@ export function InvoiceCells({
         {text("gemcNumber", "GEMC No", 1, 1)}
         <DateCell name="gemcDate" label="GEMC Date" row={1} />
       </CellPair>
-      <SourceCells preview={preview} />
+      <SourceCells preview={preview} onLink={onLink} />
       <CellPair>
         <SheetValue label="Buyer's Order No." value={preview && <OrderLink po={preview.po} />} />
         <SheetValue label="Order Date" value={fmtDate(preview?.header.buyersOrderDate ?? null)} />

@@ -255,22 +255,22 @@ describe("/invoice/create (SPEC-18 PR 4)", () => {
     expect(saveButton().disabled).toBe(true);
   });
 
+  const hit = (over: object) => ({
+    type: "dc",
+    id: DC_ID,
+    number: "17",
+    financialYear: "2025-26",
+    date: "2025-05-02",
+    party: null,
+    match: "17",
+    status: null,
+    hasFlags: false,
+    qty: null,
+    value: null,
+    links: { dcs: [], invoices: [], srvs: [], po: null },
+    ...over,
+  });
   it("links the challan whose whole number is typed, on Enter, with no Link button", async () => {
-    const hit = (over: object) => ({
-      type: "dc",
-      id: DC_ID,
-      number: "17",
-      financialYear: "2025-26",
-      date: "2025-05-02",
-      party: null,
-      match: "17",
-      status: null,
-      hasFlags: false,
-      qty: null,
-      value: null,
-      links: { dcs: [], invoices: [], srvs: [], po: null },
-      ...over,
-    });
     api({ "GET /api/search": () => [hit({ id: DC_ITEM_A, number: "170" }), hit({})] });
     const { router } = renderApp("/invoice/create");
     const box = await screen.findByRole("combobox", { name: "Type the challan or order number" });
@@ -280,6 +280,32 @@ describe("/invoice/create (SPEC-18 PR 4)", () => {
     expect(screen.queryByRole("button", { name: "Link" })).toBeNull();
     fireEvent.keyDown(box, { key: "Enter" });
     await waitFor(() => expect(router.state.location.search).toEqual({ dc: DC_ID }));
+  });
+
+  it("keeps what was typed before the challan was picked, the buyer whole, and Back leaves in one step", async () => {
+    const other = { ...BUYERS[0], id: "01J00000000000000000000061", unitName: "Other Unit", gstin: "TESTGSTIN0009" };
+    api({ "GET /api/search": () => [hit({})], "GET /api/buyers": () => [...BUYERS, other] });
+    const { router } = renderApp("/invoice/create");
+    await fill("INV-17");
+    fireEvent.change(screen.getByLabelText("Buyer", { selector: "input" }), { target: { value: "Other" } });
+    fireEvent.mouseDown(await screen.findByRole("option", { name: /Other Unit/ }));
+    const before = router.history.length;
+    const box = screen.getByRole("combobox", { name: "Type the challan or order number" });
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: "17" } });
+    fireEvent.mouseDown(await screen.findByRole("option", { name: /17/ }));
+    await screen.findByText("Invoice for 2 items. Total ₹566.40");
+    expect(router.history.length).toBe(before);
+    const typed = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+    expect(["Invoice No.", "Dated", "Buyer", "GSTIN/UIN", "Buyer Address"].map(typed)).toEqual([
+      "INV-17",
+      "03/05/2025",
+      "Other Unit",
+      "TESTGSTIN0009",
+      // The challan's own buyer's address is not put beside another buyer's name.
+      "",
+    ]);
+    expect(["HSN of item 10", "Packets of item 10"].map(typed)).toEqual(["0000", "2"]);
   });
 
   it("says what is missing and goes to its cell", async () => {

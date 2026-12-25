@@ -1,14 +1,17 @@
 import { sumQty } from "@senstosales/domain";
 import { fmtMoney, fmtQty } from "@senstosales/schemas";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { FormProvider, useForm, useFormContext } from "react-hook-form";
 
 import { useNumberCheck } from "../../../hooks/useNumberCheck.ts";
+import { useSheetKey } from "../../../hooks/useSheetKey.ts";
 import { api, apiQuery, useMarkStale } from "../../../lib/api.ts";
+import { mergeDefaults } from "../../../lib/form-defaults.ts";
 import { Save } from "../../../lib/icons.ts";
 import { Button, PageHeader, QueryState, SaveBar, Sheet } from "../../common/index.ts";
+import type { SearchHit } from "../DocPicker.tsx";
 import { dcCreateBody, type DcFormValues, defaultsOf, type Dispatchable } from "./dc-form.ts";
 import { ChallanCells, DispatchGrid, lineValues, RemarkLines } from "./DCSheet.tsx";
 
@@ -43,16 +46,38 @@ function FillAllButton({ data }: { readonly data: Dispatchable | null }) {
   );
 }
 
-function DCSheetForm({ data }: { readonly data: Dispatchable | null }) {
+interface DCSheetFormProps {
+  readonly data: Dispatchable | null;
+  /** The picked order is about to be in the address: this sheet stays. */
+  onPick(poId: string): void;
+}
+
+function DCSheetForm({ data, onPick }: Readonly<DCSheetFormProps>) {
   const navigate = useNavigate();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const markStale = useMarkStale();
-  const { watch, getValues, setFocus } = useFormContext<DcFormValues>();
+  const { watch, getValues, reset, setFocus } = useFormContext<DcFormValues>();
   const [number, dcDate] = watch(["number", "dcDate"]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const check = useNumberCheck("dc.numberCheck", number, dcDate);
   const { total, text, note } = useSummary(data);
+
+  /** Fills the sheet from the picked order, but for what is typed already, and goes on to the challan number. */
+  async function linkOrder({ id }: SearchHit) {
+    setError(null);
+    try {
+      const order = await queryClient.fetchQuery(apiQuery("dc.dispatchable", { params: { poId: id } }));
+      reset(mergeDefaults(getValues(), defaultsOf(null), defaultsOf(order)), { keepFieldsRef: true });
+      onPick(id);
+      setFocus("number");
+      // In place of the empty sheet, so Back and Cancel leave in one step.
+      void navigate({ to: "/dc/create", search: { po: id }, replace: true });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The order could not be opened. Try again.");
+    }
+  }
 
   async function save() {
     if (data === null) return;
@@ -86,7 +111,11 @@ function DCSheetForm({ data }: { readonly data: Dispatchable | null }) {
         action={<FillAllButton data={data} />}
       />
       <Sheet title="DELIVERY CHALLAN" heading={data?.defaults.supplierName} onEdit={() => setError(null)}>
-        <ChallanCells data={data} numberError={check.taken ? "Already used" : undefined} />
+        <ChallanCells
+          data={data}
+          numberError={check.taken ? "Already used" : undefined}
+          onLink={(hit) => void linkOrder(hit)}
+        />
         <DispatchGrid data={data} />
         <RemarkLines total={total} />
       </Sheet>
@@ -103,22 +132,31 @@ function DCSheetForm({ data }: { readonly data: Dispatchable | null }) {
   );
 }
 
-function DCFormView({ data }: { readonly data: Dispatchable | null }) {
+function DCFormView({ data, onPick }: Readonly<DCSheetFormProps>) {
   const form = useForm<DcFormValues>({ defaultValues: defaultsOf(data) });
   return (
     <FormProvider {...form}>
-      <DCSheetForm data={data} />
+      <DCSheetForm data={data} onPick={onPick} />
     </FormProvider>
   );
 }
 
-/** `/dc/create` (SPEC-18 §2): find the order, type the DC number (no suggestion, INV-27) and any quantities. */
-export function DCForm({ poId }: { readonly poId?: string | undefined }) {
+interface DCFormProps {
+  readonly poId?: string | undefined;
+}
+
+/** The sheet once its order, if it has one, is read. */
+function DCOrder({ poId, onPick }: Readonly<DCFormProps & Pick<DCSheetFormProps, "onPick">>) {
   const dispatchable = useQuery({
     ...apiQuery("dc.dispatchable", { params: { poId: poId ?? "" } }),
     enabled: poId !== undefined,
   });
-  if (poId === undefined) return <DCFormView data={null} />;
-  if (!dispatchable.data) return <QueryState error={dispatchable.error} />;
-  return <DCFormView key={poId} data={dispatchable.data} />;
+  if (poId !== undefined && !dispatchable.data) return <QueryState error={dispatchable.error} />;
+  return <DCFormView data={dispatchable.data ?? null} onPick={onPick} />;
+}
+
+/** `/dc/create` (SPEC-18 §2): find the order, type the DC number (no suggestion, INV-27) and any quantities. */
+export function DCForm({ poId }: DCFormProps) {
+  const sheet = useSheetKey(poId);
+  return <DCOrder key={sheet.key} poId={poId} onPick={sheet.keepFor} />;
 }

@@ -7,6 +7,6 @@ export const Route = createFileRoute("/dc/create")({
   validateSearch: zDcCreateSearch,
   component: function DCCreateRoute() {
     const { po } = Route.useSearch();
-    return <DCForm key={po ?? "none"} poId={po} />;
+    return <DCForm poId={po} />;
   },
 });
