@@ -114,7 +114,7 @@ function SourceCells({ preview, onLink }: Pick<InvoiceCellsProps, "preview" | "o
   if (preview === null) {
     return (
       <SheetField label="Challan or order">
-        <DocPicker types={["dc", "po"]} placeholder="Type the challan or order number" onLink={onLink} />
+        <DocPicker types={["dc", "po"]} placeholder="Type the challan or order number" autoFocus onLink={onLink} />
       </SheetField>
     );
   }
@@ -145,7 +145,7 @@ export function InvoiceCells({ preview, numberError, onLink }: Readonly<InvoiceC
     >
       <CellPair>
         <SheetField label="Invoice No." error={numberError}>
-          <Input {...register("number")} autoComplete="off" {...sheetCell(0, 1)} />
+          <Input {...register("number")} autoComplete="off" autoFocus={preview !== null} {...sheetCell(0, 1)} />
         </SheetField>
         <DateCell name="invoiceDate" label="Dated" row={0} />
       </CellPair>

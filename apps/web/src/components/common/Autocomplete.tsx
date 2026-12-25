@@ -22,6 +22,8 @@ export interface AutocompleteProps {
   readonly placeholder?: string;
   readonly disabled?: boolean;
   readonly id?: string;
+  /** The cursor is here when the page opens. */
+  readonly autoFocus?: boolean;
   readonly "aria-label"?: string;
   /** Set by FormField: the help or error text, and the field state. */
   readonly "aria-describedby"?: string;

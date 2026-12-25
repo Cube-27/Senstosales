@@ -48,13 +48,16 @@ interface ChallanCellsProps {
 
 /** The order's cell: its number once linked, else the box to find it by. */
 function OrderCell({ data, onLink }: Pick<ChallanCellsProps, "data" | "onLink">) {
+  if (data === null) {
+    return (
+      <SheetField label="Your Order No.">
+        <DocPicker types={["po"]} placeholder="Type the order number" autoFocus onLink={onLink} />
+      </SheetField>
+    );
+  }
   return (
     <SheetField label="Your Order No." readOnly>
-      {data === null ? (
-        <DocPicker types={["po"]} placeholder="Type the order number" onLink={onLink} />
-      ) : (
-        <span>{data.po.poNumber}</span>
-      )}
+      <span>{data.po.poNumber}</span>
     </SheetField>
   );
 }
@@ -85,7 +88,8 @@ export function ChallanCells({ data, numberError, onLink }: Readonly<ChallanCell
       </div>
       <div>
         <SheetField label="Challan No." error={numberError}>
-          <Input {...register("number")} autoComplete="off" {...sheetCell(0, 1)} />
+          {/* The first cell to type once the order is known; else the order's box is. */}
+          <Input {...register("number")} autoComplete="off" autoFocus={data !== null} {...sheetCell(0, 1)} />
         </SheetField>
         <Controller
           control={control}

@@ -110,7 +110,8 @@ function DCSheetForm({ data, onPick }: Readonly<DCSheetFormProps>) {
         onBack={() => router.history.back()}
         action={<FillAllButton data={data} />}
       />
-      <Sheet title="DELIVERY CHALLAN" heading={data?.defaults.supplierName} onEdit={() => setError(null)}>
+      {/* The supplier's line is kept while it is empty, so picking the order moves nothing (C8). */}
+      <Sheet title="DELIVERY CHALLAN" heading={data?.defaults.supplierName || "\u00A0"} onEdit={() => setError(null)}>
         <ChallanCells
           data={data}
           numberError={check.taken ? "Already used" : undefined}

@@ -274,12 +274,14 @@ describe("/invoice/create (SPEC-18 PR 4)", () => {
     api({ "GET /api/search": () => [hit({ id: DC_ITEM_A, number: "170" }), hit({})] });
     const { router } = renderApp("/invoice/create");
     const box = await screen.findByRole("combobox", { name: "Type the challan or order number" });
+    expect(document.activeElement).toBe(box);
     fireEvent.focus(box);
     fireEvent.change(box, { target: { value: "17" } });
     await screen.findByRole("option", { name: /170/ });
     expect(screen.queryByRole("button", { name: "Link" })).toBeNull();
     fireEvent.keyDown(box, { key: "Enter" });
     await waitFor(() => expect(router.state.location.search).toEqual({ dc: DC_ID }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Invoice No.")));
   });
 
   it("keeps what was typed before the challan was picked, the buyer whole, and Back leaves in one step", async () => {

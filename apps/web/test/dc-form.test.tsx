@@ -268,6 +268,27 @@ describe("/dc/create (SPEC-18 PR 2)", () => {
     );
   });
 
+  it("starts in the order's yellow box, then goes to the challan number, and keeps the supplier's line", async () => {
+    api({ "GET /api/search": () => [HIT] });
+    renderApp("/dc/create");
+    const box = await screen.findByRole("combobox", { name: "Type the order number" });
+    expect(document.activeElement).toBe(box);
+    expect(box.closest(".sheet-input")).toBeTruthy();
+    const header = screen.getByRole("heading", { name: "DELIVERY CHALLAN" }).parentElement as HTMLElement;
+    expect(header.children).toHaveLength(2);
+    await pickOrder();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Challan No.")));
+    expect(within(header).getByText("Example Supplier")).toBeTruthy();
+    expect(header.children).toHaveLength(2);
+  });
+
+  it("starts in the challan number when the order is already known", async () => {
+    api();
+    renderApp(`/dc/create?po=${PO_ID}`);
+    const number = await screen.findByLabelText("Challan No.");
+    expect(document.activeElement).toBe(number);
+  });
+
   it("an order that cannot be opened leaves the sheet as typed and says why", async () => {
     api({
       "GET /api/search": () => [HIT],
