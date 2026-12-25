@@ -126,6 +126,46 @@ describe("/dc/create (SPEC-18 PR 2)", () => {
     });
   });
 
+  it("shows the Dimension Report line once Our Ref is typed, in a row that is always there (INV-116, C8)", async () => {
+    api();
+    renderApp(`/dc/create?po=${PO_ID}`);
+    const lines = within(await screen.findByRole("region", { name: "Remarks" })).getAllByRole("listitem");
+    fireEvent.change(screen.getByLabelText("Our Ref"), { target: { value: " " } });
+    expect(lines[2]?.textContent).toBe("");
+    fireEvent.change(screen.getByLabelText("Our Ref"), { target: { value: "REF-1" } });
+    expect(lines[2]?.textContent).toBe("3Dimension Report REF-1");
+  });
+
+  it("adds and removes note rows, saving only the ones left", async () => {
+    let body: unknown;
+    api({
+      "POST /api/dc": (call) => {
+        body = call.body;
+        return dc();
+      },
+    });
+    renderApp(`/dc/create?po=${PO_ID}`);
+    await fill("17");
+    fireEvent.change(screen.getByLabelText("Quantity of item 10"), { target: { value: "1" } });
+    // Three rows, as on the printed challan, and one more.
+    fireEvent.click(screen.getByRole("button", { name: "Add another note" }));
+    for (const [i, value] of ["A", "B", "C", "D"].entries()) {
+      fireEvent.change(screen.getByLabelText(`Note ${i + 1}`), { target: { value } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Remove note 2" }));
+    expect([1, 2, 3].map((n) => (screen.getByLabelText(`Note ${n}`) as HTMLInputElement).value)).toEqual([
+      "A",
+      "C",
+      "D",
+    ]);
+    expect(screen.queryByLabelText("Note 4")).toBeNull();
+    await waitFor(() =>
+      expect((screen.getByRole("button", { name: "Save challan" }) as HTMLButtonElement).disabled).toBe(false),
+    );
+    save();
+    await waitFor(() => expect(body).toMatchObject({ remarks: "A\n\nC\n\nD" }));
+  });
+
   it("marks a taken number and keeps Save disabled while it is (INV-22)", async () => {
     const calls = api({}, (call) => call.query["number"] === "17");
     renderApp(`/dc/create?po=${PO_ID}`);

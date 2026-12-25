@@ -1,6 +1,14 @@
 // What the assistant can search (INV-122): the app's records as plain datasets, each field with a label people know and a
 // note where its meaning is easy to get wrong. Values and lateness come from the domain (C2), as the screens show them.
-import { daysBetween, linePackets, type Money, qtyValue, srvLineShown, sumMoney } from "@senstosales/domain";
+import {
+  citedInvoice,
+  daysBetween,
+  linePackets,
+  type Money,
+  qtyValue,
+  srvLineShown,
+  sumMoney,
+} from "@senstosales/domain";
 import { fmtFlagType, istDateOf } from "@senstosales/schemas";
 
 import * as repo from "../../repositories/assistant.ts";
@@ -119,7 +127,10 @@ const challans = dataset(
     lines: count("Items"),
     packets: count("Packets", "a line without a number counts as 1, as the invoice prints it"),
     value: money("Value", "sent × rate, without GST"),
-    invoice: text("Invoice", "the invoice made from it in the app, else the number typed on it; empty when not billed"),
+    invoice: text(
+      "Invoice",
+      "as the challan prints it: the number typed on it, else the invoice made from it in the app; empty when not billed",
+    ),
     billed_in_app: flag("Billed in app", "an invoice was made from this challan"),
   },
   ["challan", "challan_date", "order", "lines", "value", "invoice"],
@@ -145,7 +156,7 @@ const challans = dataset(
         lines: linesOf(row.dcId).length,
         packets: linesOf(row.dcId).reduce((sum, line) => sum + linePackets(line.packets), 0),
         value: sumMoney(linesOf(row.dcId).map((line) => qtyValue(line.dspQty, line.rate))),
-        invoice: row.invoiceNumber ?? row.typedInvoiceNumber,
+        invoice: citedInvoice({ number: row.typedInvoiceNumber }, { number: row.invoiceNumber }).number,
         billed_in_app: row.invoiceNumber !== null,
       },
     }));

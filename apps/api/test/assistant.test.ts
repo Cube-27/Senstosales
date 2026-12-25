@@ -1,7 +1,9 @@
 // The assistant over a scripted model and speech (A-30, INV-121..INV-123): it only reads, its figures come from the app's
 // data, a failed step can be tried again, and the keys never leave the API. Synthetic values only (C1).
+import { dc } from "@senstosales/db";
 import type { NodeDb } from "@senstosales/db/node";
 import { routes } from "@senstosales/schemas";
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -467,6 +469,11 @@ describe("the datasets", () => {
       { receipt: "91", received: 5_000, received_value: 500_00000, order_in_app: true },
     ]);
     for (const name of ["invoice_items", "mismatches", "history"]) await load(name);
+  });
+
+  it("name the invoice a challan prints: the one typed on it before the one made from it (D-0586)", async () => {
+    await db.batch([db.build.update(dc).set({ invoiceNumber: "75" }).where(eq(dc.id, DC1))]);
+    expect(await load("challans")).toMatchObject([{ challan: "71", invoice: "75", billed_in_app: true }]);
   });
 
   it("tell goods sent but not billed from goods still on order, and time the first receipt", async () => {

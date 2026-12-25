@@ -1,6 +1,6 @@
 // The parts of the challan's sheet, laid out as the printed DC (SPEC-12 §4.1): the top cells, the item grid and the
 // numbered remarks.
-import { qtyValue, type Qty, sumMoney, sumQty } from "@senstosales/domain";
+import { challanRemarks, noteRemark, qtyValue, type Qty, sumMoney, sumQty } from "@senstosales/domain";
 import { fmtDate, fmtMoney, fmtQty } from "@senstosales/schemas";
 import { useFieldArray, useFormContext } from "react-hook-form";
 
@@ -160,11 +160,12 @@ export function Remark({ no, children }: { readonly no: number | null; readonly 
   );
 }
 
-/** The numbered remarks as the DC prints them; the user's notes are the lines to type in, from number 4. */
+/** The numbered remarks as the DC prints them; the user's notes are the lines to type in. */
 export function RemarkLines({ total }: { readonly total: string }) {
   const { control, register, watch } = useFormContext<DcFormValues>();
   const notes = useFieldArray({ control, name: "notes" });
   const [number, dcDate, gcNumber, gcDate, ourRef] = watch(["number", "dcDate", "gcNumber", "gcDate", "ourRef"]);
+  const [dimension] = challanRemarks({ ourRef, remarks: null });
   // A cleared GC field is saved as the DC's (INV-26), so the line shows the DC's too.
   const gcOn = gcDate || dcDate;
   const gc = `Guarantee Certificate No. ${gcNumber || number || "—"}   Dt. ${gcOn === "" ? "—" : fmtDate(gcOn)}`;
@@ -173,12 +174,18 @@ export function RemarkLines({ total }: { readonly total: string }) {
       <ul>
         <Remark no={1}>GST Bill No. (filled in when the invoice is made)</Remark>
         <Remark no={2}>{gc}</Remark>
-        <Remark no={3}>{`Dimension Report ${ourRef}`.trim()}</Remark>
+        {/* Empty until Our Ref is typed, as the print leaves it out; its row is kept, so nothing moves (C8). */}
+        <Remark no={dimension?.no ?? null}>{dimension?.text ?? ""}</Remark>
         {notes.fields.map((note, i) => (
           <li key={note.id} className="flex min-h-9 items-center border-b border-sheet-line role-body-text-sm">
-            <span className="w-16 shrink-0 text-center">{4 + i}</span>
+            <span className="w-16 shrink-0 text-center">{noteRemark(i)}</span>
             <span className="flex-1 border-l border-sheet-line sheet-input">
               <Input {...register(`notes.${i}.text`)} aria-label={`Note ${i + 1}`} {...sheetCell(NOTES_ROW + i, 0)} />
+            </span>
+            <span className="w-24 shrink-0 border-l border-sheet-line text-center">
+              <Button variant="ghost" size="sm" aria-label={`Remove note ${i + 1}`} onClick={() => notes.remove(i)}>
+                Remove
+              </Button>
             </span>
           </li>
         ))}

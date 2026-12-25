@@ -6,7 +6,7 @@ import type { Db } from "@senstosales/db";
 import { dc, po, poItem } from "@senstosales/db";
 import { EXPORTS } from "@senstosales/documents/catalog";
 import type { IsoDate, Qty } from "@senstosales/domain";
-import { defaultReportRange, linePackets, qtyToString, sumQty, TOL } from "@senstosales/domain";
+import { citedInvoice, defaultReportRange, linePackets, qtyToString, sumQty, TOL } from "@senstosales/domain";
 import type { routes } from "@senstosales/schemas";
 import { fmtDateDashed, foldRepeatedLines, qtyNumber } from "@senstosales/schemas";
 import type { SQL } from "drizzle-orm";
@@ -111,8 +111,9 @@ const dispatchRange = (q: DispatchQuery, today: IsoDate) => ({ from: q.from ?? t
 /** A DC line's GEMC number: its DC's invoice's, else its PO's, as the pending summary takes it. */
 const dispatchGemc = (r: DispatchLine) => [r.invoiceGemcNumber, r.poGemcNumber].find(hasText) ?? null;
 
-/** The invoice a DC line cites, as the DC sheet does: the one filled in on the DC (EC-47), else the one made from it. */
-const dispatchInvoice = (r: DispatchLine) => r.dcInvoiceNumber ?? r.invoiceNumber;
+/** The invoice a DC line cites, as the DC sheet does (EC-47). */
+const dispatchInvoice = (r: DispatchLine) =>
+  citedInvoice({ number: r.dcInvoiceNumber }, { number: r.invoiceNumber }).number;
 
 /** A DC line as the tab lists it. */
 const dispatchColumns = (r: DispatchLine) => ({
