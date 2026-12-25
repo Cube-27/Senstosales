@@ -17,6 +17,7 @@ const qtys = (...ss: string[]): Qty[] => ss.map(qty);
 const item = (over: Partial<ItemQuantityInput>): ItemQuantityInput => ({
   ordQty: qty("10"),
   cancelled: false,
+  shortClosed: false,
   dcDispatch: [],
   directInvoiceQty: [],
   dcInvoiceQty: [],
@@ -102,6 +103,16 @@ describe("INV-07: cancelled item has balance 0 and is excluded from header total
     ["no items -> zeros", [], { ordQty: 0, dspQty: 0, rcdQty: 0, rejQty: 0, balanceQty: 0 }],
   ])("%s", (_, items, expected) => {
     expect(computePoTotals(items)).toEqual(expected);
+  });
+});
+
+describe("INV-124: nothing is left to send on a PO that BHEL closed early", () => {
+  it("(ord 10, dsp 4, rcd 0) -> dsp 4, balance 0, uninvoiced 10", () => {
+    expect(computeItemQuantities(item({ shortClosed: true, dcDispatch: qtys("4") }))).toEqual({
+      dspQty: 4000,
+      balanceQty: 0,
+      uninvoicedQty: 10000,
+    });
   });
 });
 

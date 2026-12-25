@@ -283,3 +283,16 @@ Cross-cutting, process and owner items.
 - Alternatives: Stream the reply (the first word came 3 ms before the last); a smaller or faster model (wrong figures, or its own notes shown as the answer).
 - Why: Measured: on everyday questions the median went from about 6.5 s to about 3.5 s with the same figures.
 - Reversible: yes.
+
+### D-0674 — GST already in the rate, orders closed early, and what is left to send
+
+- Date: 2026-12-25 · Spec/PR: A-31 · Status: decided (owner)
+- Decision:
+  - An order whose remarks say that the rate, price or value includes GST is treated as a GEMC order for its rates, with or without a GEMC number. Only a clear sentence counts, so `NOT INCLUSIVE OF GST` and a column's name (`PO RATE INCLUDING GST COLUMN`) do not.
+  - An order with PO STATUS 2, whose lots BHEL marks `PO Short Closed`, has nothing left to send and is Closed.
+  - Home's quantity left to send is the balance (INV-114 revised), and its late line says on how many orders the late deliveries are.
+  - `synchronous=FULL`: about 1.7 ms more for each save.
+  - The printed invoice rate stays at two decimals.
+- Alternatives: Take any order that names GEM as GST-inclusive (some such orders do not say it); correct stored orders in a migration (data changes are not allowed there): an order is corrected when its page is read again.
+- Why: Owner, 2026-12-25: "yes to all", to these questions from the audit.
+- Reversible: yes.

@@ -58,6 +58,7 @@ function searchApi(answer: (url: URL) => unknown = () => HITS) {
       invoicedValue: "0",
       avgLeadTimeDays: null,
       overdueCount: 0,
+      overduePoCount: 0,
       uninvoicedDcCount: 0,
       openFlagCount: 0,
       pendingDispatchValue: "0",

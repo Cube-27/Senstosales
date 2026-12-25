@@ -15,6 +15,7 @@ const SUMMARY = {
   invoicedValue: "84000.5",
   avgLeadTimeDays: 12,
   overdueCount: 3,
+  overduePoCount: 2,
   uninvoicedDcCount: 1,
   openFlagCount: 2,
   pendingDispatchValue: "250000",
@@ -69,11 +70,11 @@ describe("home (SPEC-15 PR 4)", () => {
     dashboardApi();
     renderApp("/");
     // The file's first render loads the whole app (about 1.2 s cold), past waitFor's 1 s default (#89 follow-up).
-    await screen.findByText("3 deliveries are late", undefined, { timeout: 5000 });
+    await screen.findByText("3 deliveries are late on 2 orders", undefined, { timeout: 5000 });
     expect(screen.getByRole("heading", { level: 1, name: "Home" })).toBeTruthy();
     expect(jobs()).toEqual([
       [
-        "3 deliveries are late",
+        "3 deliveries are late on 2 orders",
         "The due date has passed and the goods are not all sent.",
         "Check",
         "/delivery-tracker?status=overdue",
@@ -85,7 +86,13 @@ describe("home (SPEC-15 PR 4)", () => {
   });
 
   it("lists only the jobs that exist", async () => {
-    dashboardApi(() => ({ ...SUMMARY, overdueCount: 0, uninvoicedDcCount: 2, pendingDispatchValue: "0" }));
+    dashboardApi(() => ({
+      ...SUMMARY,
+      overdueCount: 0,
+      overduePoCount: 0,
+      uninvoicedDcCount: 2,
+      pendingDispatchValue: "0",
+    }));
     renderApp("/");
     await screen.findByText("2 challans have no invoice");
     expect(jobs().map(([title]) => title)).toEqual(["2 challans have no invoice", "2 mismatches to check"]);
@@ -95,6 +102,7 @@ describe("home (SPEC-15 PR 4)", () => {
     dashboardApi(() => ({
       ...SUMMARY,
       overdueCount: 0,
+      overduePoCount: 0,
       uninvoicedDcCount: 0,
       openFlagCount: 0,
       pendingDispatchValue: "0",
@@ -158,7 +166,7 @@ describe("home (SPEC-15 PR 4)", () => {
     // The previous period stays on screen while the next loads.
     expect(cards()[3]?.[1]).not.toBe("—");
     await waitFor(() => expect(cards()[3]?.[1]).toBe("1 day"));
-    expect(within(work()).getByText("3 deliveries are late")).toBeTruthy();
+    expect(within(work()).getByText("3 deliveries are late on 2 orders")).toBeTruthy();
     expect(ranges.toSorted()).toEqual(["all", "fy", "month"]);
   });
 

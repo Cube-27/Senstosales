@@ -64,14 +64,11 @@ export const srvLinesFrom = (db: Db, start: IsoDate | null) =>
       .where(and(isNotNull(srvItem.poItemId), from(srv.srvDate, start))),
   );
 
-/** The quantities and rate of every item of the POs dated in the period. */
+/** The quantity left to send and the rate of every item of the POs dated in the period. */
 export const itemBalances = (db: Db, start: IsoDate | null) =>
   db.query(
     db.build
       .select({
-        ordQty: poItem.ordQty,
-        dspQty: poItem.dspQty,
-        cancelled: isNotNull(poItem.cancelledAt).mapWith(Boolean),
         balanceQty: poItem.balanceQty,
         rate: poItem.rate,
       })

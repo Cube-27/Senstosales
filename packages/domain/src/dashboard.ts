@@ -2,8 +2,6 @@
 import type { IsoDate } from "./dates.ts";
 import { addDays, daysBetween } from "./dates.ts";
 import { fyStartOf } from "./fy.ts";
-import { sumActive } from "./quantities.ts";
-import type { Qty } from "./units.ts";
 
 export type DashboardRange = "fy" | "month" | "30d" | "all";
 
@@ -42,13 +40,4 @@ export function averageLeadTimeDays(pos: readonly { poDate: IsoDate; firstSrvDat
   if (days.length === 0) return null;
   const total = days.reduce((sum, d) => sum + d, 0);
   return Math.floor((2 * total + days.length) / (2 * days.length));
-}
-
-/**
- * The funnel's Pending Dispatch (A-22): ordered minus dispatched, never below 0 on each item, as the pending value is
- * clamped (owner, 2026-10-15; INV-114); cancelled items have nothing pending (INV-07).
- */
-export function pendingDispatchQty(items: readonly { ordQty: Qty; dspQty: Qty; cancelled: boolean }[]): Qty {
-  // A difference of two milli-unit integers is a milli-unit integer; the brand cannot follow arithmetic.
-  return sumActive(items, (i) => Math.max(0, i.ordQty - i.dspQty) as Qty);
 }

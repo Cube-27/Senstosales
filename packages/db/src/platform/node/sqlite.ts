@@ -10,7 +10,8 @@ const PRAGMAS = [
   // First, so the others wait out another program holding the file, such as a virus scan.
   "busy_timeout = 30000",
   "journal_mode = WAL",
-  "synchronous = NORMAL",
+  // Each save is on the disk before it is answered, so a power cut loses none.
+  "synchronous = FULL",
   "foreign_keys = ON",
   "cache_size = -32000",
   "temp_store = MEMORY",

@@ -80,7 +80,7 @@ async function seed() {
 const get = async (path: string, signedIn = true) => readApp(db, signedIn)(path);
 
 /** As of today, whatever the range; the second open flag is the row on no item (SRV_UNKNOWN_PO_ITEM). */
-const today = { overdueCount: 1, uninvoicedDcCount: 1, openFlagCount: 2 };
+const today = { overdueCount: 1, overduePoCount: 1, uninvoicedDcCount: 1, openFlagCount: 2 };
 
 describe("GET /api/dashboard/summary", () => {
   beforeEach(seed);
@@ -138,6 +138,24 @@ describe("GET /api/dashboard/summary", () => {
     expect(body).toMatchObject({ poValue: "1500", avgLeadTimeDays: 16 });
   });
 
+  test("left to send leaves out what BHEL received without a challan, as its value does (INV-114)", async () => {
+    // A1: ordered 10, sent 4, received 3 + 5 -> 2 left, not 6.
+    await db.batch([
+      rows(db).srvItem({ id: id("RV"), srvId: id("RA"), poItemId: id("A1"), srvItemNo: 3, rcdQty: 5_000 }),
+    ]);
+    await recompute(db, PA);
+    const { body } = await get("/api/dashboard/summary?range=all");
+    expect(body).toMatchObject({ pendingDispatchValue: "450", funnel: { pendingQty: "5" } });
+  });
+
+  test("two late lots on one order are two deliveries on one order", async () => {
+    await db.batch([
+      rows(db).lot({ id: id("TC"), poItemId: id("A1"), lotNo: 2, delyQty: 1_000, delyDate: d("2025-05-20") }),
+    ]);
+    const { body } = await get("/api/dashboard/summary?range=all");
+    expect(body).toMatchObject({ overdueCount: 2, overduePoCount: 1 });
+  });
+
   test("no data -> zeros and no lead time", async () => {
     await db.close();
     db = await supplierDb();
@@ -147,6 +165,7 @@ describe("GET /api/dashboard/summary", () => {
       invoicedValue: "0",
       avgLeadTimeDays: null,
       overdueCount: 0,
+      overduePoCount: 0,
       uninvoicedDcCount: 0,
       openFlagCount: 0,
       pendingDispatchValue: "0",

@@ -17,7 +17,14 @@ import {
   WriteBatch,
 } from "@senstosales/db";
 import type { Qty } from "@senstosales/domain";
-import { acceptIncoming, gemcNetRate, gemcNumberOf, gemcSourceRate, matchSrvItem } from "@senstosales/domain";
+import {
+  acceptIncoming,
+  gemcNetRate,
+  gemcNumberOf,
+  gemcSourceRate,
+  isGstInRate,
+  matchSrvItem,
+} from "@senstosales/domain";
 import type { PoDocument } from "@senstosales/parsers";
 import { parsePo } from "@senstosales/parsers";
 import type { RouteOutput } from "@senstosales/schemas";
@@ -187,15 +194,14 @@ export async function storePoStatements(
   }));
   const rematched = new Set(matched.map((line) => line.id));
   const snapshot: PoSnapshot = {
-    po: { id: poId, supplierId, poDate: values.poDate },
+    po: { id: poId, supplierId, poDate: values.poDate, bhelStatusCode: values.poStatusCode },
     items: plan.items,
     dcLines: before?.dcLines ?? [],
     invoiceLines: before?.invoiceLines ?? [],
     srvLines: [...(before?.srvLines ?? []).filter((line) => !rematched.has(line.id)), ...matched],
     storedFlags: before?.storedFlags ?? [],
   };
-  // INV-19: GEMC when the remarks carry a GEMC number.
-  const isGemc = values.gemcNumber !== null;
+  const isGemc = isGstInRate(values.gemcNumber, values.remarks);
   const statements = [
     headerStatement(db, values, { poId, isGemc, stored, supplierId }),
     ...itemStatements(db, plan, { poId, isGemc, supplierId, now }),

@@ -11002,6 +11002,11 @@
                       "minimum": 0,
                       "maximum": 9007199254740991
                     },
+                    "overduePoCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
                     "uninvoicedDcCount": {
                       "type": "integer",
                       "minimum": 0,
@@ -11048,6 +11053,7 @@
                     "invoicedValue",
                     "avgLeadTimeDays",
                     "overdueCount",
+                    "overduePoCount",
                     "uninvoicedDcCount",
                     "openFlagCount",
                     "pendingDispatchValue",
