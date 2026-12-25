@@ -162,7 +162,8 @@ describe("startServer", () => {
       await writeFile(join(tmp, "secret.txt"), "TOP SECRET");
       const server = await start(await webRoot());
       const res = await get(server.port, path);
-      expect(res.status).toBe(404);
+      // Refused by the HTTP server (400) or answered like a missing file (404).
+      expect([400, 404]).toContain(res.status);
       expect(res.body).not.toContain("TOP SECRET");
     },
   );

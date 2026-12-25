@@ -719,7 +719,7 @@ works in a plain browser.
 
 ## 16. Tech stack
 
-TypeScript (pnpm monorepo, Node 26 LTS), Hono, Drizzle over node:sqlite (D1 later), Zod, cheerio, exceljs,
+TypeScript (pnpm monorepo, Node 26 LTS), Hono, Drizzle over node:sqlite (D1 later), Zod, parse5, exceljs,
 playwright-core, Vite + React, TanStack Router/Query/Table, react-hook-form, Tailwind v4, shadcn/ui (generated source; Radix UI, cva, clsx,
 tailwind-merge), Lucide, Vitest,
 Playwright, Vite+ (`vp`: Oxlint, Oxfmt, Vitest; no ESLint or Prettier), Tauri 2, Node SEA. Versions fixed when lockfiles are created; every

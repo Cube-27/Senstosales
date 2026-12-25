@@ -54,7 +54,7 @@ Out of scope:
 | `srv/table.ts`, `srv/index.ts`               | `parseSrv(html): Result<SrvDocument[], ParseError>` (one file holds every SRV of one PO)   |
 | `index.ts`                                   | public surface                                                                             |
 
-Fixtures: `packages/parsers/fixtures/{po,srv}/<name>.html` with `<name>.expected.json`. cheerio parses; nothing
+Fixtures: `packages/parsers/fixtures/{po,srv}/<name>.html` with `<name>.expected.json`. parse5 parses; nothing
 from the page is evaluated or fetched.
 
 ### 4.2 Document shapes (summary)

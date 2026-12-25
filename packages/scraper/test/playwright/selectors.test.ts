@@ -1,4 +1,7 @@
-import { load } from "cheerio";
+import { selectAll } from "css-select";
+import type { AnyNode, Element } from "domhandler";
+import { parse } from "parse5";
+import { adapter as treeAdapter } from "parse5-htmlparser2-tree-adapter";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -13,15 +16,19 @@ import { LOGIN_HTML, OTP_HTML, OTP_INVALID_HTML, PO_LIST_HTML } from "./fixtures
 
 const OTHER_URL = "https://bpl.bhel.com/mm/otp_check.asp";
 
+const select = (selector: string, within: AnyNode): Element[] => selectAll<AnyNode, Element>(selector, within);
+const read = (html: string): AnyNode => parse(html, { treeAdapter });
+
 describe("selectors on the synthetic login page", () => {
-  const $ = load(LOGIN_HTML);
+  const page = read(LOGIN_HTML);
+  const count = (selector: string): number => select(selector, page).length;
 
   it("finds each login field once", () => {
-    expect(Object.values(LOGIN_FORM).map((selector) => $(selector).length)).toEqual([1, 1, 1, 1]);
+    expect(Object.values(LOGIN_FORM).map(count)).toEqual([1, 1, 1, 1]);
   });
 
   it("finds every notice's checkbox and OK button", () => {
-    const found = POPUPS.map(({ checkbox, ok }) => [checkbox && $(checkbox).length, $(ok).length]);
+    const found = POPUPS.map(({ checkbox, ok }) => [checkbox && count(checkbox), count(ok)]);
     expect(found).toEqual([
       [undefined, 1],
       [1, 1],
@@ -30,9 +37,9 @@ describe("selectors on the synthetic login page", () => {
   });
 
   it("the last captcha table holds the digit images and nothing else", () => {
-    const inner = $(CAPTCHA).last();
-    expect(inner.find("img")).toHaveLength(2);
-    expect(inner.find("input")).toHaveLength(0);
+    const inner = select(CAPTCHA, page).at(-1) ?? page;
+    expect(select("img", inner)).toHaveLength(2);
+    expect(select("input", inner)).toHaveLength(0);
   });
 });
 
@@ -41,7 +48,7 @@ describe("classifyPage", () => {
     expect([LOGIN_HTML, OTP_HTML, OTP_INVALID_HTML, PO_LIST_HTML].map((html) => classifyPage(OTHER_URL, html))).toEqual(
       ["other", "otp", "otp", "po-list"],
     );
-    expect(load(OTP_HTML)(OTP_INPUT).attr("name")).toBe("txtOTP");
+    expect(select(OTP_INPUT, read(OTP_HTML))[0]?.attribs["name"]).toBe("txtOTP");
   });
 
   it("knows the supplier PO page by its URL alone", () => {

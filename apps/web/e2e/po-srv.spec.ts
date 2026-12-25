@@ -74,6 +74,8 @@ test("a manual dispatched quantity changes Dispatched and Pending and is there a
   await page.getByRole("link", { name: "4100000102", exact: true }).click();
   const row = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "#10", exact: true }) });
   const cells = async () => (await row.getByRole("cell").allInnerTexts()).map((t) => t.trim());
+  // Reading an unloaded page gives no cells, and everything after would be compared with nothing.
+  await expect(row).toBeVisible();
   const before = await cells();
   await row.getByRole("button", { name: "Manual dispatched quantity for item 10" }).click();
   await page.getByLabel("Manual dispatched qty").fill("1");
