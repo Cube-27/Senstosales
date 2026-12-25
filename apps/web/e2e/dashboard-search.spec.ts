@@ -26,14 +26,14 @@ test("Home shows the figures and switching the period moves nothing", async ({ p
 test("the search dialog keeps its size while searching and when its panels open", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
-  await page.getByRole("button", { name: /Search\.\.\./ }).click();
-  const dialog = page.getByRole("dialog", { name: "Quick Search" });
-  await expect(dialog.getByText("Type to search")).toBeVisible();
-  const frame = { dialog, box: dialog.getByRole("textbox", { name: /Search POs/ }) };
+  await page.getByRole("button", { name: /Search any number or name/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Search" });
+  await expect(dialog.getByText("Type a number, a material code or a name.")).toBeVisible();
+  const frame = { dialog, box: dialog.getByRole("textbox", { name: "What to find" }) };
   await expectNoLayoutShift(page, frame, async () => {
     await frame.box.fill("4500");
-    await expect(dialog.getByText("No results found")).toBeVisible();
+    await expect(dialog.getByText(/^Nothing found/)).toBeVisible();
   });
-  await expectNoLayoutShift(page, frame, () => dialog.getByRole("button", { name: "Toggle filters" }).click());
-  await expectNoLayoutShift(page, frame, () => dialog.getByRole("button", { name: "Saved searches" }).click());
+  await expectNoLayoutShift(page, frame, () => dialog.getByRole("button", { name: "Filters", exact: true }).click());
+  await expectNoLayoutShift(page, frame, () => dialog.getByRole("button", { name: "Saved filters" }).click());
 });

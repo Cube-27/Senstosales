@@ -1,16 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import {
-  DetailTabs,
-  ListToolbar,
-  PageHeader,
-  StatCard,
-  StatCardRow,
-  useToast,
-} from "../src/components/common/index.ts";
+import { ListToolbar, PageHeader, StatCard, StatCardRow, useToast } from "../src/components/common/index.ts";
 import { ThemeToggle } from "../src/components/common/ThemeToggle.tsx";
 import { ToastProvider } from "../src/components/common/Toast.tsx";
 import { renderAt } from "./render.tsx";
@@ -64,43 +56,6 @@ describe("StatCard", () => {
     fireEvent.click(screen.getByRole("button"));
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Closed").closest("a, button")).toBeNull();
-  });
-});
-
-describe("DetailTabs", () => {
-  function Tabs() {
-    const [active, setActive] = useState("items");
-    return (
-      <DetailTabs
-        tabs={[
-          { id: "items", label: "Items", badge: 3 },
-          { id: "dcs", label: "Challans", badge: 0 },
-          { id: "notes", label: "Notes" },
-        ]}
-        activeTab={active}
-        onChange={setActive}
-      />
-    );
-  }
-
-  it("selects the clicked tab and ties it to its panel", () => {
-    render(<Tabs />);
-    fireEvent.click(screen.getByRole("tab", { name: /Challans/ }));
-    const selected = screen.getAllByRole("tab").map((t) => [t.id, t.getAttribute("aria-selected")]);
-    expect(selected).toEqual([
-      ["items-tab", "false"],
-      ["dcs-tab", "true"],
-      ["notes-tab", "false"],
-    ]);
-    expect(screen.getByRole("tab", { name: /Challans/ }).getAttribute("aria-controls")).toBe("dcs-panel");
-  });
-
-  it("keeps a zero count's pill mounted but invisible, so the tab keeps its width (C8)", () => {
-    render(<Tabs />);
-    const pill = (name: RegExp) => screen.getByRole("tab", { name }).querySelector(".rounded-full");
-    expect(pill(/Items/)?.className.includes("invisible")).toBe(false);
-    expect(pill(/Challans/)?.className.includes("invisible")).toBe(true);
-    expect(pill(/Notes/)).toBeNull();
   });
 });
 

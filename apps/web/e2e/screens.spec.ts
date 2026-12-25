@@ -1,11 +1,11 @@
 // SPEC-15 §7: light and dark screenshots of the login, settings and dashboard, as review artefacts (CI uploads
-// `test-results/`). Each screen is checked for one of its legacy headings first, so a blank page fails.
+// `test-results/`). Each screen is checked for its heading first, so a blank page fails.
 import { expect, test } from "./fixtures.ts";
 import { signIn } from "./session.ts";
 
 const SCREENS = [
-  { name: "login", path: "/auth/login", heading: "Local Access", signedIn: false },
-  { name: "settings", path: "/settings", heading: "Settings & Master Data", signedIn: true },
+  { name: "login", path: "/auth/login", heading: "Log in to SenstoSales", signedIn: false },
+  { name: "settings", path: "/settings", heading: "Settings", signedIn: true },
   { name: "home", path: "/", heading: "Home", signedIn: true },
 ] as const;
 

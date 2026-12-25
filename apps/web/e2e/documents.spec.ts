@@ -113,7 +113,7 @@ test("the SRV upload links the DC and the invoice, whose delete is then disabled
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Upload", exact: true }).click();
   await (await chooser).setFiles(SRV_PAGE);
-  await expect(page.getByText("Upload Complete")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("1 file added")).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Done" }).click();
   await page.goto("/dc");
   await link17(page, "dc").click();

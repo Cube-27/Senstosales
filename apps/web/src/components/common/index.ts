@@ -8,7 +8,6 @@ export { ConfirmDialog, type ConfirmDialogProps } from "./ConfirmDialog.tsx";
 export { type Column, DataTable, type DataTableProps, type Selection, tableQuery } from "./DataTable.tsx";
 export { DownloadButton, type DownloadButtonProps } from "./DownloadButton.tsx";
 export { DatePicker, type DatePickerProps } from "./DatePicker.tsx";
-export { type DetailTab, DetailTabs, type DetailTabsProps } from "./DetailTabs.tsx";
 export { ExcelButton } from "./ExcelButton.tsx";
 export {
   FileUploadModal,
